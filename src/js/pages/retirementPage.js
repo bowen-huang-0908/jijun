@@ -16,6 +16,7 @@ import {
 } from '../historicalReturns.js'
 import { formatCurrency, escapeHTML, showToast } from '../utils.js'
 import { Chart, registerables } from 'chart.js'
+import { themedColor } from '../chartTheme.js'
 
 Chart.register(...registerables)
 
@@ -533,7 +534,8 @@ export class RetirementPage {
                                 result.p75,
                                 result.p90
                             ],
-                            backgroundColor: '#6A9C89'
+                            themeKey: 'primary',
+                            backgroundColor: themedColor('primary')
                         }
                     ]
                 },
@@ -548,8 +550,13 @@ export class RetirementPage {
                         }
                     },
                     scales: {
+                        x: {
+                            grid: { display: false }
+                        },
                         y: {
+                            border: { display: false },
                             ticks: {
+                                maxTicksLimit: 5,
                                 callback: v => formatCurrency(v)
                             }
                         }

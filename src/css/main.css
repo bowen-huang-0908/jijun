@@ -910,7 +910,8 @@ body.has-offline-banner #toast {
 }
 
 /* 列與列之間的細分隔線，從圖示右側開始（iOS inset separator） */
-.ios-row + .ios-row::before {
+.ios-row + .ios-row::before,
+.group-block + .ios-row::before {
     content: '';
     position: absolute;
     top: 0;
@@ -918,6 +919,11 @@ body.has-offline-banner #toast {
     left: var(--ios-separator-inset, 64px);
     height: 0.5px;
     background-color: rgb(var(--theme-text-primary) / 0.15);
+}
+
+/* 明細列表：群組區塊與前一列之間的分隔線 */
+.ios-group > * + .group-block {
+    border-top: 0.5px solid rgb(var(--theme-text-primary) / 0.15);
 }
 
 .ios-row-icon {

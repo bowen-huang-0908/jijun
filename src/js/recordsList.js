@@ -907,7 +907,8 @@ export class RecordsListManager {
                     return acc
                 }, {})
 
-                const dateHeader = `<h3 class="font-semibold text-wabi-text-primary px-2 pt-4 pb-2">${formatDate(date, 'long')}</h3>`
+                // iOS inset grouped：日期為分組標題，當天紀錄放在同一張圓角卡片內
+                const dateHeader = `<h3 class="ios-section-header pt-5">${formatDate(date, 'long')}</h3>`
 
                 // Render group blocks
                 let groupsHtml = ''
@@ -923,8 +924,8 @@ export class RecordsListManager {
                     const netLabel = netAmount >= 0 ? '+' : ''
 
                     groupsHtml += `
-                    <div class="group-block mb-2" data-group-id="${groupId}">
-                        <div class="group-header flex flex-col md:flex-row md:items-center justify-between bg-wabi-primary/5 px-3 py-2 rounded-lg border border-wabi-primary/20 cursor-pointer hover:bg-wabi-primary/10 transition-colors gap-1.5 md:gap-2">
+                    <div class="group-block" data-group-id="${groupId}">
+                        <div class="group-header flex flex-col md:flex-row md:items-center justify-between bg-wabi-primary/5 px-4 py-2.5 cursor-pointer active:bg-wabi-primary/10 transition-colors gap-1.5 md:gap-2">
                             <div class="flex items-center justify-between min-w-0 w-full md:w-auto">
                                 <div class="flex items-center gap-1.5 min-w-0">
                                     <i class="fa-solid fa-layer-group text-wabi-primary text-sm shrink-0"></i>
@@ -941,7 +942,7 @@ export class RecordsListManager {
                                 <i class="fa-solid fa-chevron-down text-wabi-text-secondary text-xs group-chevron transition-transform ml-2 shrink-0 hidden md:block" style="transform: rotate(180deg)"></i>
                             </div>
                         </div>
-                        <div class="group-body border-l-2 border-wabi-primary/20 pl-2 ml-1 mt-1 space-y-1">
+                        <div class="group-body border-l-2 border-wabi-primary/30 ml-4">
                     `
                     // Render each record within the group with inGroupContext = true
                     groupsHtml += groupRecs.map(record => this._renderSingleRecord(record, true)).join('')
@@ -953,7 +954,7 @@ export class RecordsListManager {
                     .map(record => this._renderSingleRecord(record))
                     .join('')
 
-                return dateHeader + groupsHtml + standaloneHtml
+                return `${dateHeader}<div class="ios-group">${groupsHtml}${standaloneHtml}</div>`
             })
             .join('')
 
@@ -1182,14 +1183,14 @@ export class RecordsListManager {
                   : ''
 
         return `
-            <a ${isTransfer || isBalanceAdjustment ? '' : `href="#add?id=${record.id}"`} class="record-item flex items-center gap-3 bg-wabi-surface px-3 py-2.5 justify-between rounded-lg border border-wabi-border ${isTransfer || isBalanceAdjustment ? '' : 'hover:border-wabi-primary transition-colors'} ${shouldDim ? 'opacity-60' : ''}">
+            <a ${isTransfer || isBalanceAdjustment ? '' : `href="#add?id=${record.id}"`} class="record-item ios-row justify-between ${isTransfer || isBalanceAdjustment ? '' : 'active:bg-wabi-text-primary/5 transition-colors'} ${shouldDim ? 'opacity-60' : ''}">
             <div class="flex items-center gap-3 flex-1 min-w-0">
-                <div class="flex items-center justify-center rounded-lg ${isTransfer ? 'bg-gray-400' : colorClass} text-white shrink-0 size-10" ${isTransfer ? '' : colorStyle}>
-                    <i class="${isTransfer ? 'fa-solid fa-money-bill-transfer' : icon} text-xl"></i>
+                <div class="ios-row-icon ${isTransfer ? 'bg-gray-400' : colorClass}" ${isTransfer ? '' : colorStyle}>
+                    <i class="${isTransfer ? 'fa-solid fa-money-bill-transfer' : icon}"></i>
                 </div>
                 <div class="flex flex-col justify-center min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                        <p class="text-wabi-text-primary text-sm font-medium line-clamp-1">${escapeHTML(name)}</p>
+                        <p class="text-wabi-text-primary text-[16px] leading-[21px] line-clamp-1">${escapeHTML(name)}</p>
                         ${hasAmortization ? '<i class="fa-solid fa-credit-card text-blue-500 text-xs cursor-pointer amort-link-icon" title="分期計畫"></i>' : ''}
                         ${hasDebt && showDebtStatus && debtBadge ? `
                             <button class="debt-link-btn inline-flex items-center gap-1 text-[10px] ${debtBadge.badgeClass} px-1.5 py-0.5 rounded hover:opacity-80 transition-all font-medium cursor-pointer max-w-[10.5rem]" ${debtLinkAttr} title="${escapeHTML(debtBadge.title)}">
@@ -1199,29 +1200,29 @@ export class RecordsListManager {
                         ` : ''}
                         ${groupBadgeHtml}
                     </div>
-                    ${hasDescription && showDescription ? `<p class="text-wabi-text-secondary text-xs font-normal line-clamp-2 break-all mt-0.5">${escapeHTML(record.description)}</p>` : ''}
+                    ${hasDescription && showDescription ? `<p class="text-wabi-text-secondary text-[13px] leading-[18px] line-clamp-2 break-all">${escapeHTML(record.description)}</p>` : ''}
                 </div>
             </div>
                 <div class="shrink-0 text-right">
                     ${
                         showArrow
                             ? `
-                                <p class="text-wabi-text-secondary text-sm font-medium line-through">
-                                    ${isIncome ? '+' : '-'} ${formatCurrency(strikethroughAmount)}
+                                <p class="ios-tabular text-wabi-text-secondary text-[13px] line-through">
+                                    ${isIncome ? '+' : '-'}${formatCurrency(strikethroughAmount)}
                                 </p>
-                                <p class="text-xs font-medium ${arrowColor}">
+                                <p class="ios-tabular text-[15px] font-medium ${arrowColor}">
                                     → ${isIncome ? '+' : '-'}${formatCurrency(arrowAmount)}
                                 </p>
                             `
                             : `
-                                <p class="${isIncome ? 'text-wabi-income' : 'text-wabi-expense'} text-sm font-semibold">
-                                    ${isIncome ? '+' : '-'} ${formatCurrency(mainAmount)}
+                                <p class="ios-tabular ${isIncome ? 'text-wabi-income' : 'text-wabi-expense'} text-[16px] leading-[21px] font-medium">
+                                    ${isIncome ? '+' : '-'}${formatCurrency(mainAmount)}
                                 </p>
                             `
                     }
                     ${this.advancedModeEnabled
-                        ? (showAccount ? `<p class="text-[11px] text-wabi-text-secondary mt-0.5">${escapeHTML(accountName)}</p>` : '')
-                        : (showDate ? `<p class="text-[11px] text-wabi-text-secondary mt-0.5">${formatDate(record.date, 'short')}</p>` : '')}
+                        ? (showAccount ? `<p class="text-[13px] leading-[18px] text-wabi-text-secondary">${escapeHTML(accountName)}</p>` : '')
+                        : (showDate ? `<p class="text-[13px] leading-[18px] text-wabi-text-secondary">${formatDate(record.date, 'short')}</p>` : '')}
                 </div>
             </a>
         `

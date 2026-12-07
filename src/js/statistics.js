@@ -4,6 +4,7 @@ import { zhTW } from 'date-fns/locale'
 import { formatCurrency, getDateRange, escapeHTML, getSafeIconClass, isSafeHexColor } from './utils.js'
 import { createDateRangeModal } from './datePickerModal.js'
 import { computeNetCashflowBalance } from './dataService.js'
+import { themedColor, categoryChartColor } from './chartTheme.js'
 
 Chart.register(...registerables)
 
@@ -439,18 +440,20 @@ export class StatisticsManager {
                     {
                         label: '收入',
                         data: incomeValues,
-                        borderColor: getComputedStyle(document.documentElement).getPropertyValue('--wabi-income').trim() || '#6A9C89',
-                        backgroundColor: (getComputedStyle(document.documentElement).getPropertyValue('--wabi-income').trim() || '#6A9C89') + '33',
+                        themeKey: 'income',
+                        themeFillAlpha: 0.12,
+                        borderColor: themedColor('income'),
+                        backgroundColor: themedColor('income', 0.12),
                         fill: true,
-                        tension: 0.3,
                     },
                     {
                         label: '支出',
                         data: expenseValues,
-                        borderColor: getComputedStyle(document.documentElement).getPropertyValue('--wabi-expense').trim() || '#B95A5A',
-                        backgroundColor: (getComputedStyle(document.documentElement).getPropertyValue('--wabi-expense').trim() || '#B95A5A') + '33',
+                        themeKey: 'expense',
+                        themeFillAlpha: 0.12,
+                        borderColor: themedColor('expense'),
+                        backgroundColor: themedColor('expense', 0.12),
                         fill: true,
-                        tension: 0.3,
                     },
                 ],
             },
@@ -471,12 +474,11 @@ export class StatisticsManager {
                         },
                         adapters: { date: { locale: zhTW } },
                         grid: { display: false },
-                        ticks: { color: '#718096' },
                     },
                     y: {
-                        grid: { color: '#E2E8F0' },
+                        border: { display: false },
                         ticks: {
-                            color: '#718096',
+                            maxTicksLimit: 5,
                             callback: value => formatCurrency(value, 0),
                         },
                     },
@@ -546,32 +548,8 @@ export class StatisticsManager {
             if (isSafeHexColor(c.color)) {
                 return c.color // Already a hex code
             }
-            const colorClass = c.color
-            const match = colorClass.match(/bg-(.*)-(\d+)/)
-            if (match) {
-                const colorName = match[1]
-                // This is a very simplified mapping and will not work for all tailwind colors.
-                const colorMap = {
-                    slate: '#64748b',
-                    stone: '#78716c',
-                    red: '#ef4444',
-                    orange: '#f97316',
-                    amber: '#f59e0b',
-                    yellow: '#eab308',
-                    lime: '#84cc16',
-                    green: '#22c55e',
-                    emerald: '#10b981',
-                    teal: '#14b8a6',
-                    cyan: '#06b6d4',
-                    sky: '#0ea5e9',
-                    blue: '#3b82f6',
-                    indigo: '#6366f1',
-                    violet: '#8b5cf6',
-                    purple: '#a855f7',
-                }
-                return colorMap[colorName] || '#9ca3af'
-            }
-            return '#9ca3af' // default gray
+            // iOS 系統色對應；無法辨識（含不安全值）退回灰
+            return categoryChartColor(c.color) || '#9ca3af'
         })
 
         const ctx = this.container
@@ -585,7 +563,6 @@ export class StatisticsManager {
                     {
                         data: values,
                         backgroundColor: colors,
-                        borderWidth: 0,
                     },
                 ],
             },
@@ -667,31 +644,8 @@ export class StatisticsManager {
             if (isSafeHexColor(c.color)) {
                 return c.color // Already a hex code
             }
-            const colorClass = c.color
-            const match = colorClass.match(/bg-(.*)-(\d+)/)
-            if (match) {
-                const colorName = match[1]
-                const colorMap = {
-                    slate: '#64748b',
-                    stone: '#78716c',
-                    red: '#ef4444',
-                    orange: '#f97316',
-                    amber: '#f59e0b',
-                    yellow: '#eab308',
-                    lime: '#84cc16',
-                    green: '#22c55e',
-                    emerald: '#10b981',
-                    teal: '#14b8a6',
-                    cyan: '#06b6d4',
-                    sky: '#0ea5e9',
-                    blue: '#3b82f6',
-                    indigo: '#6366f1',
-                    violet: '#8b5cf6',
-                    purple: '#a855f7',
-                }
-                return colorMap[colorName] || '#9ca3af'
-            }
-            return '#9ca3af'
+            // iOS 系統色對應；無法辨識（含不安全值）退回灰
+            return categoryChartColor(c.color) || '#9ca3af'
         })
 
         const ctx = this.container
@@ -705,7 +659,6 @@ export class StatisticsManager {
                     {
                         data: values,
                         backgroundColor: colors,
-                        borderWidth: 0,
                     },
                 ],
             },

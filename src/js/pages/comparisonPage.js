@@ -6,6 +6,7 @@
 import { ComparisonReport } from '../comparisonReport.js'
 import { formatCurrency, escapeHTML } from '../utils.js'
 import { Chart } from 'chart.js'
+import { themedColor } from '../chartTheme.js'
 
 export class ComparisonPage {
     constructor(app) {
@@ -493,14 +494,14 @@ export class ComparisonPage {
                     {
                         label: '收入',
                         data: data.periodData.map(d => d.income),
-                        backgroundColor: '#6A9C89',
-                        borderRadius: 4,
+                        themeKey: 'income',
+                        backgroundColor: themedColor('income'),
                     },
                     {
                         label: '支出',
                         data: data.periodData.map(d => d.expense),
-                        backgroundColor: '#B95A5A',
-                        borderRadius: 4,
+                        themeKey: 'expense',
+                        backgroundColor: themedColor('expense'),
                     },
                 ],
             },
@@ -510,7 +511,6 @@ export class ComparisonPage {
                 plugins: {
                     legend: {
                         position: 'bottom',
-                        labels: { color: '#718096' },
                     },
                     tooltip: {
                         callbacks: {
@@ -521,15 +521,14 @@ export class ComparisonPage {
                 },
                 scales: {
                     x: {
-                        ticks: { color: '#718096' },
                         grid: { display: false },
                     },
                     y: {
+                        border: { display: false },
                         ticks: {
-                            color: '#718096',
+                            maxTicksLimit: 5,
                             callback: value => formatCurrency(value, 0),
                         },
-                        grid: { color: '#E2E8F0' },
                         beginAtZero: true,
                     },
                 },
