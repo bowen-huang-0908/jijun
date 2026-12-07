@@ -3,6 +3,10 @@ import { debounce } from './utils.js'
 // 內建深色主題 ID（不可刪除、自動更新）
 export const DARK_THEME_ID = 'com.walkingfish.theme.dark'
 
+// 預設淺色 / 深色背景（iOS systemGroupedBackground），用於 meta theme-color
+export const DEFAULT_LIGHT_BG = '#f2f2f7'
+export const DEFAULT_DARK_BG = '#000000'
+
 // 主題模式常數
 export const THEME_MODES = {
     SYSTEM: 'system',
@@ -339,7 +343,8 @@ export class ThemeManager {
 
         // 更新 meta theme-color
         const themeBg =
-            theme?.colors?.['wabi-bg'] || (isDark ? '#0f172a' : '#f5f5f3')
+            theme?.colors?.['wabi-bg'] ||
+            (isDark ? DEFAULT_DARK_BG : DEFAULT_LIGHT_BG)
         this.updateMetaThemeColor(themeBg)
 
         // Apply Icon Replacements
@@ -361,7 +366,7 @@ export class ThemeManager {
         if (typeof document !== 'undefined') {
             document.documentElement.classList.remove('dark')
         }
-        this.updateMetaThemeColor('#f5f5f3')
+        this.updateMetaThemeColor(DEFAULT_LIGHT_BG)
         this.stopIconObserver()
         this.clearReplacedIcons()
     }

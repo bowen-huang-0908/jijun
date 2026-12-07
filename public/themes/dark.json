@@ -1,20 +1,20 @@
 {
     "id": "com.walkingfish.theme.dark",
     "name": "深色模式 (Dark Mode)",
-    "description": "保護眼睛的深色主題，減少螢幕刺眼光線。",
-    "version": "1.0",
+    "description": "iOS 系統深色語意色：純黑底、分層灰卡片、系統藍強調。",
+    "version": "2.0",
     "author": "The walking fish 步行魚",
     "colors": {
-        "wabi-bg": "#0f172a",
-        "wabi-primary": "#f8fafc",
-        "wabi-expense": "#f87171",
-        "wabi-income": "#34d399",
-        "wabi-accent": "#3b82f6",
-        "wabi-text-primary": "#f8fafc",
-        "wabi-text-secondary": "#cbd5e1",
-        "wabi-surface": "#1e293b",
-        "wabi-border": "#334155",
-        "wabi-keypad": "#334155"
+        "wabi-bg": "#000000",
+        "wabi-primary": "#0A84FF",
+        "wabi-expense": "#FF453A",
+        "wabi-income": "#30D158",
+        "wabi-accent": "#0A84FF",
+        "wabi-text-primary": "#FFFFFF",
+        "wabi-text-secondary": "#98989F",
+        "wabi-surface": "#1C1C1E",
+        "wabi-border": "#38383A",
+        "wabi-keypad": "#3A3A3C"
     },
     "icons": {}
 }

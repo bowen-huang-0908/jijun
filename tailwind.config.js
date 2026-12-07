@@ -36,6 +36,10 @@ const colorRegex = colors.join('|')
 
 export default {
     darkMode: 'class',
+    // 觸控裝置不套用 hover:（避免 iOS 點擊後 hover 樣式黏住）
+    future: {
+        hoverOnlyWhenSupported: true,
+    },
     content: ['./index.html', './src/**/*.{js,html,css}'],
     safelist: [
         {
@@ -82,28 +86,55 @@ export default {
         extend: {
             colors: {
                 'wabi-bg':
-                    'rgb(var(--theme-bg, 245 245 243) / <alpha-value>)',
+                    'rgb(var(--theme-bg, 242 242 247) / <alpha-value>)',
                 'wabi-primary':
-                    'rgb(var(--theme-primary, 51 74 82) / <alpha-value>)',
+                    'rgb(var(--theme-primary, 0 122 255) / <alpha-value>)',
                 'wabi-expense':
-                    'rgb(var(--theme-expense, 185 90 90) / <alpha-value>)',
+                    'rgb(var(--theme-expense, 255 59 48) / <alpha-value>)',
                 'wabi-income':
-                    'rgb(var(--theme-income, 106 156 137) / <alpha-value>)',
+                    'rgb(var(--theme-income, 36 138 61) / <alpha-value>)',
                 'wabi-accent':
-                    'rgb(var(--theme-accent, 226 182 122) / <alpha-value>)',
+                    'rgb(var(--theme-accent, 0 122 255) / <alpha-value>)',
                 'wabi-text-primary':
-                    'rgb(var(--theme-text-primary, 45 55 72) / <alpha-value>)',
+                    'rgb(var(--theme-text-primary, 0 0 0) / <alpha-value>)',
                 'wabi-text-secondary':
-                    'rgb(var(--theme-text-secondary, 113 128 150) / <alpha-value>)',
+                    'rgb(var(--theme-text-secondary, 108 108 112) / <alpha-value>)',
                 'wabi-surface':
                     'rgb(var(--theme-surface, 255 255 255) / <alpha-value>)',
                 'wabi-border':
-                    'rgb(var(--theme-border, 226 232 240) / <alpha-value>)',
+                    'rgb(var(--theme-border, 229 229 234) / <alpha-value>)',
                 'wabi-keypad':
-                    'rgb(var(--theme-keypad, 229 231 235) / <alpha-value>)',
+                    'rgb(var(--theme-keypad, 209 209 214) / <alpha-value>)',
             },
+            // iOS HIG：系統字型優先（SF Pro / PingFang TC），非 Apple 平台退回各自系統字型
             fontFamily: {
-                display: ['Inter', 'Noto Sans TC', 'sans-serif'],
+                display: [
+                    '-apple-system',
+                    'BlinkMacSystemFont',
+                    'system-ui',
+                    '"SF Pro Text"',
+                    '"PingFang TC"',
+                    '"Heiti TC"',
+                    '"Noto Sans TC"',
+                    '"Microsoft JhengHei"',
+                    'sans-serif',
+                ],
+            },
+            // iOS 慣用圓角：小元件 10、卡片 14、大卡片/sheet 20
+            borderRadius: {
+                lg: '10px',
+                xl: '14px',
+                '2xl': '20px',
+                '3xl': '26px',
+            },
+            // iOS 少用重陰影：全部改為低不透明度、柔和擴散
+            boxShadow: {
+                sm: '0 1px 2px rgb(0 0 0 / 0.04)',
+                DEFAULT: '0 1px 3px rgb(0 0 0 / 0.06)',
+                md: '0 2px 8px rgb(0 0 0 / 0.06)',
+                lg: '0 4px 16px rgb(0 0 0 / 0.08)',
+                xl: '0 8px 28px rgb(0 0 0 / 0.10)',
+                '2xl': '0 16px 48px rgb(0 0 0 / 0.14)',
             },
         },
     },

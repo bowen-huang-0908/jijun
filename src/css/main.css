@@ -7,14 +7,68 @@
   @import 必須在所有其他規則之前（CSS 規範）。
 */
 @import '@fortawesome/fontawesome-free/css/all.min.css';
-@import '../fonts/fonts.css';
+/* 字型改用系統字型（-apple-system / PingFang TC），不再打包 Inter / Noto Sans TC webfont；
+   src/fonts/fonts.css 保留未刪，需要時可恢復 import。 */
 @import './tailwind.css';
 
+/* ==================== iOS 設計基礎 (Design Tokens) ====================
+   預設淺色主題 = iOS 系統色語意：
+   bg = systemGroupedBackground、surface = secondarySystemGroupedBackground、
+   primary/accent = systemBlue、expense = systemRed、income = systemGreen（高對比版）。
+   用 :where(:root) 讓特異度為 0，主題 JSON 透過 themeManager 注入的 :root 變數一定優先。 */
+:where(:root) {
+    --theme-bg: 242 242 247;
+    --theme-surface: 255 255 255;
+    --theme-primary: 0 122 255;
+    --theme-accent: 0 122 255;
+    --theme-expense: 255 59 48;
+    --theme-income: 36 138 61;
+    --theme-text-primary: 0 0 0;
+    --theme-text-secondary: 108 108 112;
+    --theme-border: 229 229 234;
+    --theme-keypad: 209 209 214;
+
+    /* 非顏色 token（主題 JSON 目前只能覆寫顏色） */
+    --ios-radius-sm: 10px;
+    --ios-radius-card: 14px;
+    --ios-radius-lg: 20px;
+    --ios-min-tap: 44px;
+    --ios-ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+    --safe-top: env(safe-area-inset-top, 0px);
+    --safe-bottom: env(safe-area-inset-bottom, 0px);
+    --safe-left: env(safe-area-inset-left, 0px);
+    --safe-right: env(safe-area-inset-right, 0px);
+
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+}
+
 body {
-    font-family: 'Inter', 'Noto Sans TC', sans-serif;
-    padding-top: env(safe-area-inset-top, 0px); /* 避開系統狀態列 */
-    padding-bottom: calc(80px + env(safe-area-inset-bottom, 0px)); /* Space for bottom navigation + safe area */
-    background-color: #f5f5f3; /* wabi-bg */
+    font-family:
+        -apple-system, BlinkMacSystemFont, system-ui, 'SF Pro Text',
+        'PingFang TC', 'Heiti TC', 'Noto Sans TC', 'Microsoft JhengHei',
+        sans-serif;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    -webkit-tap-highlight-color: transparent;
+    padding-top: var(--safe-top); /* 避開系統狀態列 */
+    padding-bottom: calc(80px + var(--safe-bottom)); /* Space for bottom navigation + safe area */
+    padding-left: var(--safe-left);
+    padding-right: var(--safe-right);
+    background-color: rgb(var(--theme-bg)); /* wabi-bg，跟隨主題 */
+}
+
+/* 標題文字用 label 色（iOS 標題不上色），primary 保留給可互動元素的系統藍 */
+:is(h1, h2, h3, h4).text-wabi-primary {
+    color: rgb(var(--theme-text-primary));
+}
+
+/* 系統藍按鈕上的文字一律白色：
+   原設計 accent(金) 底配 primary(深藍) 字；改為 iOS 後 primary/accent 同為系統藍，會變成藍底藍字。
+   深色模式 surface 為深灰，primary 底配 surface 字也會變深字，同樣統一成白字。 */
+.bg-wabi-primary.text-wabi-surface,
+.bg-wabi-accent:is(.text-wabi-primary, .text-wabi-surface, .text-wabi-accent) {
+    color: #fff;
 }
 
 @media (min-width: 768px) {
@@ -30,7 +84,7 @@ select {
 
 select option {
     background-color: rgb(var(--theme-surface, 255 255 255));
-    color: rgb(var(--theme-text-primary, 45 55 72));
+    color: rgb(var(--theme-text-primary));
 }
 
 /* Page container styles */
@@ -58,18 +112,18 @@ select option {
 /* Add Record Page - Keyboard button active state */
 .keypad-btn:active {
     transform: scale(0.95);
-    background-color: #e2e8f0;
+    background-color: rgb(var(--theme-keypad));
 }
 
 /* Add Record Page - Category button active state */
 .category-button.active {
-    border-color: #b95a5a; /* wabi-expense */
-    background-color: #b95a5a1a; /* wabi-expense with opacity */
+    border-color: rgb(var(--theme-expense)); /* wabi-expense */
+    background-color: rgb(var(--theme-expense) / 0.1);
 }
 
 .category-button.active-income {
-    border-color: #6a9c89; /* wabi-income */
-    background-color: #6a9c891a; /* wabi-income with opacity */
+    border-color: rgb(var(--theme-income)); /* wabi-income */
+    background-color: rgb(var(--theme-income) / 0.1);
 }
 
 /* Toast animation */
@@ -138,7 +192,7 @@ select option {
 .budget-wave-container {
     position: relative;
     height: 150px;
-    background-color: rgb(var(--theme-bg, 245 245 243));
+    background-color: rgb(var(--theme-bg));
     border-radius: 0.75rem;
     overflow: hidden;
     display: flex;
@@ -158,7 +212,7 @@ select option {
     right: 0;
     bottom: 0;
     height: 100%;
-    background-color: rgb(var(--theme-income, 106 156 137));
+    background-color: rgb(var(--theme-income));
     transition: top 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
 
@@ -186,7 +240,7 @@ select option {
 
 .budget-wave::before {
     /* A smooth sine wave mask */
-    background-color: rgb(var(--theme-income, 106 156 137));
+    background-color: rgb(var(--theme-income));
     -webkit-mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 40'%3e%3cpath d='M0 20 C 250 10, 250 30, 500 20 S 750 10, 1000 20 L 1000 40 L 0 40 Z' fill='black'/%3e%3c/svg%3e");
     mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 40'%3e%3cpath d='M0 20 C 250 10, 250 30, 500 20 S 750 10, 1000 20 L 1000 40 L 0 40 Z' fill='black'/%3e%3c/svg%3e");
     -webkit-mask-size: 1000px 40px;
@@ -199,7 +253,7 @@ select option {
 
 .budget-wave::after {
     /* A slightly different wave mask */
-    background-color: rgb(var(--theme-income, 106 156 137));
+    background-color: rgb(var(--theme-income));
     -webkit-mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 40'%3e%3cpath d='M0 20 C 200 30, 300 10, 500 20 S 800 30, 1000 20 L 1000 40 L 0 40 Z' fill='black'/%3e%3c/svg%3e");
     mask-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1000 40'%3e%3cpath d='M0 20 C 200 30, 300 10, 500 20 S 800 30, 1000 20 L 1000 40 L 0 40 Z' fill='black'/%3e%3c/svg%3e");
     -webkit-mask-size: 1000px 40px;
@@ -351,7 +405,7 @@ body.has-offline-banner #toast {
     top: calc(1.25rem + var(--offline-banner-height, 0px));
 }
 
-/* Mobile Safe Area Fixes (僅在 Android/iOS App 原生環境生效,不影響手機 PWA) */
+/* Mobile Safe Area Fixes（body.is-capacitor-native 規則只在原生 App；其餘對手機 PWA 也生效） */
 @media (max-width: 767px) {
     /* 底部導覽列補齊手勢列安全區域，並等幅增加高度避免按鈕被壓縮 */
     #bottom-nav {
@@ -406,18 +460,79 @@ body.has-offline-banner #toast {
         left: 0;
         right: 0;
         height: env(safe-area-inset-top, 0px);
-        background-color: rgb(var(--theme-bg, 245 245 243));
+        background-color: rgb(var(--theme-bg));
         z-index: 40; /* 位於滾動內容之上，但低於 Modal 與 Toast */
     }
 }
 
 /* ==================== Skeleton Screen ==================== */
 .skeleton-bg {
-    background-color: #e2e8f0;
+    background-color: rgb(var(--theme-text-secondary) / 0.12);
 }
 
 .dark .skeleton-bg {
-    background-color: #334155;
+    background-color: rgb(var(--theme-text-secondary) / 0.2);
+}
+
+/* ==================== iOS 主畫面 (standalone) Safe Area ====================
+   black-translucent 狀態列下內容會延伸到瀏海區：
+   1) sticky 標題停在狀態列下方，而不是被瀏海蓋住
+   2) 狀態列遮罩擋住往上捲的內容（與原生 App 相同做法） */
+@media (max-width: 767px) and (display-mode: standalone) {
+    .sticky.top-0,
+    [class*='sticky'][class*='top-0'] {
+        top: var(--safe-top) !important;
+    }
+
+    body::before {
+        content: '';
+        position: fixed;
+        top: 0;
+        left: 0;
+        right: 0;
+        height: var(--safe-top);
+        background-color: rgb(var(--theme-bg));
+        z-index: 40;
+        pointer-events: none;
+    }
+}
+
+/* ==================== iOS 觸控細節 ==================== */
+@media (pointer: coarse) {
+    /* 最小點擊區域 44x44：不改版面，只用透明 ::after 向外擴張小於 44px 的按鈕熱區。
+       min(0px, …) 讓本來就 ≥44px 的元素不擴張。已是 absolute/fixed/sticky 的不動定位。 */
+    :where(button, [role='button'], .nav-item):where(
+            :not(.absolute, .fixed, .sticky)
+        ) {
+        position: relative;
+    }
+
+    :where(button, [role='button'], .nav-item)::after {
+        content: '';
+        position: absolute;
+        top: min(0px, calc((100% - var(--ios-min-tap)) / 2));
+        bottom: min(0px, calc((100% - var(--ios-min-tap)) / 2));
+        left: min(0px, calc((100% - var(--ios-min-tap)) / 2));
+        right: min(0px, calc((100% - var(--ios-min-tap)) / 2));
+    }
+}
+
+/* iOS Safari 對字級 < 16px 的輸入框 focus 時會自動放大畫面：
+   只把明確設成小字級的輸入框拉到 16px（未設字級者 @tailwindcss/forms 已是 1rem；大字級不受影響）。
+   -webkit-touch-callout 只有 iOS WebKit 支援，其他平台外觀不變。 */
+@supports (-webkit-touch-callout: none) {
+    :is(input, select, textarea):is(
+            .text-xs,
+            .text-sm,
+            .text-\[10px\],
+            .text-\[11px\],
+            .text-\[12px\],
+            .text-\[13px\],
+            .text-\[14px\],
+            .text-\[15px\]
+        ) {
+        font-size: 16px !important;
+    }
 }
 
 /* ==================== Modal & Slide Window Animations ==================== */
