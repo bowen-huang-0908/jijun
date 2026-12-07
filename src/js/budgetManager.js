@@ -488,7 +488,7 @@ export class BudgetManager {
                 isOverBudget
                     ? `
               <div class="mt-3 p-2 bg-wabi-expense/10 border border-wabi-expense/20 rounded text-center">
-                <span class="text-wabi-expense text-sm">⚠️ 已超出全局預算 ${formatCurrency(status.spent - status.budget)}</span>
+                <span class="text-wabi-expense text-sm"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>已超出全局預算 ${formatCurrency(status.spent - status.budget)}</span>
               </div>
             `
                     : ''
@@ -530,7 +530,7 @@ export class BudgetManager {
           `
                   : `
             <div class="text-center py-8">
-              <div class="text-4xl mb-3">💰</div>
+              <div class="text-4xl mb-3 text-wabi-accent"><i class="fa-solid fa-wallet" aria-hidden="true"></i></div>
               <p class="text-wabi-text-secondary mb-4">設定每月預算來追蹤支出</p>
               <button id="set-budget-btn" class="bg-wabi-accent hover:bg-wabi-accent/90 text-wabi-primary font-bold px-6 py-2 rounded-lg transition-colors">
                 設定預算
@@ -659,8 +659,8 @@ export class BudgetManager {
                  value="${this.currentBudget}" 
                  placeholder="輸入每月預算..."
                  class="w-full p-3 bg-transparent border border-wabi-border rounded-lg focus:ring-2 focus:ring-wabi-accent focus:border-transparent text-wabi-text-primary">
-          <p class="text-xs text-wabi-text-secondary mt-1">💡 建議設定合理的月支出預算，幫助您控制開銷</p>
-          <p id="budget-warning-msg" class="text-xs text-wabi-expense mt-2 hidden">⚠️ 分類預算總和已超過全局預算！</p>
+          <p class="text-xs text-wabi-text-secondary mt-1">建議設定合理的月支出預算，幫助您控制開銷</p>
+          <p id="budget-warning-msg" class="text-xs text-wabi-expense mt-2 hidden"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>分類預算總和已超過全局預算！</p>
         </div>
 
         <div class="mb-6 pt-4 border-t border-wabi-border">
