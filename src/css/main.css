@@ -1008,21 +1008,16 @@ body.has-offline-banner #toast {
         background-color 0.1s ease;
 }
 
-/* iOS 計算機風：AC / ⌫ 淺灰鍵，運算鍵橘色實心白字 */
-#keypad-grid .keypad-btn.keypad-fn {
+/* iOS 鍵盤風：數字白鍵，功能 / 運算鍵灰色，運算符號用系統藍字 */
+#keypad-grid .keypad-btn.keypad-fn,
+#keypad-grid .keypad-btn.keypad-op {
     background-color: rgb(var(--theme-text-secondary) / 0.3);
     font-size: 19px;
 }
 
 #keypad-grid .keypad-btn.keypad-op {
-    background-color: #ff9500;
-    color: #fff;
-    font-size: 26px;
-    font-weight: 500;
-}
-
-#keypad-grid .keypad-btn.keypad-op:active {
-    background-color: #fcc78d;
+    color: rgb(var(--theme-primary));
+    font-size: 24px;
 }
 
 /* 儲存鍵維持 accent 實心（=系統藍；計算模式「＝」時為 amber） */
@@ -1046,13 +1041,9 @@ body.has-offline-banner #toast {
     box-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
 }
 
-.dark #keypad-grid .keypad-btn.keypad-fn {
-    background-color: #a5a5a5;
-    color: #000;
-}
-
+.dark #keypad-grid .keypad-btn.keypad-fn,
 .dark #keypad-grid .keypad-btn.keypad-op {
-    background-color: #ff9f0a;
+    background-color: rgb(var(--theme-text-primary) / 0.08);
 }
 
 .dark #keypad-grid .keypad-btn[data-key='save'] {
