@@ -18,9 +18,33 @@ export class Router {
         document.addEventListener('click', e => {
             this.app.pluginManager.triggerHook('onPageClick', e)
         })
+        document.addEventListener('click', e => this.handleInAppLinkClick(e))
 
         // Initial route
         this.handleRouteChange()
+    }
+
+    /**
+     * 同頁 hash 連結（如底部 Tab Bar 的 href="#records"）改由 history.pushState 切換。
+     * 實測 iOS「加入主畫面」模式下點這類 <a> 會整頁重新載入（造成切頁閃白），
+     * Safari 分頁內則不會；改用 pushState 不觸發原生導覽，再手動派發 hashchange，
+     * 讓既有的 hashchange 監聽（router、recordsList 等）行為不變。
+     */
+    handleInAppLinkClick(e) {
+        if (e.defaultPrevented || e.button !== 0) return
+        if (e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return
+        const link = e.target instanceof Element ? e.target.closest('a[href]') : null
+        if (!link || (link.target && link.target !== '_self') || link.hasAttribute('download')) return
+        const href = link.getAttribute('href')
+        if (!href || !href.startsWith('#') || href === '#') return
+
+        e.preventDefault()
+        const oldURL = window.location.href
+        if (window.location.hash === href) return
+        window.history.pushState(null, '', href)
+        window.dispatchEvent(
+            new HashChangeEvent('hashchange', { oldURL, newURL: window.location.href })
+        )
     }
 
     async handleRouteChange() {

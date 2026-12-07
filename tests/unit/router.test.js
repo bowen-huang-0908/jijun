@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { Router } from '../../src/js/router.js'
 
 // 模擬 app 物件（Router 需要 app.pluginManager）
@@ -418,5 +418,83 @@ describe('Router', () => {
 
             await router.handleRouteChange()
         })
+    })
+})
+
+describe('Router.handleInAppLinkClick（iOS 主畫面模式切頁不整頁重載）', () => {
+    let router
+    let pushSpy
+    let dispatchSpy
+
+    function clickLink(attrs = {}, eventInit = {}) {
+        const a = document.createElement('a')
+        for (const [k, v] of Object.entries(attrs)) a.setAttribute(k, v)
+        const span = document.createElement('span')
+        a.appendChild(span)
+        document.body.appendChild(a)
+        const event = new MouseEvent('click', {
+            bubbles: true,
+            cancelable: true,
+            button: 0,
+            ...eventInit,
+        })
+        Object.defineProperty(event, 'target', { value: span })
+        router.handleInAppLinkClick(event)
+        a.remove()
+        return event
+    }
+
+    beforeEach(() => {
+        Object.defineProperty(window, 'location', {
+            value: new URL('http://localhost/#home'),
+            writable: true,
+            configurable: true,
+        })
+        router = new Router({
+            pluginManager: { triggerHook: vi.fn(), getCustomPage: vi.fn() },
+            appContainer: { innerHTML: '' },
+        })
+        pushSpy = vi.spyOn(window.history, 'pushState').mockImplementation(() => {})
+        dispatchSpy = vi.spyOn(window, 'dispatchEvent').mockImplementation(() => true)
+    })
+
+    afterEach(() => {
+        pushSpy.mockRestore()
+        dispatchSpy.mockRestore()
+    })
+
+    it('同頁 hash 連結：阻止原生導覽，改用 pushState 並派發 hashchange', () => {
+        const event = clickLink({ href: '#records' })
+        expect(event.defaultPrevented).toBe(true)
+        expect(pushSpy).toHaveBeenCalledWith(null, '', '#records')
+        const dispatched = dispatchSpy.mock.calls[0][0]
+        expect(dispatched.type).toBe('hashchange')
+    })
+
+    it('點目前所在頁面：阻止導覽但不重複 pushState', () => {
+        const event = clickLink({ href: '#home' })
+        expect(event.defaultPrevented).toBe(true)
+        expect(pushSpy).not.toHaveBeenCalled()
+    })
+
+    it('外部連結、href="#"、target=_blank、已被 preventDefault 的點擊一律不攔截', () => {
+        clickLink({ href: 'https://example.com' })
+        clickLink({ href: '#' })
+        clickLink({ href: '#records', target: '_blank' })
+        const a = document.createElement('a')
+        a.setAttribute('href', '#records')
+        document.body.appendChild(a)
+        const prevented = new MouseEvent('click', { bubbles: true, cancelable: true })
+        prevented.preventDefault()
+        Object.defineProperty(prevented, 'target', { value: a })
+        router.handleInAppLinkClick(prevented)
+        a.remove()
+        expect(pushSpy).not.toHaveBeenCalled()
+    })
+
+    it('按住修飾鍵的點擊不攔截', () => {
+        const event = clickLink({ href: '#records' }, { metaKey: true })
+        expect(event.defaultPrevented).toBe(false)
+        expect(pushSpy).not.toHaveBeenCalled()
     })
 })
