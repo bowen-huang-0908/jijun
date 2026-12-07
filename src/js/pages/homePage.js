@@ -9,6 +9,7 @@ import {
     getSafeHexColor,
 } from '../utils.js'
 import Sortable from 'sortablejs'
+import { setupLargeTitle } from '../iosNavBar.js'
 
 export class HomePage {
     constructor(app) {
@@ -22,12 +23,16 @@ export class HomePage {
         const ledgerCount = this.app.ledgerManager.getAllLedgers().length
 
         this.app.appContainer.innerHTML = `
-            <div class="page active p-4 pb-24 md:pb-8 max-w-3xl mx-auto">
-                <!-- Header -->
-                <div class="flex items-center justify-between mb-6">
-                    <button id="home-month-selector-btn" class="text-2xl font-bold text-wabi-primary bg-transparent border-0 focus:ring-0 flex items-center gap-2">
+            <div class="page active ios-grouped-page p-4 pb-24 md:pb-8 max-w-3xl mx-auto">
+                <!-- iOS 收合小標題列（大標題捲出後淡入） -->
+                <div id="home-navbar-anchor" class="ios-navbar-anchor -mt-4" aria-hidden="true">
+                    <div class="ios-navbar"><button type="button" class="ios-navbar-title" tabindex="-1"><span></span><i class="fa-solid fa-chevron-down text-xs text-wabi-primary"></i></button></div>
+                </div>
+                <!-- Header：iOS 大標題 -->
+                <div class="flex items-center justify-between mt-6 mb-5">
+                    <button id="home-month-selector-btn" class="ios-large-title ios-tabular bg-transparent border-0 focus:ring-0 flex items-center gap-2">
                         <span id="home-month-display"></span>
-                        <i class="fa-solid fa-chevron-down text-base"></i>
+                        <i class="fa-solid fa-chevron-down text-base text-wabi-primary"></i>
                     </button>
                     <div class="flex items-center gap-2">
                         ${
@@ -41,24 +46,25 @@ export class HomePage {
                         </button>`
                                 : ''
                         }
-                        <a href="#settings" class="text-wabi-text-secondary hover:text-wabi-primary">
-                            <i class="fa-solid fa-gear text-xl"></i>
+                        <a href="#settings" class="flex items-center justify-center size-9 rounded-full bg-wabi-surface text-wabi-primary" aria-label="設定">
+                            <i class="fa-solid fa-gear text-base"></i>
                         </a>
                     </div>
                 </div>
 
                 <!-- Balance Card -->
-                <div class="bg-wabi-surface rounded-xl shadow-sm border border-wabi-border p-6 mb-8">
-                    <p class="text-center text-wabi-text-secondary text-base font-medium">本月結餘</p>
-                    <p id="home-balance" class="text-center text-wabi-primary text-4xl font-bold tracking-tight mt-1">$0</p>
-                    <div class="flex justify-around pt-6 mt-4 border-t border-wabi-border">
-                        <div class="text-center">
-                            <p class="text-sm text-wabi-text-secondary">總收入</p>
-                            <p id="home-income" class="text-lg font-bold text-wabi-income">$0</p>
+                <div class="ios-group p-5 mb-8">
+                    <p class="text-center text-wabi-text-secondary text-[15px]">本月結餘</p>
+                    <p id="home-balance" class="ios-tabular text-center text-wabi-text-primary text-4xl font-bold tracking-tight mt-1">$0</p>
+                    <div class="flex pt-4 mt-4 border-t-[0.5px] border-wabi-text-primary/15">
+                        <div class="flex-1 text-center">
+                            <p class="text-[13px] text-wabi-text-secondary">總收入</p>
+                            <p id="home-income" class="ios-tabular text-[17px] font-semibold text-wabi-income">$0</p>
                         </div>
-                        <div class="text-center">
-                            <p class="text-sm text-wabi-text-secondary">總支出</p>
-                            <p id="home-expense" class="text-lg font-bold text-wabi-expense">$0</p>
+                        <div class="w-px bg-wabi-text-primary/10"></div>
+                        <div class="flex-1 text-center">
+                            <p class="text-[13px] text-wabi-text-secondary">總支出</p>
+                            <p id="home-expense" class="ios-tabular text-[17px] font-semibold text-wabi-expense">$0</p>
                         </div>
                     </div>
                 </div>
@@ -73,21 +79,21 @@ export class HomePage {
                 <div id="group-balance-container"></div>
 
                 <!-- Plugin Widgets -->
-                <div class="flex items-center justify-between mb-2 mt-6">
-                     <h3 class="text-sm font-bold text-wabi-text-secondary">小工具</h3>
-                     <button id="manage-widgets-btn" class="text-xs text-wabi-primary hover:underline bg-wabi-primary/10 px-2 py-1 rounded">
-                        <i class="fa-solid fa-sort mr-1"></i>調整順序
+                <div class="flex items-end justify-between mt-6">
+                     <h3 class="ios-section-header">小工具</h3>
+                     <button id="manage-widgets-btn" class="text-[15px] text-wabi-primary px-4 pb-1.5">
+                        調整順序
                      </button>
                 </div>
                 <div id="plugin-home-widgets" class="mb-6"></div>
 
                 <!-- Recent Transactions -->
                 <div class="mb-12">
-                    <div class="flex justify-between items-center mb-4">
-                        <h3 class="text-lg font-bold text-wabi-primary">最近紀錄</h3>
-                        <a href="#records" class="text-sm font-medium text-wabi-accent hover:underline">查看全部</a>
+                    <div class="flex justify-between items-end">
+                        <h3 class="ios-section-header !text-[20px] !leading-[25px] !font-bold !text-wabi-text-primary">最近紀錄</h3>
+                        <a href="#records" class="text-[15px] text-wabi-primary px-4 pb-1.5">查看全部</a>
                     </div>
-                    <div id="recent-records-container" class="space-y-2"></div>
+                    <div id="recent-records-container" class="ios-group"></div>
                 </div>
 
                 <!-- Footer (Privacy Policy Link for Google OAuth review) -->
@@ -103,6 +109,16 @@ export class HomePage {
         `
         this.setupEventListeners()
         await this.populateHomeMonthFilter()
+
+        // iOS 大標題捲動收合
+        const monthBtn = document.getElementById('home-month-selector-btn')
+        setupLargeTitle({
+            anchor: document.getElementById('home-navbar-anchor'),
+            largeTitle: monthBtn,
+            getTitle: () =>
+                document.getElementById('home-month-display')?.textContent,
+            onTitleClick: () => monthBtn?.click(),
+        })
         this.app.pluginManager.renderHomeWidgets(
             document.getElementById('plugin-home-widgets')
         )
@@ -207,7 +223,7 @@ export class HomePage {
         if (!container) return
 
         if (recentRecords.length === 0) {
-            container.innerHTML = `<p class="text-center text-wabi-text-secondary py-4">還沒有任何紀錄喔！</p>`
+            container.innerHTML = `<p class="text-center text-wabi-text-secondary py-6">還沒有任何紀錄喔！</p>`
         } else {
             container.innerHTML = recentRecords
                 .map(record => {
@@ -251,17 +267,17 @@ export class HomePage {
                     const amountPrefix = isTransfer ? '' : isIncome ? '+' : '-'
 
                     return `
-                    <div class="flex items-center gap-4 bg-wabi-surface px-4 py-3 rounded-lg border border-wabi-border">
-                        <div class="flex items-center justify-center rounded-lg ${colorClass} text-white shrink-0 size-12" ${colorStyle}>
-                            <i class="${icon} text-2xl"></i>
+                    <div class="ios-row">
+                        <div class="ios-row-icon ${colorClass}" ${colorStyle}>
+                            <i class="${icon}"></i>
                         </div>
                         <div class="flex-1 min-w-0">
-                            <p class="font-medium text-wabi-text-primary truncate">${escapeHTML(name)}</p>
-                            <p class="text-sm text-wabi-text-secondary line-clamp-2 break-all">${escapeHTML(record.description || '無備註')}</p>
+                            <p class="text-[17px] leading-[22px] text-wabi-text-primary truncate">${escapeHTML(name)}</p>
+                            <p class="text-[13px] leading-[18px] text-wabi-text-secondary line-clamp-2 break-all">${escapeHTML(record.description || '無備註')}</p>
                         </div>
-                        <div class="text-right">
-                            <p class="font-medium ${amountColor}">${amountPrefix} ${formatCurrency(record.amount)}</p>
-                            <p class="text-xs text-wabi-text-secondary">${formatDate(record.date, 'short')}</p>
+                        <div class="text-right shrink-0">
+                            <p class="ios-tabular text-[17px] leading-[22px] ${amountColor}">${amountPrefix}${formatCurrency(record.amount)}</p>
+                            <p class="text-[13px] leading-[18px] text-wabi-text-secondary">${formatDate(record.date, 'short')}</p>
                         </div>
                     </div>
                 `

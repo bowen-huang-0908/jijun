@@ -717,3 +717,343 @@ body.has-offline-banner #toast {
 .dark .gemini-rainbow-modal-body {
     background-color: rgba(30, 41, 59, 0.92);
 }
+
+/* =====================================================================
+   階段 2：iOS 導覽與核心畫面
+   ===================================================================== */
+
+/* ---------- 底部 Tab Bar（iOS 26 方向：懸浮膠囊 + 毛玻璃） ---------- */
+.tab-icon {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    :root {
+        --tabbar-h: 62px;
+        /* 懸浮在 home indicator 上方；無 home indicator 的機型留 12px */
+        --tabbar-bottom: max(12px, calc(var(--safe-bottom) - 12px));
+        --tabbar-space: calc(var(--tabbar-h) + var(--tabbar-bottom) + 8px);
+    }
+
+    #bottom-nav.ios-tabbar {
+        left: 12px;
+        right: 12px;
+        bottom: var(--tabbar-bottom);
+        height: var(--tabbar-h);
+        padding: 0 6px;
+        border: 0.5px solid rgb(var(--theme-text-primary) / 0.1);
+        border-radius: 999px;
+        background-color: rgb(var(--theme-surface) / 0.72);
+        -webkit-backdrop-filter: saturate(180%) blur(24px);
+        backdrop-filter: saturate(180%) blur(24px);
+        box-shadow:
+            0 8px 24px rgb(0 0 0 / 0.12),
+            0 1px 3px rgb(0 0 0 / 0.06);
+        align-items: center;
+    }
+
+    .dark #bottom-nav.ios-tabbar {
+        background-color: rgb(var(--theme-surface) / 0.68);
+        border-color: rgb(var(--theme-text-primary) / 0.12);
+        box-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+    }
+
+    #bottom-nav .nav-item {
+        height: 100%;
+        gap: 2px;
+        border-radius: 999px;
+        transition: color 0.2s ease;
+    }
+
+    /* 手機上改用線條 SVG 圖示；原 <i> 與主題插入的替換圖示只在桌面側欄顯示 */
+    #bottom-nav .nav-item:not([data-page='add']) > :not(.tab-icon):not(span) {
+        display: none !important;
+    }
+
+    #bottom-nav .tab-icon {
+        display: block;
+        width: 26px;
+        height: 26px;
+    }
+
+    #bottom-nav .nav-item.active .tab-icon {
+        stroke-width: 2.3;
+    }
+
+    #bottom-nav .nav-item > span {
+        margin-top: 0;
+        font-size: 10px;
+        line-height: 12px;
+        font-weight: 500;
+        letter-spacing: 0.01em;
+    }
+
+    /* 中央新增鍵：不再浮出，改為膠囊內的實心圓形按鈕 */
+    #bottom-nav .nav-item[data-page='add'] > div {
+        width: 46px;
+        height: 46px;
+        margin-top: 0;
+        box-shadow: 0 2px 8px rgb(var(--theme-primary) / 0.35);
+        transition: transform 0.25s var(--ios-ease-spring);
+    }
+
+    #bottom-nav .nav-item[data-page='add']:active > div {
+        transform: scale(0.92);
+    }
+
+    #bottom-nav .nav-item[data-page='add'] > div > i {
+        font-size: 20px;
+    }
+}
+
+/* ---------- 大標題 → 捲動後收合為小標題 ---------- */
+.ios-large-title {
+    font-size: 34px;
+    line-height: 41px;
+    font-weight: 700;
+    letter-spacing: 0.0110em;
+    color: rgb(var(--theme-text-primary));
+}
+
+/* 高度 0 的 sticky 錨點，不佔版面；內層小標題列平時透明，收合時淡入 */
+.ios-navbar-anchor {
+    position: sticky;
+    top: var(--safe-top) !important;
+    height: 0;
+    z-index: 30;
+}
+
+.ios-navbar {
+    position: absolute;
+    top: 0;
+    left: -16px;
+    right: -16px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    opacity: 0;
+    pointer-events: none;
+    background-color: rgb(var(--theme-bg) / 0.78);
+    -webkit-backdrop-filter: saturate(180%) blur(20px);
+    backdrop-filter: saturate(180%) blur(20px);
+    border-bottom: 0.5px solid rgb(var(--theme-text-primary) / 0.15);
+    transition: opacity 0.2s ease;
+}
+
+/* 往上捲時的負向 top 讓收合列貼齊頁面最上緣（頁面本身有 p-4） */
+.ios-navbar-anchor.is-collapsed .ios-navbar {
+    opacity: 1;
+    pointer-events: auto;
+}
+
+.ios-navbar-title {
+    font-size: 17px;
+    font-weight: 600;
+    color: rgb(var(--theme-text-primary));
+    padding: 0 12px;
+    min-height: 44px;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    background: transparent;
+    border: 0;
+}
+
+/* ---------- Inset Grouped List ---------- */
+.ios-section-header {
+    padding: 0 16px 6px;
+    font-size: 13px;
+    line-height: 18px;
+    font-weight: 400;
+    color: rgb(var(--theme-text-secondary));
+}
+
+.ios-group {
+    background-color: rgb(var(--theme-surface));
+    border-radius: var(--ios-radius-lg);
+    overflow: hidden;
+}
+
+.ios-row {
+    position: relative;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    min-height: 44px;
+    padding: 10px 16px;
+}
+
+/* 列與列之間的細分隔線，從圖示右側開始（iOS inset separator） */
+.ios-row + .ios-row::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    right: 0;
+    left: var(--ios-separator-inset, 64px);
+    height: 0.5px;
+    background-color: rgb(var(--theme-text-primary) / 0.15);
+}
+
+.ios-row-icon {
+    width: 36px;
+    height: 36px;
+    border-radius: 9px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    color: #fff;
+    font-size: 17px;
+}
+
+.ios-tabular {
+    font-variant-numeric: tabular-nums;
+}
+
+/* 首頁內其他模組（預算、欠款、群組）產生的卡片：統一成 grouped 卡片外觀（不動其模組原始碼） */
+.ios-grouped-page
+    :is(
+        #budget-widget-container,
+        #debt-summary-container,
+        #group-balance-container
+    )
+    > .bg-wabi-surface {
+    border-width: 0;
+    box-shadow: none;
+    border-radius: var(--ios-radius-lg);
+}
+
+/* ---------- 新增帳目：分段控制 ---------- */
+.ios-segmented {
+    display: flex;
+    height: 36px;
+    padding: 2px;
+    border-radius: 10px;
+    background-color: rgb(var(--theme-text-secondary) / 0.14);
+}
+
+.ios-segmented > button {
+    flex: 1;
+    border-radius: 8px;
+    font-size: 14px;
+    font-weight: 500;
+    color: rgb(var(--theme-text-primary));
+    transition:
+        background-color 0.2s ease,
+        box-shadow 0.2s ease;
+}
+
+.ios-segmented > button.is-selected {
+    font-weight: 600;
+    background-color: rgb(var(--theme-surface));
+    box-shadow:
+        0 3px 8px rgb(0 0 0 / 0.12),
+        0 1px 1px rgb(0 0 0 / 0.04);
+}
+
+.dark .ios-segmented > button.is-selected {
+    background-color: rgb(var(--theme-text-secondary) / 0.45);
+}
+
+/* ---------- 新增帳目：sheet 式輸入面板與數字鍵盤 ---------- */
+#keypad-container {
+    transition-duration: 0.45s;
+    transition-timing-function: var(--ios-ease-spring);
+    background-color: rgb(var(--theme-keypad) / 0.55);
+    -webkit-backdrop-filter: saturate(180%) blur(24px);
+    backdrop-filter: saturate(180%) blur(24px);
+}
+
+#keypad-grid {
+    gap: 6px;
+    padding: 2px 6px 6px;
+    background-color: transparent;
+}
+
+#keypad-grid .keypad-btn {
+    min-height: 46px;
+    border-radius: 9px;
+    font-size: 22px;
+    font-weight: 400;
+    background-color: rgb(var(--theme-surface));
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.18);
+    transition:
+        transform 0.15s var(--ios-ease-spring),
+        background-color 0.1s ease;
+}
+
+#keypad-grid .keypad-btn.keypad-fn,
+#keypad-grid .keypad-btn.keypad-op {
+    background-color: rgb(var(--theme-text-secondary) / 0.3);
+    font-size: 19px;
+}
+
+#keypad-grid .keypad-btn.keypad-op {
+    color: rgb(var(--theme-primary));
+    font-size: 24px;
+}
+
+/* 儲存鍵維持 accent 實心（=系統藍；計算模式「＝」時為 amber） */
+#keypad-grid .keypad-btn[data-key='save'] {
+    background-color: rgb(var(--theme-accent));
+    color: #fff;
+    font-size: 17px;
+}
+
+#keypad-grid .keypad-btn[data-key='save'].bg-amber-500 {
+    background-color: #ff9500;
+}
+
+#keypad-grid .keypad-btn:active {
+    transform: scale(0.96);
+    background-color: rgb(var(--theme-text-secondary) / 0.45);
+}
+
+.dark #keypad-grid .keypad-btn {
+    background-color: rgb(var(--theme-text-primary) / 0.2);
+    box-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
+}
+
+.dark #keypad-grid .keypad-btn.keypad-fn,
+.dark #keypad-grid .keypad-btn.keypad-op {
+    background-color: rgb(var(--theme-text-primary) / 0.08);
+}
+
+.dark #keypad-grid .keypad-btn[data-key='save'] {
+    background-color: rgb(var(--theme-accent));
+}
+
+#add-note-input {
+    border-radius: 10px;
+    border-color: transparent;
+    background-color: rgb(var(--theme-surface));
+}
+
+@media (max-width: 767px) {
+    /* 新增頁延伸到螢幕底部，懸浮 Tab Bar 疊在 sheet 下緣之上（iOS 26 sheet 行為） */
+    #add-page-wrapper {
+        bottom: 0;
+    }
+
+    #keypad-container {
+        border-radius: 20px 20px 0 0;
+        padding-bottom: var(--tabbar-space);
+        box-shadow:
+            0 -0.5px 0 rgb(var(--theme-text-primary) / 0.12),
+            0 -8px 24px rgb(0 0 0 / 0.06);
+    }
+}
+
+/* 新增頁標題列：iOS sheet 樣式的圓形關閉鈕 */
+#add-page-close-btn {
+    width: 32px;
+    height: 32px;
+    border-radius: 999px;
+    background-color: rgb(var(--theme-text-secondary) / 0.16);
+}
+
+#add-page-close-btn > i {
+    font-size: 15px;
+    color: rgb(var(--theme-text-secondary));
+}

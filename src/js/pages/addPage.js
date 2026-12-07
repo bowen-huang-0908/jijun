@@ -235,7 +235,7 @@ export class AddPage {
                             <button id="add-page-close-btn" class="flex size-12 shrink-0 items-center justify-center">
                                 <i class="fa-solid fa-xmark text-2xl text-wabi-text-primary"></i>
                             </button>
-                            <h2 class="text-lg font-bold flex-1 text-center">${isEditMode ? '編輯紀錄' : '新增紀錄'}</h2>
+                            <h2 class="text-[17px] font-semibold flex-1 text-center">${isEditMode ? '編輯紀錄' : '新增紀錄'}</h2>
                             <div class="flex items-center gap-2">
                                 ${
                                     showDebtBtn
@@ -397,9 +397,9 @@ export class AddPage {
 
                         <!-- Type Switcher & Amount -->
                         <div class="px-4">
-                            <div class="flex h-11 w-full items-center justify-center rounded-lg bg-wabi-primary/5 p-1 mb-4">
-                                <button id="add-type-expense" class="flex-1 h-full rounded-md text-sm font-medium">支出</button>
-                                <button id="add-type-income" class="flex-1 h-full rounded-md text-sm font-medium">收入</button>
+                            <div class="ios-segmented w-full mb-4" role="tablist">
+                                <button id="add-type-expense" role="tab">支出</button>
+                                <button id="add-type-income" role="tab">收入</button>
                             </div>
                             <div class="flex items-center justify-between py-4">
                                 <div id="add-selected-category" class="flex items-center gap-4">
@@ -408,7 +408,7 @@ export class AddPage {
                                     </div>
                                     <p class="text-lg font-medium">選擇分類</p>
                                 </div>
-                                <div id="add-amount-display" class="text-wabi-expense tracking-light text-5xl font-bold">$0</div>
+                                <div id="add-amount-display" class="ios-tabular text-wabi-expense tracking-tight text-5xl font-semibold">$0</div>
                             </div>
                         </div>
 
@@ -1672,30 +1672,15 @@ export class AddPage {
         this._vkDetector.start()
 
         const updateTypeUI = () => {
+            // iOS 分段控制：選取態用中性白底（語意色交給金額顯示）
+            expenseBtn.classList.toggle('is-selected', currentType === 'expense')
+            incomeBtn.classList.toggle('is-selected', currentType !== 'expense')
+            expenseBtn.setAttribute('aria-selected', String(currentType === 'expense'))
+            incomeBtn.setAttribute('aria-selected', String(currentType !== 'expense'))
             if (currentType === 'expense') {
-                expenseBtn.classList.add(
-                    'bg-wabi-expense',
-                    'text-wabi-surface',
-                    'shadow-sm'
-                )
-                incomeBtn.classList.remove(
-                    'bg-wabi-income',
-                    'text-wabi-surface',
-                    'shadow-sm'
-                )
                 amountDisplay.classList.remove('text-wabi-income')
                 amountDisplay.classList.add('text-wabi-expense')
             } else {
-                incomeBtn.classList.add(
-                    'bg-wabi-income',
-                    'text-wabi-surface',
-                    'shadow-sm'
-                )
-                expenseBtn.classList.remove(
-                    'bg-wabi-expense',
-                    'text-wabi-surface',
-                    'shadow-sm'
-                )
                 amountDisplay.classList.remove('text-wabi-expense')
                 amountDisplay.classList.add('text-wabi-income')
             }
@@ -2690,11 +2675,11 @@ export class AddPage {
             calculatorModeEnabled &&
             ['+', '-', '×', '÷'].includes(key)
         ) {
-            specialClasses = 'bg-amber-500/20 text-amber-600 font-medium'
+            specialClasses = 'keypad-op font-medium'
         } else if (key === 'ac') {
-            specialClasses = 'bg-wabi-border text-wabi-text-primary'
+            specialClasses = 'keypad-fn text-wabi-text-primary'
         } else if (key === 'backspace') {
-            specialClasses = 'text-wabi-text-primary'
+            specialClasses = 'keypad-fn text-wabi-text-primary'
         } else if (key === '') {
             specialClasses = 'bg-transparent'
         } else {
