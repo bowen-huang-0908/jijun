@@ -43,6 +43,11 @@
     text-size-adjust: 100%;
 }
 
+/* 畫布底色跟隨主題（橡皮筋回彈、頁面切換空檔時露出的區域不會是白色） */
+html {
+    background-color: rgb(var(--theme-bg));
+}
+
 body {
     font-family:
         -apple-system, BlinkMacSystemFont, system-ui, 'SF Pro Text',
@@ -495,6 +500,26 @@ body.has-offline-banner #toast {
         z-index: 40;
         pointer-events: none;
     }
+}
+
+/* ==================== 動態島 / 瀏海避讓 ====================
+   Toast 原本固定 top: 1.25rem，在主畫面 App 會被動態島蓋住；改為加上 safe-area。
+   全螢幕遮罩（.fixed.inset-0 的 Modal / 底部 sheet）頂端至少留出 safe-area，
+   避免高的 Modal 頂到動態島。只動 padding-top，不影響原本左右下內距。 */
+#toast {
+    top: calc(1.25rem + var(--safe-top));
+}
+
+body.has-offline-banner #toast {
+    top: calc(1.25rem + var(--safe-top) + var(--offline-banner-height, 0px));
+}
+
+.fixed.inset-0 {
+    padding-top: max(var(--safe-top), 0px);
+}
+
+.fixed.inset-0.p-4 {
+    padding-top: max(var(--safe-top), 1rem);
 }
 
 /* ==================== iOS 觸控細節 ==================== */
@@ -983,15 +1008,21 @@ body.has-offline-banner #toast {
         background-color 0.1s ease;
 }
 
-#keypad-grid .keypad-btn.keypad-fn,
-#keypad-grid .keypad-btn.keypad-op {
+/* iOS 計算機風：AC / ⌫ 淺灰鍵，運算鍵橘色實心白字 */
+#keypad-grid .keypad-btn.keypad-fn {
     background-color: rgb(var(--theme-text-secondary) / 0.3);
     font-size: 19px;
 }
 
 #keypad-grid .keypad-btn.keypad-op {
-    color: rgb(var(--theme-primary));
-    font-size: 24px;
+    background-color: #ff9500;
+    color: #fff;
+    font-size: 26px;
+    font-weight: 500;
+}
+
+#keypad-grid .keypad-btn.keypad-op:active {
+    background-color: #fcc78d;
 }
 
 /* 儲存鍵維持 accent 實心（=系統藍；計算模式「＝」時為 amber） */
@@ -1015,9 +1046,13 @@ body.has-offline-banner #toast {
     box-shadow: 0 1px 0 rgb(0 0 0 / 0.5);
 }
 
-.dark #keypad-grid .keypad-btn.keypad-fn,
+.dark #keypad-grid .keypad-btn.keypad-fn {
+    background-color: #a5a5a5;
+    color: #000;
+}
+
 .dark #keypad-grid .keypad-btn.keypad-op {
-    background-color: rgb(var(--theme-text-primary) / 0.08);
+    background-color: #ff9f0a;
 }
 
 .dark #keypad-grid .keypad-btn[data-key='save'] {
