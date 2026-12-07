@@ -14,6 +14,8 @@ import {
     isDebtSettlementRecord,
 } from './utils.js'
 import { createDateRangeModal } from './datePickerModal.js'
+import { attachSwipeToDelete } from './swipeActions.js'
+import { deleteRecordWithConfirm } from './recordActions.js'
 
 let isAppFirstLoaded = true
 
@@ -400,6 +402,14 @@ export class RecordsListManager {
         // Listen for hash changes to save filters when navigating away
         this._hashChangeHandler = () => this._saveSessionFilters()
         window.addEventListener('hashchange', this._hashChangeHandler)
+
+        // 明細列左滑刪除（事件委派在列表容器上，重繪不需重綁）
+        const swipeContainer = this.container.querySelector('#records-list-container')
+        if (swipeContainer) {
+            this._detachSwipe = attachSwipeToDelete(swipeContainer, {
+                onDelete: (id, row) => this._deleteFromSwipe(id, row),
+            })
+        }
 
         this.container
             .querySelector('#records-period-filter')
@@ -1182,7 +1192,10 @@ export class RecordsListManager {
                   ? `data-group-id="${escapeHTML(String(record.groupId))}"`
                   : ''
 
+        const swipeable = !(isTransfer || isBalanceAdjustment)
         return `
+            <div class="swipe-row" ${swipeable ? `data-swipeable data-record-id="${escapeHTML(String(record.id))}"` : ''}>
+            ${swipeable ? '<div class="swipe-actions" aria-hidden="true"><button type="button" class="swipe-delete-btn" tabindex="-1"><i class="fa-solid fa-trash-can"></i><span>刪除</span></button></div>' : ''}
             <a ${isTransfer || isBalanceAdjustment ? '' : `href="#add?id=${record.id}"`} class="record-item ios-row justify-between ${isTransfer || isBalanceAdjustment ? '' : 'active:bg-wabi-text-primary/5 transition-colors'} ${shouldDim ? 'opacity-60' : ''}">
             <div class="flex items-center gap-3 flex-1 min-w-0">
                 <div class="ios-row-icon ${isTransfer ? 'bg-gray-400' : colorClass}" ${isTransfer ? '' : colorStyle}>
@@ -1225,6 +1238,7 @@ export class RecordsListManager {
                         : (showDate ? `<p class="text-[13px] leading-[18px] text-wabi-text-secondary">${formatDate(record.date, 'short')}</p>` : '')}
                 </div>
             </a>
+            </div>
         `
     }
 
@@ -1641,8 +1655,46 @@ export class RecordsListManager {
         this.modalsContainer.appendChild(modal)
     }
 
+    /** 左滑刪除：沿用編輯頁的確認與欠款處理，成功後收合該列並就地重繪（不重新載入、不跳回頂端） */
+    async _deleteFromSwipe(id, row) {
+        const deleted = await deleteRecordWithConfirm(this.dataService, id)
+        if (!deleted) return false
+
+        const reduced =
+            typeof window.matchMedia === 'function' &&
+            window.matchMedia('(prefers-reduced-motion: reduce)').matches
+        if (row && !reduced) {
+            row.style.height = `${row.offsetHeight}px`
+            row.classList.add('is-removing')
+            // 下一幀再設 0，讓高度轉場生效
+            await new Promise(r => requestAnimationFrame(() => {
+                row.style.height = '0px'
+                setTimeout(r, 260)
+            }))
+        }
+
+        this.records = (this.records || []).filter(
+            r => String(r.id) !== String(id)
+        )
+        // 關聯欠款可能已刪除或解除連結：重抓欠款對照表，標籤才不會過期
+        try {
+            const allDebts =
+                (await this.dataService.getDebts({ allLedgers: true })) || []
+            this.debtMaps = buildDebtLookupMaps(allDebts)
+            this.debtsMap = this.debtMaps.byId
+        } catch (e) {
+            console.warn('Failed to refresh debts after delete:', e)
+        }
+        this.applyFiltersAndRender()
+        return true
+    }
+
     /** Clean up event listeners to prevent memory leaks when navigating away */
     destroy() {
+        if (this._detachSwipe) {
+            this._detachSwipe()
+            this._detachSwipe = null
+        }
         window.removeEventListener('beforeunload', this._saveSessionFilters)
         if (this._hashChangeHandler) {
             window.removeEventListener('hashchange', this._hashChangeHandler)

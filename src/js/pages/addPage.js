@@ -1,4 +1,5 @@
 import { navigateTo } from '../navigation.js'
+import { deleteRecordWithConfirm } from '../recordActions.js'
 import {
     formatDate,
     formatDateToString,
@@ -2566,44 +2567,11 @@ export class AddPage {
             document
                 .getElementById('delete-record-btn')
                 .addEventListener('click', async () => {
-                    if (await customConfirm('確定要刪除這筆紀錄嗎？')) {
-                        const id = parseInt(recordId, 10)
-                        const record = await this.app.dataService.getRecord(id)
-                        const associatedDebtId = record?.debtId
-
-                        await this.app.dataService.deleteRecord(id)
-
-                        const isRepaymentCategory =
-                            record?.category === 'debt_repayment' ||
-                            record?.category === 'debt_collection'
-
-                        if (associatedDebtId && !isRepaymentCategory) {
-                            if (
-                                await customConfirm(
-                                    '此紀錄有關聯的欠款，是否也要一併刪除該欠款？'
-                                )
-                            ) {
-                                await this.app.dataService.deleteDebt(
-                                    associatedDebtId
-                                )
-                                showToast('紀錄與關聯欠款已刪除')
-                            } else {
-                                // 清除欠款上的反向引用，避免留下孤立指標
-                                await this.app.dataService.updateDebt(
-                                    associatedDebtId,
-                                    {
-                                        recordId: null,
-                                        recordUuid: null,
-                                    }
-                                )
-                                showToast('紀錄已刪除')
-                            }
-                        } else {
-                            showToast('紀錄已刪除')
-                        }
-
-                        navigateTo('records')
-                    }
+                    const deleted = await deleteRecordWithConfirm(
+                        this.app.dataService,
+                        recordId
+                    )
+                    if (deleted) navigateTo('records')
                 })
         }
 

@@ -911,7 +911,9 @@ body.has-offline-banner #toast {
 
 /* 列與列之間的細分隔線，從圖示右側開始（iOS inset separator） */
 .ios-row + .ios-row::before,
-.group-block + .ios-row::before {
+.group-block + .ios-row::before,
+.swipe-row + .swipe-row > .ios-row::before,
+.group-block + .swipe-row > .ios-row::before {
     content: '';
     position: absolute;
     top: 0;
@@ -919,6 +921,57 @@ body.has-offline-banner #toast {
     left: var(--ios-separator-inset, 64px);
     height: 0.5px;
     background-color: rgb(var(--theme-text-primary) / 0.15);
+}
+
+/* ---------- 明細列表：左滑刪除（swipeActions.js） ---------- */
+.swipe-row {
+    position: relative;
+    overflow: hidden;
+}
+.swipe-row > .ios-row {
+    /* 不透明底色蓋住後方的刪除鈕；垂直捲動交給瀏覽器，水平由 JS 處理 */
+    background-color: rgb(var(--theme-surface));
+    touch-action: pan-y;
+    transition: transform 0.35s var(--ios-ease-spring);
+    will-change: transform;
+}
+/* 滑動中按壓態的半透明底色會透出紅色：強制不透明 */
+.swipe-row.is-swiping > .ios-row {
+    background-color: rgb(var(--theme-surface)) !important;
+}
+.swipe-actions {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    justify-content: flex-end;
+    background-color: rgb(var(--theme-expense));
+    visibility: hidden;
+}
+.swipe-row.is-swiping > .swipe-actions {
+    visibility: visible;
+}
+.swipe-delete-btn {
+    width: 80px;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 2px;
+    color: #fff;
+    font-size: 13px;
+    font-weight: 500;
+}
+.swipe-delete-btn i {
+    font-size: 17px;
+}
+.swipe-row.is-removing {
+    transition: height 0.25s ease-out;
+}
+@media (prefers-reduced-motion: reduce) {
+    .swipe-row > .ios-row {
+        transition: none;
+    }
 }
 
 /* 明細列表：群組區塊與前一列之間的分隔線 */
