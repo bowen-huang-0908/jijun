@@ -1,3 +1,4 @@
+import { navigateTo } from './navigation.js'
 // 欠款管理模組
 import {
     formatCurrency,
@@ -1630,7 +1631,7 @@ export class DebtManager {
             el.addEventListener('click', () => {
                 const recordId = el.dataset.recordId
                 if (recordId) {
-                    window.location.hash = `#add?id=${recordId}`
+                    navigateTo(`#add?id=${recordId}`)
                     closeModal()
                 }
             })
@@ -1643,7 +1644,7 @@ export class DebtManager {
 
         if (contacts.length === 0) {
             customAlert('請先新增聯絡人')
-            window.location.hash = '#contacts'
+            navigateTo('#contacts')
             return
         }
 

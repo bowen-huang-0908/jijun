@@ -1,3 +1,4 @@
+import { navigateTo } from '../navigation.js'
 export class DebtsPage {
     constructor(app) {
         this.app = app
@@ -6,7 +7,7 @@ export class DebtsPage {
     async render(params) {
         const debtEnabled = await this.app.dataService.getSetting('debtManagementEnabled');
         if (!debtEnabled?.value) {
-            window.location.hash = '#settings'
+            navigateTo('#settings')
             return
         }
         await this.app.debtManager.renderDebtsPage(this.app.appContainer, params);

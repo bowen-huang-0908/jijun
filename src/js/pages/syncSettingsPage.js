@@ -1,3 +1,4 @@
+import { navigateTo } from '../navigation.js'
 import { showToast, customConfirm, customAlert, closeModalWithAnimation, escapeHTML, showProgressModal } from '../utils.js'
 import { DEFAULT_SERVER_URL } from '../syncService.js'
 
@@ -1026,7 +1027,7 @@ export class SyncSettingsPage {
                                                         'success'
                                                     )
                                                     this.app.currentHash = null
-                                                    window.location.hash = '#home'
+                                                    navigateTo('#home')
                                                     setTimeout(() => {
                                                         window.location.reload()
                                                     }, 300)

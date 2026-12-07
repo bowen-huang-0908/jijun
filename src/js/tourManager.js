@@ -1,3 +1,4 @@
+import { navigateTo } from './navigation.js'
 // ==================== TourManager (導覽功能引擎) ====================
 // #U08 導覽功能 (Onboarding & Feature Tour)
 // 模組化檔案架構：
@@ -183,7 +184,7 @@ export class GuideManager {
             null, // 居中顯示（不定位到具體元素）
             'bottom',
             () => {
-                if (tour.toggle.goto) window.location.hash = tour.toggle.goto
+                if (tour.toggle.goto) navigateTo(tour.toggle.goto)
             },
             () => {
                 // 關閉提示，pending 已保留，進入目標頁仍會觸發操作導覽
@@ -649,7 +650,7 @@ export class GuideManager {
                 if (window.location.hash !== gotoHash) {
                     // 標記程序性導航：路由變化時不應取消本次導覽
                     this._allowRouteChange = true
-                    window.location.hash = gotoHash
+                    navigateTo(gotoHash)
                 }
                 setTimeout(() => {
                     // 導航已由路由觸發，清除防取消標記後重試該步驟
@@ -1040,7 +1041,7 @@ export class GuideManager {
             // ① 進入記帳頁
             const go1 = await this._demoStep('記帳頁', '記帳頁是記錄每日收支的核心頁面。在這裡，你可以在數字鍵盤輸入金額、選擇收支分類、添加備註，最後點擊「儲存」保存這筆記錄。現在我們來走一遍完整的記帳流程。', '.nav-item[data-page="add"]')
             if (!go1) { this.markTourSeen('basics'); this._tourActive = false; return }
-            window.location.hash = 'add'
+            navigateTo('add')
             await waitFor('#add-type-expense')
             await this._demoSleep(700)
 
@@ -1082,7 +1083,7 @@ export class GuideManager {
             // ⑥ 進入明細
             const go6 = await this._demoStep('進入明細', '記錄已成功保存！「明細」頁會按日期列出所有收支記錄，每條記錄顯示分類圖標、名稱、備註與金額。你可以根據日期或分類篩選，也可以點擊任意一條記錄進入詳情。')
             if (!go6) { this.destroyBubble(); this.markTourSeen('basics'); this._tourActive = false; await this.cleanupDemoData(); return }
-            window.location.hash = 'records'
+            navigateTo('records')
             await this._demoSleep(800)
 
             // 找到剛創建的測試記錄
@@ -1136,7 +1137,7 @@ export class GuideManager {
             // ⑩ 刪除測試記錄
             const go10 = await this._demoStep('刪除測試記錄', '如果某筆記錄輸錯了不再需要，可以進入詳情頁，點擊右上角的「垃圾桶」圖標來刪除它。系統會彈出確認框，確認後該筆記錄即被移除。最後我們來演示刪除這筆測試記錄。')
             if (!go10) { this.destroyBubble(); this.markTourSeen('basics'); this._tourActive = false; await this.cleanupDemoData(); return }
-            window.location.hash = 'records'
+            navigateTo('records')
             await this._demoSleep(800)
             const recordLink2 = await waitFor(() => {
                 const items = document.querySelectorAll('a.record-item')

@@ -1,3 +1,4 @@
+import { navigateTo } from './navigation.js'
 import { showToast } from './utils.js'
 
 export class Router {
@@ -27,8 +28,7 @@ export class Router {
     /**
      * 同頁 hash 連結（如底部 Tab Bar 的 href="#records"）改由 history.pushState 切換。
      * 實測 iOS「加入主畫面」模式下點這類 <a> 會整頁重新載入（造成切頁閃白），
-     * Safari 分頁內則不會；改用 pushState 不觸發原生導覽，再手動派發 hashchange，
-     * 讓既有的 hashchange 監聽（router、recordsList 等）行為不變。
+     * Safari 分頁內則不會；交給 navigateTo()（pushState + 手動派發 hashchange）。
      */
     handleInAppLinkClick(e) {
         if (e.defaultPrevented || e.button !== 0) return
@@ -39,12 +39,7 @@ export class Router {
         if (!href || !href.startsWith('#') || href === '#') return
 
         e.preventDefault()
-        const oldURL = window.location.href
-        if (window.location.hash === href) return
-        window.history.pushState(null, '', href)
-        window.dispatchEvent(
-            new HashChangeEvent('hashchange', { oldURL, newURL: window.location.href })
-        )
+        navigateTo(href)
     }
 
     async handleRouteChange() {
@@ -117,7 +112,7 @@ export class Router {
                         'Route not found, redirecting to home:',
                         pageName
                     )
-                    window.location.hash = 'home'
+                    navigateTo('home')
                     return
                 }
             }

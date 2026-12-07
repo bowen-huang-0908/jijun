@@ -463,12 +463,12 @@ describe('Router.handleInAppLinkClick（iOS 主畫面模式切頁不整頁重載
         dispatchSpy.mockRestore()
     })
 
-    it('同頁 hash 連結：阻止原生導覽，改用 pushState 並派發 hashchange', () => {
+    it('同頁 hash 連結：阻止原生導覽，交給 navigateTo 切頁', () => {
         const event = clickLink({ href: '#records' })
         expect(event.defaultPrevented).toBe(true)
         expect(pushSpy).toHaveBeenCalledWith(null, '', '#records')
-        const dispatched = dispatchSpy.mock.calls[0][0]
-        expect(dispatched.type).toBe('hashchange')
+        // 本測試替換了 window.location，pushState 不會反映，navigateTo 退回原生指定
+        expect(window.location.hash).toBe('#records')
     })
 
     it('點目前所在頁面：阻止導覽但不重複 pushState', () => {

@@ -1,3 +1,4 @@
+import { navigateTo } from './navigation.js'
 import {
     formatCurrency,
     formatDate,
@@ -975,7 +976,7 @@ export class RecordsListManager {
             icon.addEventListener('click', e => {
                 e.preventDefault()
                 e.stopPropagation()
-                window.location.hash = '#amortizations'
+                navigateTo('#amortizations')
             })
         })
 
@@ -987,9 +988,9 @@ export class RecordsListManager {
                 const debtId = btn.dataset.debtId;
                 const groupId = btn.dataset.groupId;
                 if (debtId) {
-                    window.location.hash = `#debts?debtId=${encodeURIComponent(debtId)}`;
+                    navigateTo(`#debts?debtId=${encodeURIComponent(debtId)}`)
                 } else if (groupId) {
-                    window.location.hash = '#groups';
+                    navigateTo('#groups')
                 }
             });
         });

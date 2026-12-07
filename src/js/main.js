@@ -1,3 +1,4 @@
+import { navigateTo } from './navigation.js'
 import DataService from './dataService.js'
 import {
     formatDateToString,
@@ -301,7 +302,7 @@ export class EasyAccountingApp {
             )
 
             // Redirect router to add page with parameters
-            window.location.hash = `add?${redirectParams.toString()}`
+            navigateTo(`add?${redirectParams.toString()}`)
         }
 
         // Start Router
@@ -328,7 +329,7 @@ export class EasyAccountingApp {
                         window.history.back();
                         setTimeout(() => {
                             if (window.location.hash === oldHash) {
-                                window.location.hash = '#home';
+                                navigateTo('#home')
                             }
                         }, 100);
                     }
@@ -428,7 +429,7 @@ export class EasyAccountingApp {
                     if (category) {
                         this.pendingWidgetCategory = category;
                     }
-                    window.location.hash = '#add';
+                    navigateTo('#add')
                 }
             }
         } catch (e) {

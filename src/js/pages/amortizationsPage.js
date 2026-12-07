@@ -1,3 +1,4 @@
+import { navigateTo } from '../navigation.js'
 // ==================== 攤提/折舊/分期管理頁面 ====================
 import {
     showToast,
@@ -54,7 +55,7 @@ export class AmortizationsPage {
             'amortizationEnabled'
         )
         if (!amortizationEnabled?.value) {
-            window.location.hash = '#settings'
+            navigateTo('#settings')
             return
         }
 

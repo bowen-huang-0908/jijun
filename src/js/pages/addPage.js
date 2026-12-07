@@ -1,3 +1,4 @@
+import { navigateTo } from '../navigation.js'
 import {
     formatDate,
     formatDateToString,
@@ -493,7 +494,7 @@ export class AddPage {
                 if (window.history.length > 1) {
                     window.history.back()
                 } else {
-                    window.location.hash = '#home'
+                    navigateTo('#home')
                 }
             })
         const selectedCategoryUI = document.getElementById(
@@ -1880,7 +1881,7 @@ export class AddPage {
             if (lowBalanceWarning) {
                 showToast(lowBalanceWarning, 'warning', 4000)
             }
-            window.location.hash = 'records'
+            navigateTo('records')
         }
 
         const saveRegularRecord = async amount => {
@@ -1993,7 +1994,7 @@ export class AddPage {
                         showToast('更新成功！')
                     }
                     if (lowBalanceWarning) showToast(lowBalanceWarning, 'warning', 4000)
-                    window.location.hash = 'records'
+                    navigateTo('records')
                 } catch (e) {
                     console.error('Update failed or cancelled:', e)
                 }
@@ -2037,7 +2038,7 @@ export class AddPage {
                     showToast('儲存成功！')
                 }
                 if (lowBalanceWarning) showToast(lowBalanceWarning, 'warning', 4000)
-                window.location.hash = 'records'
+                navigateTo('records')
             }
         }
 
@@ -2275,7 +2276,7 @@ export class AddPage {
                         // Bind view associated debt button
                         document.getElementById('view-associated-debt-btn')?.addEventListener('click', (e) => {
                             e.preventDefault();
-                            window.location.hash = `#debts?debtId=${debt.id}`;
+                            navigateTo(`#debts?debtId=${debt.id}`)
                         });
 
                         // Bind debt type edit buttons
@@ -2404,7 +2405,7 @@ export class AddPage {
                     if (viewBtn) {
                         viewBtn.addEventListener('click', e => {
                             e.preventDefault()
-                            window.location.hash = '#amortizations'
+                            navigateTo('#amortizations')
                         })
                     }
 
@@ -2601,7 +2602,7 @@ export class AddPage {
                             showToast('紀錄已刪除')
                         }
 
-                        window.location.hash = 'records'
+                        navigateTo('records')
                     }
                 })
         }
@@ -2833,7 +2834,7 @@ export class AddPage {
         if (goToSettingsBtn) {
             goToSettingsBtn.addEventListener('click', () => {
                 closeModal()
-                window.location.hash = '#settings'
+                navigateTo('#settings')
             })
         }
 

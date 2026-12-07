@@ -1,3 +1,4 @@
+import { navigateTo } from '../navigation.js'
 export class ContactsPage {
     constructor(app) {
         this.app = app
@@ -8,7 +9,7 @@ export class ContactsPage {
             'debtManagementEnabled'
         )
         if (!debtEnabled?.value) {
-            window.location.hash = '#settings'
+            navigateTo('#settings')
             return
         }
         await this.app.debtManager.renderContactsPage(this.app.appContainer)

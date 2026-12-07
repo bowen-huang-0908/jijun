@@ -1,3 +1,4 @@
+import { navigateTo } from './navigation.js'
 import { showToast, escapeHTML } from './utils.js'
 import Chart from 'chart.js/auto'
 import { PluginStorage } from './pluginStorage.js'
@@ -115,7 +116,7 @@ export class PluginManager {
                   registerHomeWidget: (id, renderFn) =>
                       this.registerHomeWidget(id, renderFn, pluginId),
                   navigateTo: hash => {
-                      window.location.hash = hash
+                      navigateTo(hash)
                   },
                   openAddPage: data => {
                       if (data)
@@ -123,7 +124,7 @@ export class PluginManager {
                               'temp_add_data',
                               JSON.stringify(data)
                           )
-                      window.location.hash = `#add?t=${Date.now()}`
+                      navigateTo(`#add?t=${Date.now()}`)
                   },
                   showConfirm: (title, message) =>
                       this.showConfirmModal(title, message),

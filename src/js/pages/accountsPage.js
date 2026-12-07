@@ -1,3 +1,4 @@
+import { navigateTo } from '../navigation.js'
 import {
     formatCurrency,
     showToast,
@@ -26,7 +27,7 @@ export class AccountsPage {
             'advancedAccountModeEnabled'
         )
         if (!advancedMode?.value) {
-            window.location.hash = '#settings'
+            navigateTo('#settings')
             return
         }
 

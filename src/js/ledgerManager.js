@@ -1,3 +1,4 @@
+import { navigateTo } from './navigation.js'
 // ==================== 帳本管理器 ====================
 // 負責帳本的商業邏輯：建立、切換、刪除
 
@@ -130,7 +131,7 @@ export class LedgerManager {
                 window.dispatchEvent(new HashChangeEvent('hashchange'))
             }
         } else {
-            window.location.hash = '#home'
+            navigateTo('#home')
         }
 
         showToast(`已切換至「${ledger.name}」`, 'success')

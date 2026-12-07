@@ -1,3 +1,4 @@
+import { navigateTo } from '../navigation.js'
 import {
     showToast,
     customConfirm,
@@ -290,7 +291,7 @@ export class SettingsPage {
         const preferencesBtn = document.getElementById('preferences-btn')
         if (preferencesBtn) {
             preferencesBtn.addEventListener('click', () => {
-                window.location.hash = '#preferences'
+                navigateTo('#preferences')
             })
         }
 
@@ -323,28 +324,28 @@ export class SettingsPage {
         const managePluginsBtn = document.getElementById('manage-plugins-btn')
         if (managePluginsBtn) {
             managePluginsBtn.addEventListener('click', () => {
-                window.location.hash = '#plugins'
+                navigateTo('#plugins')
             })
         }
         // Themes manager button
         const manageThemesBtn = document.getElementById('manage-themes-btn')
         if (manageThemesBtn) {
             manageThemesBtn.addEventListener('click', () => {
-                window.location.hash = '#themes'
+                navigateTo('#themes')
             })
         }
         // Ledger management button
         const manageLedgersBtn = document.getElementById('manage-ledgers-btn')
         if (manageLedgersBtn) {
             manageLedgersBtn.addEventListener('click', () => {
-                window.location.hash = '#ledgers'
+                navigateTo('#ledgers')
             })
         }
         // Cloud sync button
         const cloudSyncBtn = document.getElementById('cloud-sync-btn')
         if (cloudSyncBtn) {
             cloudSyncBtn.addEventListener('click', () => {
-                window.location.hash = '#sync-settings'
+                navigateTo('#sync-settings')
             })
         }
         // 系統偏好 - 觀看獎勵廣告以移除廣告 7 天
@@ -480,10 +481,10 @@ export class SettingsPage {
             })
         }
         document.getElementById('privacy-btn').addEventListener('click', () => {
-            window.location.hash = '#privacy'
+            navigateTo('#privacy')
         })
         document.getElementById('license-btn').addEventListener('click', () => {
-            window.location.hash = '#license'
+            navigateTo('#license')
         })
 
         // New Listeners
@@ -654,7 +655,7 @@ export class SettingsPage {
         const manageAccountsBtn = document.getElementById('manage-accounts-btn')
         if (manageAccountsBtn) {
             manageAccountsBtn.addEventListener('click', () => {
-                window.location.hash = '#accounts'
+                navigateTo('#accounts')
             })
         }
 
@@ -663,7 +664,7 @@ export class SettingsPage {
         )
         if (manageRecurringBtn) {
             manageRecurringBtn.addEventListener('click', () => {
-                window.location.hash = '#recurring'
+                navigateTo('#recurring')
             })
         }
 
@@ -714,7 +715,7 @@ export class SettingsPage {
         )
         if (manageAmortizationsBtn) {
             manageAmortizationsBtn.addEventListener('click', () => {
-                window.location.hash = '#amortizations'
+                navigateTo('#amortizations')
             })
         }
 
@@ -855,14 +856,14 @@ export class SettingsPage {
         const manageDebtsBtn = document.getElementById('manage-debts-btn')
         if (manageDebtsBtn) {
             manageDebtsBtn.addEventListener('click', () => {
-                window.location.hash = '#debts'
+                navigateTo('#debts')
             })
         }
 
         const manageGroupsBtn = document.getElementById('manage-groups-btn')
         if (manageGroupsBtn) {
             manageGroupsBtn.addEventListener('click', () => {
-                window.location.hash = '#groups'
+                navigateTo('#groups')
             })
         }
     }
