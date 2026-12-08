@@ -882,6 +882,26 @@ body.has-offline-banner #toast {
 }
 
 /* 往上捲時的負向 top 讓收合列貼齊頁面最上緣（頁面本身有 p-4） */
+/* 小標題列左右的操作鈕（明細頁：上一期／下一期） */
+.ios-navbar-side {
+    position: absolute;
+    top: 0;
+    width: 44px;
+    height: 44px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    color: rgb(var(--theme-primary));
+    background: transparent;
+    border: 0;
+}
+
+/* 設定頁左右邊距為 20：小標題列也要延伸 20 才會滿版 */
+.ios-settings .ios-navbar {
+    left: -20px;
+    right: -20px;
+}
+
 .ios-navbar-anchor.is-collapsed .ios-navbar {
     opacity: 1;
     pointer-events: auto;

@@ -1,4 +1,5 @@
 import { RecordsListManager } from '../recordsList.js'
+import { setupLargeTitle } from '../iosNavBar.js'
 
 export class RecordsPage {
     constructor(app) {
@@ -12,8 +13,16 @@ export class RecordsPage {
         }
         this.app.appContainer.innerHTML = `
             <div class="page active p-4 pb-24 md:pb-8 max-w-3xl mx-auto">
+                <!-- iOS 收合小標題列：標題列捲出後淡入，蓋住狀態列下方（與其他分頁一致） -->
+                <div id="records-navbar-anchor" class="ios-navbar-anchor -mt-4" aria-hidden="true">
+                    <div class="ios-navbar">
+                        <button type="button" id="records-navbar-prev" class="ios-navbar-side left-1" tabindex="-1" aria-label="上一期"><i class="fa-solid fa-chevron-left"></i></button>
+                        <button type="button" class="ios-navbar-title ios-tabular" tabindex="-1"><span></span></button>
+                        <button type="button" id="records-navbar-next" class="ios-navbar-side right-1" tabindex="-1" aria-label="下一期"><i class="fa-solid fa-chevron-right"></i></button>
+                    </div>
+                </div>
                 <!-- Header -->
-                <div class="flex items-center pb-2 justify-between">
+                <div id="records-header-row" class="flex items-center pb-2 justify-between">
                     <button id="prev-period-btn" class="w-10 h-10 flex items-center justify-center text-wabi-text-secondary hover:text-wabi-primary hover:bg-wabi-bg rounded-full transition-colors">
                         <i class="fa-solid fa-chevron-left"></i>
                     </button>
@@ -98,5 +107,19 @@ export class RecordsPage {
             }
         }
         recordsListManager.init()
+
+        // 標題列捲出後顯示收合小標題列；左右箭頭與點標題沿用原本按鈕的行為
+        setupLargeTitle({
+            anchor: document.getElementById('records-navbar-anchor'),
+            largeTitle: document.getElementById('records-header-row'),
+            getTitle: () => document.getElementById('records-header-title')?.textContent,
+            onTitleClick: () => document.getElementById('records-header-title')?.click(),
+        })
+        document.getElementById('records-navbar-prev')?.addEventListener('click', () =>
+            document.getElementById('prev-period-btn')?.click()
+        )
+        document.getElementById('records-navbar-next')?.addEventListener('click', () =>
+            document.getElementById('next-period-btn')?.click()
+        )
     }
 }
