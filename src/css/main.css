@@ -1291,6 +1291,35 @@ body.has-offline-banner #toast {
     color: rgb(var(--theme-text-secondary));
 }
 
+/* ==================== 切頁進場動畫（pageTransition.js） ==================== */
+/* 只寫 from 影格、不用 forwards：動畫結束後不留 transform（否則會改變 fixed 子元素的定位基準） */
+@keyframes pageEnterFade {
+    from {
+        opacity: 0;
+    }
+}
+@keyframes pageEnterPush {
+    from {
+        opacity: 0;
+        transform: translate3d(28px, 0, 0);
+    }
+}
+@keyframes pageEnterPop {
+    from {
+        opacity: 0;
+        transform: translate3d(-28px, 0, 0);
+    }
+}
+.page-enter-fade {
+    animation: pageEnterFade 0.22s ease-out;
+}
+.page-enter-push {
+    animation: pageEnterPush 0.38s var(--ios-ease-spring);
+}
+.page-enter-pop {
+    animation: pageEnterPop 0.38s var(--ios-ease-spring);
+}
+
 /* ==================== 減少動態效果（設定 → 輔助使用 → 動作） ==================== */
 /* 動畫縮到幾乎瞬間（非 0：animationend / transitionend 仍會觸發，關閉 modal 等清理流程照常） */
 @media (prefers-reduced-motion: reduce) {

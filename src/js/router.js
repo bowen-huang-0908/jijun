@@ -1,5 +1,6 @@
 import { navigateTo } from './navigation.js'
 import { showToast } from './utils.js'
+import { getTransitionType, playPageEnter } from './pageTransition.js'
 
 export class Router {
     constructor(app) {
@@ -50,6 +51,8 @@ export class Router {
 
         const [pageName, query] = hash.substring(1).split('?')
         const params = new URLSearchParams(query)
+        const transition = getTransitionType(this.currentPageName ?? null, pageName)
+        this.currentPageName = pageName
 
         // 導覽功能：#U08 切頁時取消進行中的導覽，避免氣泡殘留/互斥卡死
         // 自動實操導覽進行中：其內部頁面跳轉屬程序性導航，不應取消
@@ -116,6 +119,9 @@ export class Router {
                     return
                 }
             }
+
+            // 切頁進場動畫（首次載入不播放）
+            playPageEnter(this.app.appContainer?.firstElementChild, transition)
 
             await this.app.pluginManager.triggerHook(
                 'onPageRenderAfter',
