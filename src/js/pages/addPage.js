@@ -15,7 +15,7 @@ import {
 } from '../utils.js'
 import { VirtualKeyboardDetector } from '../virtualKeyboardDetector.js'
 import { attachFloatingInputBar } from '../floatingInputBar.js'
-import { fuzzyMatchAccount, fuzzyMatchCategory } from '../aiService.js'
+import { fuzzyMatchAccount, fuzzyMatchCategory, isAppleMobileWebKit } from '../aiService.js'
 
 export class AddPage {
     constructor(app) {
@@ -2793,8 +2793,10 @@ export class AddPage {
         })
 
         const closeModal = () => {
-            if (recognition && isRecording) {
-                try { recognition.stop() } catch (e) { /* ignore */ }
+            if (startWatchdog) clearTimeout(startWatchdog)
+            if (recognition) {
+                // abort：連尚未真正開始（卡住）的辨識也一併取消
+                try { recognition.abort() } catch (e) { /* ignore */ }
             }
             modal.remove()
         }
@@ -2821,6 +2823,50 @@ export class AddPage {
             }).catch(() => {})
         }
 
+        // iPhone 主畫面 App（standalone）的 Web Speech 不可靠，預設改用鍵盤聽寫
+        const isStandalone =
+            navigator.standalone === true ||
+            (typeof window.matchMedia === 'function' && window.matchMedia('(display-mode: standalone)').matches)
+        const preferDictation = isAppleMobileWebKit() && isStandalone
+
+        const setIdleMicUI = () => {
+            isRecording = false
+            micPulse.className = 'w-10 h-10 rounded-full bg-wabi-primary text-wabi-surface flex items-center justify-center text-lg shadow-md shrink-0'
+            toggleMicBtn.className = 'size-12 rounded-2xl bg-wabi-primary/10 text-wabi-primary flex items-center justify-center text-lg hover:bg-wabi-primary/20 transition-colors shrink-0'
+            toggleMicBtn.innerHTML = '<i class="fa-solid fa-microphone"></i>'
+        }
+
+        // 改用鍵盤聽寫：聚焦輸入框（在點擊事件中同步執行，iOS 才會跳出鍵盤）
+        const showDictationHint = (prefix = '') => {
+            setIdleMicUI()
+            statusHint.textContent = isAppleMobileWebKit()
+                ? `${prefix}請點鍵盤右下角的 🎤 用 iOS 聽寫說出記帳內容，或直接輸入`
+                : `${prefix}請直接在此輸入記帳內容`
+            try { transcriptInput.focus() } catch (e) { /* ignore */ }
+        }
+
+        // 啟動 Web Speech；若數秒內沒有真正開始（onstart 未觸發）就放棄，避免畫面卡在「聆聽中」
+        let startWatchdog = null
+        const startRecognition = () => {
+            if (!recognition) return
+            statusHint.textContent = '正在啟動語音辨識…'
+            if (startWatchdog) clearTimeout(startWatchdog)
+            startWatchdog = setTimeout(() => {
+                startWatchdog = null
+                if (isRecording) return
+                try { recognition.abort() } catch (e) { /* ignore */ }
+                showDictationHint('語音辨識沒有回應。')
+            }, 4000)
+            try {
+                recognition.start()
+            } catch (e) {
+                clearTimeout(startWatchdog)
+                startWatchdog = null
+                try { recognition.abort() } catch (err) { /* ignore */ }
+                showDictationHint('語音辨識無法啟動。')
+            }
+        }
+
         if ('SpeechRecognition' in window || 'webkitSpeechRecognition' in window) {
             const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition
             recognition = new SpeechRec()
@@ -2829,6 +2875,10 @@ export class AddPage {
             recognition.lang = 'zh-TW'
 
             recognition.onstart = () => {
+                if (startWatchdog) {
+                    clearTimeout(startWatchdog)
+                    startWatchdog = null
+                }
                 isRecording = true
                 baseText = transcriptInput.value.trim()
                 micPulse.className = 'w-10 h-10 rounded-full bg-red-500 text-white flex items-center justify-center animate-pulse text-lg shadow-md shrink-0'
@@ -2889,17 +2939,26 @@ export class AddPage {
                 }
             }
 
-            try { recognition.start() } catch (e) { /* ignore */ }
+            if (preferDictation) {
+                // iPhone 主畫面 App：Web Speech 常無反應（不觸發 onstart、權限提示不出現），
+                // 改為預設使用鍵盤內建聽寫；仍可點麥克風鈕嘗試 Web Speech
+                showDictationHint()
+            } else {
+                startRecognition()
+            }
         } else {
-            statusHint.textContent = '您的瀏覽器不支援 Web Speech 語音輸入，請直接手動輸入'
+            showDictationHint('此瀏覽器不支援網頁語音辨識。')
         }
 
         toggleMicBtn.addEventListener('click', () => {
-            if (!recognition) return
+            if (!recognition) {
+                showDictationHint('此瀏覽器不支援網頁語音辨識。')
+                return
+            }
             if (isRecording) {
-                recognition.stop()
+                try { recognition.stop() } catch (e) { /* ignore */ }
             } else {
-                recognition.start()
+                startRecognition()
             }
         })
 
