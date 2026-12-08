@@ -1,4 +1,5 @@
 import { navigateTo } from './navigation.js'
+import { formatOriginalLine } from './currencyService.js'
 import {
     formatCurrency,
     formatDate,
@@ -1233,6 +1234,7 @@ export class RecordsListManager {
                                 </p>
                             `
                     }
+                    ${formatOriginalLine(record) ? `<p class="record-fx-line ios-tabular text-[12px] leading-[16px] text-wabi-text-secondary">${escapeHTML(formatOriginalLine(record))}</p>` : ''}
                     ${this.advancedModeEnabled
                         ? (showAccount ? `<p class="text-[13px] leading-[18px] text-wabi-text-secondary">${escapeHTML(accountName)}</p>` : '')
                         : (showDate ? `<p class="text-[13px] leading-[18px] text-wabi-text-secondary">${formatDate(record.date, 'short')}</p>` : '')}

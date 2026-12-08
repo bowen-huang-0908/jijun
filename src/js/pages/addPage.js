@@ -15,6 +15,17 @@ import {
 } from '../utils.js'
 import { VirtualKeyboardDetector } from '../virtualKeyboardDetector.js'
 import { openItemEditor, pickRecentItems } from '../itemEditorSheet.js'
+import {
+    BASE_CURRENCY,
+    buildFxFields,
+    convertToTwd,
+    ensureRates,
+    formatForeignAmount,
+    formatRate,
+    formatRateDate,
+    pushRecentCurrency,
+} from '../currencyService.js'
+import { openCurrencyPicker } from '../currencyPicker.js'
 import { fuzzyMatchAccount, fuzzyMatchCategory, isAppleMobileWebKit } from '../aiService.js'
 
 export class AddPage {
@@ -180,52 +191,13 @@ export class AddPage {
             ? !!calculatorModeSetting.value
             : true
 
-        // 根據計算機模式產生不同的鍵盤佈局
-        // 計算機模式: 5欄 (數字3欄 + 運算符1欄 + 功能鍵1欄)
-        // 運算符排列: +, -, ×, ÷ (從上到下，符合標準計算機習慣)
+        // 鍵盤佈局：計算機排列（789 在上、123 在下）
+        // 計算機模式 5 欄：數字 3 欄 + 運算符（÷ × − + 由上而下）+ 功能鍵
+        // 新增模式右下為「再記」「儲存」；編輯模式為跨兩列的「更新」
         const keypadGridCols = calculatorModeEnabled
             ? 'grid-cols-5'
             : 'grid-cols-4'
-        const keypadKeys = calculatorModeEnabled
-            ? [
-                  '1',
-                  '2',
-                  '3',
-                  '+',
-                  'backspace',
-                  '4',
-                  '5',
-                  '6',
-                  '-',
-                  'ac',
-                  '7',
-                  '8',
-                  '9',
-                  '×',
-                  'save',
-                  '00',
-                  '0',
-                  '.',
-                  '÷',
-              ]
-            : [
-                  '1',
-                  '2',
-                  '3',
-                  'backspace',
-                  '4',
-                  '5',
-                  '6',
-                  'ac',
-                  '7',
-                  '8',
-                  '9',
-                  'save',
-                  '00',
-                  '0',
-                  '.',
-                  '',
-              ]
+        const keypadKeys = AddPage.buildKeypadKeys({ calculatorModeEnabled, isEditMode })
 
         // Use a fixed container to ensure perfect pinning to the viewport (considering bottom nav on mobile)
         this.app.appContainer.innerHTML = `
@@ -411,7 +383,18 @@ export class AddPage {
                                     </div>
                                     <p class="text-lg font-medium">選擇分類</p>
                                 </div>
-                                <div id="add-amount-display" class="ios-tabular text-wabi-expense tracking-tight text-5xl font-semibold">$0</div>
+                                <div class="flex flex-col items-end min-w-0">
+                                    <div class="flex items-center justify-end gap-2 min-w-0">
+                                        <button id="add-currency-btn" type="button" class="add-currency-btn" aria-label="選擇幣別">
+                                            <span id="add-currency-code">TWD</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
+                                        </button>
+                                        <div id="add-amount-display" class="ios-tabular text-wabi-expense tracking-tight text-5xl font-semibold">$0</div>
+                                    </div>
+                                    <div id="add-fx-info" class="add-fx-info hidden">
+                                        <span id="add-fx-twd" class="add-fx-twd"></span>
+                                        <span id="add-fx-rate" class="add-fx-rate"></span>
+                                    </div>
+                                </div>
                             </div>
                         </div>
 
@@ -500,6 +483,40 @@ export class AddPage {
             'add-selected-category'
         )
         const noteInput = document.getElementById('add-note-input')
+
+        // --- 外幣：currentAmount 是「所選幣別」的金額；儲存時換算台幣 ---
+        let currency = BASE_CURRENCY
+        let fx = null // { rate: 1 外幣 = ? TWD, date: 'YYYY-MM-DD' }
+        const currencyBtn = document.getElementById('add-currency-btn')
+        const currencyCodeEl = document.getElementById('add-currency-code')
+        const fxInfo = document.getElementById('add-fx-info')
+        const fxTwd = document.getElementById('add-fx-twd')
+        const fxRate = document.getElementById('add-fx-rate')
+        const isForeign = () => currency !== BASE_CURRENCY && !!fx?.rate
+        /** 要存進 amount 的台幣金額 */
+        const getTwdAmount = () => {
+            const typed = parseFloat(currentAmount) || 0
+            return isForeign() ? convertToTwd(typed, fx.rate) : typed
+        }
+        const showAmount = () => {
+            if (!amountDisplay) return
+            if (isForeign()) {
+                amountDisplay.textContent = formatForeignAmount(currentAmount)
+                fxTwd.textContent = `≈ ${formatCurrency(String(getTwdAmount()))}`
+                fxRate.textContent = `1 ${currency} = ${formatRate(fx.rate)} · ${formatRateDate(fx.date)} 匯率`
+                fxInfo.classList.remove('hidden')
+            } else {
+                amountDisplay.textContent = formatCurrency(currentAmount)
+                fxInfo.classList.add('hidden')
+            }
+            if (currencyCodeEl) currencyCodeEl.textContent = currency
+            currencyBtn?.classList.toggle('is-foreign', currency !== BASE_CURRENCY)
+        }
+        const setCurrency = (code, nextFx = null) => {
+            currency = code
+            fx = code === BASE_CURRENCY ? null : nextFx
+            showAmount()
+        }
         const dateInput = document.getElementById('add-date-input')
         const dateDisplay = document.getElementById('add-date-display')
         const keypadContainer = document.getElementById('keypad-container')
@@ -561,8 +578,7 @@ export class AddPage {
                     if (tempData.description && noteInput)
                         noteInput.value = tempData.description
                     if (amountDisplay)
-                        amountDisplay.textContent =
-                            formatCurrency(currentAmount)
+                        showAmount()
                     sessionStorage.removeItem('temp_add_data')
                 } catch (e) {
                     console.error('Error applying temp data:', e)
@@ -585,7 +601,7 @@ export class AddPage {
             if (amountParam && !isNaN(parseFloat(amountParam))) {
                 currentAmount = amountParam.toString()
                 if (amountDisplay) {
-                    amountDisplay.textContent = formatCurrency(currentAmount)
+                    showAmount()
                 }
             }
             if (noteParam && noteInput) {
@@ -842,7 +858,7 @@ export class AddPage {
             // upfront 禁用首付（全額刷卡）
             if (dpInput) dpInput.disabled = !!card
             if (card && hintText) {
-                const total = parseFloat(currentAmount) || 0
+                const total = getTwdAmount()
                 const periods =
                     parseInt(
                         document.getElementById('installment-periods')?.value
@@ -909,7 +925,7 @@ export class AddPage {
 
             // 即時計算每期金額
             const calcPreview = () => {
-                const total = parseFloat(currentAmount) || 0
+                const total = getTwdAmount()
                 const periods =
                     parseInt(
                         document.getElementById('installment-periods')?.value
@@ -1933,7 +1949,7 @@ export class AddPage {
             navigateTo('records')
         }
 
-        const saveRegularRecord = async amount => {
+        const saveRegularRecord = async (amount, { stay = false } = {}) => {
             // 「建立即生效」後，儲存時不再有「建立新群組」分支：
             // 確定名稱時已立即 createGroup + 自動選取，這裡直接用 selectedGroupId
 
@@ -1954,6 +1970,14 @@ export class AddPage {
                 description: noteInput.value,
                 date: currentDate,
                 accountId: advancedModeEnabled ? selectedAccountId : null,
+                // 外幣：保留原幣金額與匯率（台幣紀錄編輯時清掉舊的外幣資訊）
+                ...buildFxFields({
+                    currency: isForeign() ? currency : BASE_CURRENCY,
+                    originalAmount: parseFloat(currentAmount),
+                    rate: fx?.rate,
+                    rateDate: fx?.date,
+                    clear: isEditMode && !!recordToEdit?.originalCurrency,
+                }),
                 // groupId: 明確「取消關聯」→ null；啟用面板 → 用使用者選的；
                 // 未開啟面板 → 編輯模式保留原始值；新增 → null
                 groupId: groupCleared
@@ -2084,9 +2108,20 @@ export class AddPage {
                     })
                     showToast('儲存成功並建立欠款記錄！')
                 } else {
-                    showToast('儲存成功！')
+                    showToast(stay ? '已儲存，繼續記下一筆' : '儲存成功！')
                 }
                 if (lowBalanceWarning) showToast(lowBalanceWarning, 'warning', 4000)
+                if (stay) {
+                    // 「再記」：留在本頁，清空金額與項目；分類、日期、幣別、帳戶保留
+                    currentAmount = '0'
+                    calcPrev = null
+                    calcOp = null
+                    calcNew = true
+                    noteInput.value = ''
+                    updateSaveButtonUI()
+                    showAmount()
+                    return
+                }
                 navigateTo('records')
             }
         }
@@ -2106,7 +2141,7 @@ export class AddPage {
                     calcNew = true
                 }
                 updateSaveButtonUI()
-                amountDisplay.textContent = formatCurrency(currentAmount)
+                showAmount()
                 return
             }
 
@@ -2136,8 +2171,8 @@ export class AddPage {
                 updateSaveButtonUI()
             } else if (key === 'done') {
                 toggleKeypadGrid(false)
-            } else if (key === 'save') {
-                // 計算機模式下，如果正在計算中，按下 save 先執行等於
+            } else if (key === 'save' || key === 'again') {
+                // 計算機模式下，如果正在計算中：「儲存」先執行等於；「再記」算完直接儲存
                 if (calculatorModeEnabled && calcOp !== null) {
                     currentAmount = formatCalcResult(
                         calculate(calcPrev, calcOp, currentAmount)
@@ -2146,10 +2181,14 @@ export class AddPage {
                     calcOp = null
                     calcNew = true
                     updateSaveButtonUI()
-                    amountDisplay.textContent = formatCurrency(currentAmount)
+                    showAmount()
+                    if (key === 'save') return
+                }
+                if (currency !== BASE_CURRENCY && !fx?.rate) {
+                    showToast('尚未取得匯率，請連線後再試或改用台幣', 'error')
                     return
                 }
-                const amount = parseFloat(currentAmount)
+                const amount = getTwdAmount()
                 if (advancedModeEnabled && !selectedAccountId) {
                     showToast('請先建立一個帳戶', 'error')
                     return
@@ -2162,13 +2201,13 @@ export class AddPage {
                     if (installmentEnabled && !isEditMode) {
                         await saveInstallmentPlan(amount)
                     } else {
-                        await saveRegularRecord(amount)
+                        await saveRegularRecord(amount, { stay: key === 'again' })
                     }
                 } else {
                     showToast('請輸入金額並選擇分類', 'error')
                 }
             }
-            amountDisplay.textContent = formatCurrency(currentAmount)
+            showAmount()
         }
 
         if (isEditMode) {
@@ -2187,13 +2226,25 @@ export class AddPage {
             if (recordToEdit) {
                 currentType = recordToEdit.type
                 currentAmount = String(recordToEdit.amount)
+                // 外幣紀錄：顯示原幣金額，沿用當時的匯率（不以今天的匯率重算）
+                if (
+                    recordToEdit.originalCurrency &&
+                    recordToEdit.originalCurrency !== BASE_CURRENCY &&
+                    recordToEdit.exchangeRate
+                ) {
+                    currentAmount = String(recordToEdit.originalAmount)
+                    setCurrency(recordToEdit.originalCurrency, {
+                        rate: recordToEdit.exchangeRate,
+                        date: recordToEdit.exchangeRateDate,
+                    })
+                }
                 selectedCategory = recordToEdit.category
                 currentDate = recordToEdit.date
                 noteInput.value = recordToEdit.description
                 if (advancedModeEnabled) {
                     selectedAccountId = recordToEdit.accountId
                 }
-                amountDisplay.textContent = formatCurrency(currentAmount)
+                showAmount()
                 dateDisplay.textContent = formatDate(currentDate, 'short')
                 dateInput.value = currentDate
 
@@ -2631,6 +2682,36 @@ export class AddPage {
         // 初始化儲存按鈕 UI 狀態
         updateSaveButtonUI()
 
+        // --- 幣別選擇 ---
+        if (currencyBtn) {
+            currencyBtn.addEventListener('click', async () => {
+                const picker = openCurrencyPicker({
+                    current: currency,
+                    rates: null,
+                    onSelect: async (code) => {
+                        if (code === BASE_CURRENCY) {
+                            pushRecentCurrency(code)
+                            setCurrency(code)
+                            return
+                        }
+                        const r = await ensureRates()
+                        const rate = r?.rates?.[code]
+                        if (!rate) {
+                            showToast('無法取得匯率，請連線後再試', 'error')
+                            return
+                        }
+                        pushRecentCurrency(code)
+                        setCurrency(code, { rate, date: r.date })
+                        if (r.stale) showToast(`離線中，使用 ${formatRateDate(r.date)} 的匯率`, 'warning')
+                    },
+                    onRefresh: () => ensureRates({ force: true }),
+                })
+                // 先開清單（不等網路），匯率到了再補上
+                const r = await ensureRates()
+                if (r && picker.el.isConnected) picker.refresh?.(r)
+            })
+        }
+
         // --- AI 語意記帳整合 (在新增模式下啟用) ---
         const openGeminiModal = (extra = {}) => {
             this.showGeminiVoiceModal({
@@ -2649,7 +2730,8 @@ export class AddPage {
                 setSelectedCategory: (catId) => { selectedCategory = catId },
                 setSelectedAccount: (accId) => { selectedAccountId = accId },
                 setCurrentType: (type) => { currentType = type },
-                setCurrentAmount: (amt) => { currentAmount = amt }
+                setCurrentAmount: (amt) => { currentAmount = amt },
+                onAmountChanged: () => showAmount()
             })
         }
 
@@ -2682,11 +2764,37 @@ export class AddPage {
         }
     }
 
+    /**
+     * 數字鍵盤按鍵順序（計算機排列：789 在上、123 在下）。
+     * @param {{calculatorModeEnabled:boolean, isEditMode:boolean}} opts
+     * @returns {string[]}
+     */
+    static buildKeypadKeys({ calculatorModeEnabled = true, isEditMode = false } = {}) {
+        // 新增：右下兩格「再記」「儲存」；編輯：「更新」跨兩列（最後一列少一格）
+        const tail = isEditMode ? ['save'] : ['again']
+        const last = isEditMode ? [] : ['save']
+        if (calculatorModeEnabled) {
+            return [
+                '7', '8', '9', '÷', 'backspace',
+                '4', '5', '6', '×', 'ac',
+                '1', '2', '3', '-', ...tail,
+                '00', '0', '.', '+', ...last,
+            ]
+        }
+        return [
+            '7', '8', '9', 'backspace',
+            '4', '5', '6', 'ac',
+            '1', '2', '3', ...tail,
+            '00', '0', '.', ...last,
+        ]
+    }
+
     createKeypadButton(key, isEditMode = false, calculatorModeEnabled = false) {
         let content = key
         if (key === 'ac') content = 'AC'
         if (key === 'backspace')
             content = '<i class="fa-solid fa-delete-left"></i>'
+        if (key === 'again') content = '<span class="font-bold">再記</span>'
         if (key === 'save') {
             // 計算機模式：save 按鈕會根據 calcOp 狀態切換顯示「儲存」或「＝」
             content = isEditMode
@@ -2696,9 +2804,10 @@ export class AddPage {
 
         let specialClasses
         if (key === 'save') {
-            // save 按鈕跨 2 行；計算機模式下會有動態樣式切換
-            specialClasses =
-                'row-span-2 bg-wabi-accent text-wabi-primary flex items-center justify-center text-lg'
+            // 編輯模式「更新」跨 2 行；新增模式與「再記」各佔一格；計算機模式下會有動態樣式切換
+            specialClasses = `${isEditMode ? 'row-span-2 ' : ''}bg-wabi-accent text-wabi-primary flex items-center justify-center text-lg`
+        } else if (key === 'again') {
+            specialClasses = 'keypad-again flex items-center justify-center text-lg'
         } else if (
             calculatorModeEnabled &&
             ['+', '-', '×', '÷'].includes(key)
@@ -2739,6 +2848,7 @@ export class AddPage {
         setSelectedAccount,
         setCurrentType,
         setCurrentAmount,
+        onAmountChanged,
         initialText = '',
         autoParse = false
     }) {
@@ -3096,7 +3206,9 @@ export class AddPage {
                 if (parsed.amount) {
                     setCurrentAmount(parsed.amount.toString())
                     const amountDisplay = getAmountDisplay()
-                    if (amountDisplay) {
+                    if (onAmountChanged) {
+                        onAmountChanged()
+                    } else if (amountDisplay) {
                         amountDisplay.textContent = formatCurrency(parsed.amount.toString())
                     }
                 }
