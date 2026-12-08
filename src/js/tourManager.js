@@ -71,6 +71,9 @@ export class GuideManager {
         // 待觸發的版本導覽（changelog 關閉後觸發），null = 無待導覽
         this._pendingVersionTour = null
         this._repositionListener = null
+        // 總開關：true 時所有導覽（歡迎畫面、功能提示、版本導覽、實操演示）一律不顯示。
+        // 由 main.js 依使用者偏好設定；程式碼保留，改回 false 即可恢復。
+        this.disabled = false
     }
 
     // ── 狀態查詢 ────────────────────────────
@@ -96,6 +99,7 @@ export class GuideManager {
      * @returns {string|null} 導覽 ID 或 null
      */
     getVersionTourId(version) {
+        if (this.disabled) return null
         if (!version) return null
         const tourId = TOUR_VERSION_MAP[version]
         if (!tourId) return null
@@ -123,6 +127,10 @@ export class GuideManager {
      * @param {Object|boolean} [options={}] options 物件或 startTour 布林值
      */
     onChangelogClosed(options = {}) {
+        if (this.disabled) {
+            this._pendingVersionTour = null
+            return
+        }
         const startTour = typeof options === 'boolean' ? options : !!options?.startTour
         const targetTourId = (typeof options === 'object' && options?.tourId) || this._pendingVersionTour
 
@@ -159,6 +167,7 @@ export class GuideManager {
      * @param {string} pageName 導覽應綁定的頁面名（如 'accounts'、'amortizations'、'add'）
      */
     setPendingTour(tourId, pageName) {
+        if (this.disabled) return
         if (!TOURS[tourId]) return
         if (this.hasSeenTour(tourId)) return
         setStored(STORAGE_KEY.pendingTour, { tourId, page: pageName || tourId })
@@ -170,6 +179,7 @@ export class GuideManager {
      * @param {string} tourId 導覽 id
      */
     showToggleTour(tourId) {
+        if (this.disabled) return
         const tour = TOURS[tourId]
         if (!tour || !tour.toggle) return
         if (this.hasSeenTour(tourId)) return
@@ -219,6 +229,12 @@ export class GuideManager {
     init(currentVersion = '__APP_VERSION__') {
         this.latestVersion = currentVersion
 
+        // 導覽關閉：直接記錄版本為已完成（避免之後被當成「初次開啟」），不顯示任何導覽
+        if (this.disabled) {
+            this.markVersionCompleted(currentVersion)
+            return
+        }
+
         // 初次開啟：展示歡迎 Modal
         if (this.isFirstLaunch()) {
             this.showWelcomeModal()
@@ -232,6 +248,7 @@ export class GuideManager {
     // ── 歡迎 Modal (可右翻頁) ───────────────
 
     showWelcomeModal() {
+        if (this.disabled) return
         // 若未通過 init() 設定版本（如從設定頁手動開啟），使用默認值以便正確標記完成
         if (!this.latestVersion) {
             this.latestVersion = '__APP_VERSION__'
@@ -469,6 +486,7 @@ export class GuideManager {
      * @param {string} tourId TOURS 中的導覽 id
      */
     startFeatureTour(tourId) {
+        if (this.disabled) return false
         // 導覽互斥：已有導覽進行中則拒絕併發觸發
         if (this._tourActive) return false
 
@@ -841,6 +859,7 @@ export class GuideManager {
      * @param {string} pageName 路由頁面名
      */
     checkFeatureTour(pageName) {
+        if (this.disabled) return
         // 導覽互斥與更新導覽優先：
         // 1. 若已有任何導覽進行中 (this._tourActive)，不觸發新導覽，避免打斷當前導覽
         // 2. 若有版本更新導覽待觸發 (this._pendingVersionTour)，絕不觸發常駐導覽，確保版本更新導覽優先
@@ -1013,6 +1032,7 @@ export class GuideManager {
      * 全程顯示教學氣泡，結束後確保不留測試數據。
      */
     async startDemoTour() {
+        if (this.disabled) return
         if (!this.app) return
         // 導覽互斥：已有其他導覽進行中則不演示
         if (this._tourActive) return

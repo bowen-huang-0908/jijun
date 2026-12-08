@@ -173,7 +173,6 @@ export class SettingsPage {
                         ${this.createSettingItem('fa-solid fa-arrows-rotate', '檢查更新', 'check-update-btn', '', C.gray)}
                         ${this.createSettingItem('fa-solid fa-cloud-arrow-down', '強制更新', 'force-update-btn', '清除快取並重新載入最新版本', C.gray)}
                         ${this.createSettingItem('fa-solid fa-file-lines', '更新日誌', 'changelog-btn', '', C.gray)}
-                        ${this.createSettingItem('fa-solid fa-compass-drafting', '導覽教學', 'guide-tour-btn', '', C.blue)}
                         ${this.createSettingItem('fa-solid fa-share-nodes', '分享此 App', 'share-app-btn', '', C.blue)}
                         <div id="install-pwa-btn-container" class="hidden">
                             ${this.createSettingItem('fa-solid fa-mobile-screen-button', '安裝為應用程式', 'install-pwa-btn', '', C.blue)}

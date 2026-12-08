@@ -357,11 +357,10 @@ describe('SettingsPage - 導覽按鈕 hash 與導覽教學', () => {
         }
     })
 
-    it('導覽教學按鈕重置導覽狀態並顯示歡迎視窗', async () => {
+    it('導覽已全部關閉：設定頁不再提供「導覽教學」入口', async () => {
         await page.render()
-        document.getElementById('guide-tour-btn').click()
-        expect(guideManager.resetAllGuides).toHaveBeenCalled()
-        expect(guideManager.showWelcomeModal).toHaveBeenCalled()
+        expect(document.getElementById('guide-tour-btn')).toBeNull()
+        expect(guideManager.showWelcomeModal).not.toHaveBeenCalled()
     })
 
     it('週期/攤提/欠款/群組/帳戶管理按鈕設定 hash', async () => {

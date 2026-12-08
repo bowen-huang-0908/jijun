@@ -909,3 +909,41 @@ describe('GuideManager', () => {
     })
 })
 
+
+describe('GuideManager.disabled（關閉所有導覽）', () => {
+    let gm
+    beforeEach(() => {
+        localStorage.clear()
+        document.body.innerHTML = ''
+        gm = new GuideManager({})
+        gm.disabled = true
+    })
+
+    it('init：首次開啟不顯示歡迎畫面，且版本記為已完成', () => {
+        const spy = vi.spyOn(gm, 'showWelcomeModal')
+        gm.init('2.1.9.6')
+        expect(spy).not.toHaveBeenCalled()
+        expect(gm.isFirstLaunch()).toBe(false)
+        expect(document.body.children.length).toBe(0)
+    })
+
+    it('各入口都不啟動導覽', async () => {
+        const anyTour = Object.keys(TOURS)[0]
+        expect(gm.startFeatureTour(anyTour)).toBe(false)
+        gm.showWelcomeModal()
+        gm.showToggleTour(anyTour)
+        gm.setPendingTour(anyTour, 'home')
+        gm.checkFeatureTour('home')
+        await gm.startDemoTour()
+        expect(gm._tourActive).toBe(false)
+        expect(gm.takePendingTour('home')).toBeNull()
+        expect(document.body.children.length).toBe(0)
+    })
+
+    it('更新日誌不提供「查看教學」，關閉時也不啟動導覽', () => {
+        expect(gm.getVersionTourId('2.1.9.6')).toBeNull()
+        const spy = vi.spyOn(gm, 'startFeatureTour')
+        gm.onChangelogClosed({ startTour: true, tourId: Object.keys(TOURS)[0] })
+        expect(spy).not.toHaveBeenCalled()
+    })
+})

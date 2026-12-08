@@ -86,6 +86,8 @@ export class EasyAccountingApp {
         this.notificationService = new NotificationService(this.dataService)
         this.themeManager = new ThemeManager(this.dataService)
         this.guideManager = new GuideManager(this)
+        // 使用者偏好：關閉所有導覽教學（歡迎畫面、功能提示、版本導覽）
+        this.guideManager.disabled = true
 
         this.appContainer = document.getElementById('app-container')
 
