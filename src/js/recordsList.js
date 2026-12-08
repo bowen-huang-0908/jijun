@@ -645,11 +645,11 @@ export class RecordsListManager {
         } else {
             // 顯示完整範圍
             if (startY === endY && startM === endM) {
-                titleEl.textContent = `${startY}年${startM}月${startD}號 ~ ${endD}號`
+                titleEl.textContent = `${startY}年${startM}月${startD}日 ~ ${endD}日`
             } else if (startY === endY) {
-                titleEl.textContent = `${startY}年${startM}月${startD}號 ~ ${endM}月${endD}號`
+                titleEl.textContent = `${startY}年${startM}月${startD}日 ~ ${endM}月${endD}日`
             } else {
-                titleEl.textContent = `${startY}年${startM}月${startD}號 ~ ${endY}年${endM}月${endD}號`
+                titleEl.textContent = `${startY}年${startM}月${startD}日 ~ ${endY}年${endM}月${endD}日`
             }
         }
     }

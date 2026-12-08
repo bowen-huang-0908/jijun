@@ -545,7 +545,7 @@ describe('RecordsListManager - 標題顯示邏輯', () => {
         manager.updateHeaderTitle()
         expect(
             container.querySelector('#records-header-title').textContent
-        ).toBe('2026年6月10號 ~ 20號')
+        ).toBe('2026年6月10日 ~ 20日')
     })
 
     it('跨月時顯示完整月份範圍', () => {
@@ -554,7 +554,7 @@ describe('RecordsListManager - 標題顯示邏輯', () => {
         manager.updateHeaderTitle()
         expect(
             container.querySelector('#records-header-title').textContent
-        ).toBe('2026年6月25號 ~ 7月5號')
+        ).toBe('2026年6月25日 ~ 7月5日')
     })
 
     it('跨年時顯示年份資訊', () => {
@@ -563,7 +563,7 @@ describe('RecordsListManager - 標題顯示邏輯', () => {
         manager.updateHeaderTitle()
         expect(
             container.querySelector('#records-header-title').textContent
-        ).toBe('2025年12月25號 ~ 2026年1月5號')
+        ).toBe('2025年12月25日 ~ 2026年1月5日')
     })
 })
 
