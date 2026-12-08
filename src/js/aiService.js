@@ -47,6 +47,34 @@ export function isLlmEngineSupported() {
     return getLlmEngineMode() !== 'unsupported'
 }
 
+/** 主版引擎在此裝置失敗過後記住改用相容版（localStorage） */
+export const ENGINE_FORCE_COMPAT_KEY = 'ai_engine_force_compat'
+
+/** 瀏覽器能力摘要，附在錯誤訊息裡方便回報（無法實機除錯時的唯一線索） */
+export function getEngineDiagnostics() {
+    const hasWasm = typeof WebAssembly !== 'undefined'
+    let mem64 = false
+    if (hasWasm) {
+        try {
+            new WebAssembly.Memory({ address: 'i64', initial: BigInt(1) })
+            mem64 = true
+        } catch {
+            mem64 = false
+        }
+    }
+    return {
+        jspi: hasWasm && !!WebAssembly.Suspending,
+        mem64,
+    }
+}
+
+function describeEngineError(args) {
+    const first = args.find(a => a != null)
+    if (!first) return '未知錯誤'
+    if (typeof first === 'string') return first
+    return first.message || first.reason?.message || String(first)
+}
+
 export const QUANTIZATION_MODELS = {
     q4_0: {
         id: 'q4_0',
@@ -132,19 +160,77 @@ export class AIService {
      * 瀏覽器缺 JSPI / Memory64 時改用本機相容版 wasm。
      * @param {function} [onStage] - 階段回呼；首次準備相容版引擎時呼叫 onStage('engine')
      */
-    async _createWllama(onStage) {
+    async _createWllama(onStage, mode = this._resolveEngineMode()) {
         const Wllama = await this._loadEngine();
+        this._engineMode = mode;
+        this._engineLog = [];
+        const record = level => (...args) => {
+            this._engineLog.push(`${level}: ${describeEngineError(args)}`);
+            if (this._engineLog.length > 20) this._engineLog.shift();
+            if (level === 'error' && typeof this._onEngineError === 'function') {
+                this._onEngineError(args);
+            }
+        };
+        // wllama 的 Worker onerror 只會呼叫 logger.error（不會讓載入失敗），在這裡接住
+        const logger = {
+            debug: () => {},
+            log: () => {},
+            info: () => {},
+            warn: record('warn'),
+            error: record('error'),
+        };
         const inst = new Wllama(
             { default: '/vendor/wllama/esm/wasm/wllama.wasm' },
-            { allowOffline: true, suppressNativeLog: true }
+            { allowOffline: true, suppressNativeLog: true, logger }
         );
-        if (getLlmEngineMode() === 'compat') {
+        if (mode === 'compat') {
             // mode 非 'safari'：Firefox 缺 JSPI 時也啟用相容版
             inst.setCompat(await this._getCompatConfig(onStage), 'all');
         } else {
             inst.setCompat(null);
         }
         return inst;
+    }
+
+    /** 實際要用的引擎：主版曾在此裝置失敗過則改用相容版 */
+    _resolveEngineMode() {
+        const mode = getLlmEngineMode();
+        if (mode === 'native' && typeof localStorage !== 'undefined' &&
+            localStorage.getItem(ENGINE_FORCE_COMPAT_KEY) === '1') {
+            return 'compat';
+        }
+        return mode;
+    }
+
+    /** 卡住的 Worker 無法正常 exit：直接終止以釋放記憶體 */
+    _disposeStuckEngine() {
+        try {
+            this.wllama?.proxy?.worker?.terminate?.();
+        } catch {
+            /* ignore */
+        }
+        this.wllama = null;
+        this.isLoaded = false;
+    }
+
+    /** 失敗時附上診斷資訊（引擎模式、JSPI、Memory64、最後的引擎錯誤） */
+    _withDiagnostics(error) {
+        if (!error || error._diagnosed) return error;
+        const d = getEngineDiagnostics();
+        const last = (this._engineLog || []).filter(l => l.startsWith('error')).slice(-1)[0];
+        const parts = [
+            `引擎：${this._engineMode === 'compat' ? '相容版' : '主版'}`,
+            `JSPI：${d.jspi ? '有' : '無'}`,
+            `Memory64：${d.mem64 ? '有' : '無'}`,
+        ];
+        if (last && !String(error.message).includes(last.slice(7))) parts.push(last);
+        try {
+            error.message = `${error.message}\n（診斷：${parts.join('、')}）`;
+        } catch {
+            /* 唯讀 message 時略過 */
+        }
+        error._diagnosed = true;
+        return error;
     }
 
     /**
@@ -266,42 +352,103 @@ export class AIService {
     }
 
     /**
-     * 私有：呼叫 loadModelFromUrl，並在下載達 100% 後啟動逾時看門狗。
-     * wllama 的 Worker 崩潰時只會記錄錯誤、Promise 永不結束；逾時後主動失敗並釋放實例。
+     * 私有：呼叫 loadModelFromUrl，並以看門狗避免永久卡住：
+     * - 下載達 100% 後（或模型已在快取、immediate=true 時立即）開始計時，逾時即失敗；
+     * - 引擎 Worker 回報錯誤（wllama 只會記錄、不會讓 Promise 失敗）時立即失敗。
+     * 失敗後終止卡住的 Worker 並丟棄實例。
      */
-    async _loadWithWatchdog(url, onProgress, onStage) {
+    async _loadWithWatchdog(url, onProgress, onStage, { immediate = false } = {}) {
         let timer = null
-        let rejectTimeout
-        const timeout = new Promise((_, reject) => {
-            rejectTimeout = reject
+        let rejectFail
+        const failure = new Promise((_, reject) => {
+            rejectFail = reject
         })
-        const startWatchdog = () => {
-            if (timer) return
-            if (typeof onStage === 'function') onStage('loading')
+        const timeoutMs = this._engineMode === 'compat' ? COMPAT_LOAD_TIMEOUT_MS : MODEL_LOAD_TIMEOUT_MS
+        let started = false
+        const arm = () => {
+            if (timer) clearTimeout(timer)
             timer = setTimeout(() => {
                 const err = new Error('模型已下載，但載入逾時（可能是瀏覽器不支援或記憶體不足）')
                 err.code = 'load_timeout'
-                rejectTimeout(err)
-            }, getLlmEngineMode() === 'compat' ? COMPAT_LOAD_TIMEOUT_MS : MODEL_LOAD_TIMEOUT_MS)
+                rejectFail(err)
+            }, timeoutMs)
+        }
+        const startWatchdog = () => {
+            if (started) return
+            started = true
+            if (typeof onStage === 'function') onStage('loading')
+            arm()
+        }
+        this._onEngineError = args => {
+            const first = args.find(a => a != null)
+            // 只把 Worker 層級的錯誤事件視為致命（其他 logger.error 交給 wllama 自己處理）
+            const isWorkerError = typeof first === 'object' && first !== null &&
+                (first.type === 'error' || (typeof ErrorEvent !== 'undefined' && first instanceof ErrorEvent))
+            if (!isWorkerError) return
+            const err = new Error(`AI 引擎啟動失敗：${describeEngineError(args)}`)
+            err.code = 'engine_error'
+            rejectFail(err)
+        }
+        if (immediate) {
+            // 預期從快取載入；若快取被系統清掉而重新下載，下載期間有進度就重新計時
+            started = true
+            arm()
+        }
+        const normalized = this._normalizeProgress(onProgress, startWatchdog)
+        const progressCallback = p => {
+            if (immediate && p && p.total > 0 && p.loaded < p.total) arm()
+            normalized(p)
         }
         try {
             await Promise.race([
                 this.wllama.loadModelFromUrl(url, {
                     useCache: true,
                     n_ctx: 2048,
-                    progressCallback: this._normalizeProgress(onProgress, startWatchdog)
+                    progressCallback
                 }),
-                timeout
+                failure
             ])
         } catch (error) {
-            if (error?.code === 'load_timeout') {
-                // 卡住的 Worker 無法正常結束：丟棄實例，下次重新建立
-                this.wllama = null
-                this.isLoaded = false
+            if (error?.code === 'load_timeout' || error?.code === 'engine_error') {
+                this._disposeStuckEngine()
             }
             throw error
         } finally {
             if (timer) clearTimeout(timer)
+            this._onEngineError = null
+        }
+    }
+
+    /**
+     * 載入模型；主版引擎失敗（逾時或 Worker 錯誤）時，自動改用相容版重試一次，並記住此裝置改用相容版。
+     */
+    async _loadWithFallback(url, onProgress, onStage, { immediate = false } = {}) {
+        try {
+            await this._loadWithWatchdog(url, onProgress, onStage, { immediate })
+        } catch (error) {
+            const retryable = error?.code === 'load_timeout' || error?.code === 'engine_error'
+            if (!retryable || this._engineMode !== 'native') throw this._withDiagnostics(error)
+            console.warn('主版 AI 引擎失敗，改用相容版重試:', error)
+            const firstError = this._withDiagnostics(error)
+            try {
+                localStorage.setItem(ENGINE_FORCE_COMPAT_KEY, '1')
+            } catch {
+                /* ignore */
+            }
+            if (typeof onStage === 'function') onStage('fallback')
+            try {
+                this.wllama = await this._createWllama(onStage, 'compat')
+                // 模型已在快取，不會再有下載進度：立即開始計時
+                await this._loadWithWatchdog(url, onProgress, onStage, { immediate: true })
+            } catch (retryError) {
+                const err = this._withDiagnostics(retryError)
+                try {
+                    err.message += `\n（主版先前失敗：${firstError.message.split('\n')[0]}）`
+                } catch {
+                    /* ignore */
+                }
+                throw err
+            }
         }
     }
 
@@ -416,7 +563,7 @@ export class AIService {
                 }
             }
 
-            await this._loadWithWatchdog(modelInfo.url, onProgress, options.onStage);
+            await this._loadWithFallback(modelInfo.url, onProgress, options.onStage);
 
             // 完整性軟檢查：確認 OPFS 有該檔且長度合理
             try {
@@ -542,7 +689,8 @@ export class AIService {
                 await this._ensureUnloaded();
                 this.wllama = await this._createWllama();
             }
-            await this._loadWithWatchdog(modelInfo.url, onProgress);
+            // 模型已下載（在快取中），不會有下載進度：立即啟動看門狗
+            await this._loadWithFallback(modelInfo.url, onProgress, undefined, { immediate: true });
             this.isLoaded = true;
             if (onProgress) onProgress({ loadedBytes: 0, totalBytes: 0, percent: 100 });
             return true;

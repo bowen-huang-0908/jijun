@@ -222,7 +222,7 @@ export function customConfirm(message, title = '提示') {
             <div class="bg-wabi-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-xl transform transition-all animate-modal-pop">
                 <div class="p-6">
                     <h3 class="text-lg font-bold text-wabi-text-primary mb-2">${escapeHTML(title)}</h3>
-                    <p class="text-wabi-text-secondary text-sm">${escapeHTML(message)}</p>
+                    <p class="text-wabi-text-secondary text-sm whitespace-pre-line">${escapeHTML(message)}</p>
                 </div>
                 <div class="flex border-t border-wabi-border">
                     <button class="custom-confirm-cancel flex-1 py-3 text-wabi-text-secondary font-medium hover:bg-wabi-bg transition-colors border-r border-wabi-border">取消</button>
@@ -253,7 +253,7 @@ export function customAlert(message, title = '提示') {
             <div class="bg-wabi-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-xl transform transition-all animate-modal-pop">
                 <div class="p-6">
                     <h3 class="text-lg font-bold text-wabi-text-primary mb-2">${escapeHTML(title)}</h3>
-                    <p class="text-wabi-text-secondary text-sm">${escapeHTML(message)}</p>
+                    <p class="text-wabi-text-secondary text-sm whitespace-pre-line">${escapeHTML(message)}</p>
                 </div>
                 <div class="flex border-t border-wabi-border">
                     <button class="custom-alert-ok flex-1 py-3 text-wabi-primary font-bold hover:bg-wabi-bg transition-colors">確定</button>

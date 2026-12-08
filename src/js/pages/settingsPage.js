@@ -1375,6 +1375,8 @@ export class SettingsPage {
                         if (stage === 'engine') {
                             // 缺 JSPI 的瀏覽器（如 iPhone Safari）首次需取得本機相容版引擎
                             sizeText.textContent = '正在準備相容版 AI 引擎（約 14 MB，僅首次）…'
+                        } else if (stage === 'fallback') {
+                            sizeText.textContent = '主版引擎無法啟動，改用相容版重試…'
                         } else if (stage === 'loading') {
                             sizeText.textContent = '下載完成，正在載入模型…'
                         }
@@ -1397,7 +1399,7 @@ export class SettingsPage {
             } catch (err) {
                 console.error('模型下載失敗:', err);
                 closeModal()
-                if (err?.code === 'unsupported' || err?.code === 'load_timeout') {
+                if (['unsupported', 'load_timeout', 'engine_error'].includes(err?.code)) {
                     await customAlert(err.message, 'AI 離線模型無法使用')
                 } else {
                     showToast('模型下載失敗: ' + err.message, 'error')

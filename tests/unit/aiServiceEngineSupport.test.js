@@ -8,6 +8,7 @@ import {
     COMPAT_CACHE_NAME,
     COMPAT_WORKER_URL,
     COMPAT_WASM_URL,
+    ENGINE_FORCE_COMPAT_KEY,
 } from '../../src/js/aiService.js'
 
 const originalSuspending = WebAssembly.Suspending
@@ -189,6 +190,7 @@ describe('AIService：相容版引擎（缺 JSPI / Memory64）', () => {
         setEngineSupport(false)
         vi.useFakeTimers()
         const ai = new AIService({})
+        ai._engineMode = 'compat'
         ai.wllama = {
             loadModelFromUrl: (url, { progressCallback }) => {
                 progressCallback({ loaded: 100, total: 100 })
@@ -245,5 +247,155 @@ describe('AIService：下載到 100% 後的載入逾時看門狗', () => {
         await vi.advanceTimersByTimeAsync(MODEL_LOAD_TIMEOUT_MS * 3)
         finish()
         await expect(p).resolves.toBeUndefined()
+    })
+})
+
+describe('AIService：引擎錯誤立即失敗、主版失敗自動改用相容版', () => {
+    it('Worker 錯誤事件（wllama 只記錄不拋出）→ 立即以 engine_error 失敗並終止 Worker', async () => {
+        const ai = new AIService({})
+        ai._engineMode = 'native'
+        const terminate = vi.fn()
+        ai.wllama = {
+            proxy: { worker: { terminate } },
+            loadModelFromUrl: () => {
+                // 模擬 wllama 的 worker.onerror = logger.error
+                queueMicrotask(() =>
+                    ai._onEngineError([{ type: 'error', message: 'RangeError: Out of memory' }])
+                )
+                return new Promise(() => {})
+            },
+        }
+        await expect(ai._loadWithWatchdog('u')).rejects.toMatchObject({
+            code: 'engine_error',
+            message: expect.stringContaining('Out of memory'),
+        })
+        expect(terminate).toHaveBeenCalled()
+        expect(ai.wllama).toBeNull()
+    })
+
+    it('非 Worker 層級的 logger.error 不中斷載入', async () => {
+        const ai = new AIService({})
+        ai._engineMode = 'native'
+        ai.wllama = {
+            loadModelFromUrl: async () => {
+                ai._onEngineError(['Cannot find waiting task with callbackId = 3'])
+            },
+        }
+        await expect(ai._loadWithWatchdog('u')).resolves.toBeUndefined()
+    })
+
+    it('immediate（模型已在快取、不會有進度）→ 沒有進度也會逾時', async () => {
+        vi.useFakeTimers()
+        const ai = new AIService({})
+        ai._engineMode = 'native'
+        ai.wllama = { loadModelFromUrl: () => new Promise(() => {}) }
+        const p = ai._loadWithWatchdog('u', undefined, undefined, { immediate: true })
+        const assertion = expect(p).rejects.toMatchObject({ code: 'load_timeout' })
+        await vi.advanceTimersByTimeAsync(MODEL_LOAD_TIMEOUT_MS + 10)
+        await assertion
+    })
+
+    it('immediate 但快取被清掉而重新下載：下載中有進度就重新計時，不誤判逾時', async () => {
+        vi.useFakeTimers()
+        const ai = new AIService({})
+        ai._engineMode = 'native'
+        let cb
+        let finish
+        ai.wllama = {
+            loadModelFromUrl: (url, { progressCallback }) => {
+                cb = progressCallback
+                return new Promise(r => {
+                    finish = r
+                })
+            },
+        }
+        let failed = false
+        const p = ai._loadWithWatchdog('u', undefined, undefined, { immediate: true }).catch(() => {
+            failed = true
+        })
+        for (let i = 1; i <= 5; i++) {
+            await vi.advanceTimersByTimeAsync(MODEL_LOAD_TIMEOUT_MS - 1000)
+            cb({ loaded: i, total: 10 })
+        }
+        expect(failed).toBe(false)
+        finish()
+        await p
+        expect(failed).toBe(false)
+    })
+
+    it('主版逾時 → 記住改用相容版、以相容版重試成功，並回報 fallback 階段', async () => {
+        vi.useFakeTimers()
+        setEngineSupport(true)
+        const ai = new AIService({})
+        const nativeTerminate = vi.fn()
+        ai._engineMode = 'native'
+        ai.wllama = {
+            proxy: { worker: { terminate: nativeTerminate } },
+            loadModelFromUrl: (url, { progressCallback }) => {
+                progressCallback({ loaded: 100, total: 100 })
+                return new Promise(() => {})
+            },
+        }
+        const compatLoad = vi.fn().mockResolvedValue(undefined)
+        const createSpy = vi.spyOn(ai, '_createWllama').mockImplementation(async (_s, mode) => {
+            ai._engineMode = mode
+            return { loadModelFromUrl: compatLoad }
+        })
+        const stages = []
+        const p = ai._loadWithFallback('u', undefined, s => stages.push(s))
+        await vi.advanceTimersByTimeAsync(MODEL_LOAD_TIMEOUT_MS + 10)
+        await expect(p).resolves.toBeUndefined()
+
+        expect(nativeTerminate).toHaveBeenCalled()
+        expect(createSpy).toHaveBeenCalledWith(expect.any(Function), 'compat')
+        expect(compatLoad).toHaveBeenCalledTimes(1)
+        expect(localStorage.getItem(ENGINE_FORCE_COMPAT_KEY)).toBe('1')
+        expect(stages).toEqual(['loading', 'fallback'])
+        // 之後此裝置直接使用相容版
+        expect(ai._resolveEngineMode()).toBe('compat')
+    })
+
+    it('相容版也失敗 → 錯誤訊息附上診斷（引擎、JSPI、Memory64）與主版的失敗原因', async () => {
+        setEngineSupport(true)
+        const ai = new AIService({})
+        ai._engineMode = 'native'
+        ai.wllama = {
+            loadModelFromUrl: () => {
+                queueMicrotask(() => ai._onEngineError([{ type: 'error', message: 'native boom' }]))
+                return new Promise(() => {})
+            },
+        }
+        vi.spyOn(ai, '_createWllama').mockImplementation(async (_s, mode) => {
+            ai._engineMode = mode
+            return {
+                loadModelFromUrl: () => {
+                    queueMicrotask(() => ai._onEngineError([{ type: 'error', message: 'compat boom' }]))
+                    return new Promise(() => {})
+                },
+            }
+        })
+        const err = await ai._loadWithFallback('u').catch(e => e)
+        expect(err.code).toBe('engine_error')
+        expect(err.message).toContain('compat boom')
+        expect(err.message).toContain('引擎：相容版')
+        expect(err.message).toContain('JSPI：有')
+        expect(err.message).toContain('native boom')
+    })
+
+    it('相容版本身失敗 → 不再重試，附上診斷', async () => {
+        setEngineSupport(false)
+        const ai = new AIService({})
+        ai._engineMode = 'compat'
+        ai.wllama = {
+            loadModelFromUrl: () => {
+                queueMicrotask(() => ai._onEngineError([{ type: 'error', message: 'boom' }]))
+                return new Promise(() => {})
+            },
+        }
+        const createSpy = vi.spyOn(ai, '_createWllama')
+        const err = await ai._loadWithFallback('u').catch(e => e)
+        expect(createSpy).not.toHaveBeenCalled()
+        expect(err.message).toContain('引擎：相容版')
+        expect(err.message).toContain('JSPI：無')
     })
 })
