@@ -1457,11 +1457,19 @@ body.is-typing-item #bottom-nav {
         color: rgb(var(--theme-text-primary));
     }
 
+    /* 蓋掉 @tailwindcss/forms 聚焦時的藍色外框 */
+    .ai-quick-bar__input,
+    .ai-quick-bar__input:focus {
+        padding: 0;
+        border: 0;
+        outline: none;
+        box-shadow: none;
+    }
+
     .ai-quick-bar__input::placeholder {
         color: rgb(var(--theme-text-secondary) / 0.8);
     }
 
-    .ai-quick-bar__mic,
     .ai-quick-bar__send {
         width: 38px;
         height: 38px;
@@ -1472,14 +1480,6 @@ body.is-typing-item #bottom-nav {
         flex-shrink: 0;
         font-size: 16px;
         transition: opacity 0.15s ease;
-    }
-
-    .ai-quick-bar__mic {
-        color: rgb(var(--theme-text-primary));
-    }
-
-    .ai-quick-bar__mic:active {
-        background-color: rgb(var(--theme-text-primary) / 0.08);
     }
 
     .ai-quick-bar__send {

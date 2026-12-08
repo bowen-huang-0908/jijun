@@ -1,7 +1,6 @@
 import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
     AiQuickBar,
-    AI_BAR_PLACEHOLDER,
     buildAiAddHash,
     shouldShowAiBar,
 } from '../../src/js/aiQuickBar.js'
@@ -38,11 +37,10 @@ describe('AiQuickBar', () => {
         document.body.className = ''
     })
 
-    function setup({ aiEnabled = true, dictation = false } = {}) {
+    function setup({ aiEnabled = true } = {}) {
         const navigate = vi.fn()
         bar = new AiQuickBar({
             isAiEnabled: () => aiEnabled,
-            preferDictation: () => dictation,
             navigate,
         })
         bar.mount()
@@ -57,6 +55,11 @@ describe('AiQuickBar', () => {
         bar.update('stats')
         expect(el.hidden).toBe(true)
         expect(document.body.classList.contains('has-ai-bar')).toBe(false)
+    })
+
+    it('不含麥克風按鈕（改用系統鍵盤聽寫）', () => {
+        const { el } = setup()
+        expect(el.querySelector('.fa-microphone')).toBeNull()
     })
 
     it('AI 關閉時首頁也不顯示', () => {
@@ -84,19 +87,5 @@ describe('AiQuickBar', () => {
         expect(navigate).not.toHaveBeenCalled()
     })
 
-    it('🎤：iPhone 改聚焦輸入框用鍵盤聽寫', () => {
-        const { navigate, input, el } = setup({ dictation: true })
-        el.querySelector('.ai-quick-bar__mic').click()
-        expect(document.activeElement).toBe(input)
-        expect(input.placeholder).not.toBe(AI_BAR_PLACEHOLDER)
-        expect(navigate).not.toHaveBeenCalled()
-        input.blur()
-        expect(input.placeholder).toBe(AI_BAR_PLACEHOLDER)
-    })
 
-    it('🎤：其他瀏覽器開啟新增頁語音 Modal', () => {
-        const { navigate, el } = setup()
-        el.querySelector('.ai-quick-bar__mic').click()
-        expect(navigate).toHaveBeenCalledWith('#add?voice=1')
-    })
 })
