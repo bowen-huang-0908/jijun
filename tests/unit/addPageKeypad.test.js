@@ -47,3 +47,17 @@ describe('createKeypadButton', () => {
         expect(page.createKeypadButton('save', true, true)).toContain('更新')
     })
 })
+
+describe('AddPage.pickDefaultCategory（新增紀錄預設飲食）', () => {
+    const expense = [{ id: 'food' }, { id: 'transport' }]
+    it('支出且有飲食分類 → food', () => {
+        expect(AddPage.pickDefaultCategory('expense', expense)).toBe('food')
+    })
+    it('收入不預設', () => {
+        expect(AddPage.pickDefaultCategory('income', [{ id: 'salary' }])).toBeNull()
+    })
+    it('飲食被隱藏／刪除時不預設', () => {
+        expect(AddPage.pickDefaultCategory('expense', [{ id: 'transport' }])).toBeNull()
+        expect(AddPage.pickDefaultCategory('expense', undefined)).toBeNull()
+    })
+})

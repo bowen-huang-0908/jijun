@@ -1508,7 +1508,34 @@ body.is-typing-item #bottom-nav {
     border-radius: 26px;
     background-color: rgb(var(--theme-surface));
     box-shadow: 0 12px 40px rgb(0 0 0 / 0.22);
-    animation: item-editor-pop 0.2s ease-out;
+    animation: item-editor-pop 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+    will-change: transform, top;
+}
+
+/* 鍵盤升起時跟著滑到鍵盤上方（iOS sheet 曲線） */
+.item-editor__card.is-tracking {
+    transition: top 0.32s cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/* 收合：背景淡出、卡片下滑淡出（itemEditorSheet.js CLOSE_ANIMATION_MS = 200） */
+.item-editor.is-closing {
+    pointer-events: none;
+}
+.item-editor.is-closing .item-editor__backdrop {
+    animation: item-editor-fade-out 0.2s ease-in forwards;
+}
+.item-editor.is-closing .item-editor__card {
+    animation: item-editor-drop 0.2s ease-in forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+    .item-editor__backdrop,
+    .item-editor__card {
+        animation: none;
+    }
+    .item-editor__card.is-tracking {
+        transition: none;
+    }
 }
 
 .item-editor__header {
@@ -1584,7 +1611,15 @@ body.is-typing-item #bottom-nav {
 }
 
 @keyframes item-editor-pop {
-    from { opacity: 0; transform: scale(0.96); }
+    from { opacity: 0; transform: translateY(24px) scale(0.97); }
+}
+
+@keyframes item-editor-fade-out {
+    to { opacity: 0; }
+}
+
+@keyframes item-editor-drop {
+    to { opacity: 0; transform: translateY(16px) scale(0.98); }
 }
 
 /* ---------- 新增頁：幣別按鈕與換算資訊（currencyService.js） ---------- */

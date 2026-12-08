@@ -452,7 +452,13 @@ export class AddPage {
 
         let currentType = 'expense'
         let currentAmount = '0'
-        let selectedCategory = null
+        // 新增紀錄預設分類：支出 →「飲食」（分類被隱藏／刪除時不預設）
+        const defaultCategoryFor = type =>
+            AddPage.pickDefaultCategory(
+                type,
+                this.app.categoryManager.getAllCategories(type)
+            )
+        let selectedCategory = isEditMode ? null : defaultCategoryFor('expense')
         let selectedAccountId = null // New state for multi-account mode
         let accounts = [] // 帳戶清單（提前宣告：供 hoisted 的 getUpfrontCard/refreshUpfrontState 安全引用）
         let currentDate = formatDateToString(new Date())
@@ -1750,6 +1756,15 @@ export class AddPage {
                 amountDisplay.classList.remove('text-wabi-expense')
                 amountDisplay.classList.add('text-wabi-income')
             }
+            // 切換收支：目前分類不屬於這個類型時，換成該類型的預設（避免收入記成「飲食」）
+            if (
+                !isEditMode &&
+                !this.app.categoryManager
+                    .getAllCategories(currentType)
+                    .some(c => c.id === selectedCategory)
+            ) {
+                selectedCategory = defaultCategoryFor(currentType)
+            }
             renderCategories()
             const category = this.app.categoryManager.getCategoryById(
                 currentType,
@@ -2762,6 +2777,20 @@ export class AddPage {
             try { window.history.replaceState(null, '', '#add') } catch (e) { /* ignore */ }
             openGeminiModal(aiText ? { initialText: aiText, autoParse: true } : {})
         }
+    }
+
+    /**
+     * 新增紀錄的預設分類：支出 →「飲食」（food）；收入不預設。
+     * 分類被隱藏或不存在時回傳 null（使用者需自行選擇）。
+     * @param {'expense'|'income'} type
+     * @param {Array<{id:string}>} categories 該類型目前可見的分類
+     * @returns {string|null}
+     */
+    static pickDefaultCategory(type, categories) {
+        if (type !== 'expense') return null
+        return Array.isArray(categories) && categories.some(c => c.id === 'food')
+            ? 'food'
+            : null
     }
 
     /**

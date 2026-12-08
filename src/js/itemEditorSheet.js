@@ -7,6 +7,9 @@
  */
 import { escapeHTML } from './utils.js'
 
+/** 收合動畫長度（需與 main.css 的 item-editor 收合動畫一致） */
+export const CLOSE_ANIMATION_MS = 200
+
 /**
  * 從既有紀錄挑出最近用過的項目名稱（不重複），同分類優先。
  * @param {Array<{description?:string,category?:string,type?:string,date?:string,id?:number}>} records
@@ -94,14 +97,25 @@ export function openItemEditor({ value = '', onSave, loadSuggestions, onClose, v
         card.style.top = `${computeCardTop(vv, baseHeight, card.offsetHeight)}px`
     }
 
+    // 「減少動態效果」或無法偵測（測試環境）時不播動畫、直接移除
+    const reduceMotion =
+        typeof window.matchMedia !== 'function' ||
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches
+
     const close = () => {
         if (closed) return
         closed = true
         vv?.removeEventListener('resize', position)
         vv?.removeEventListener('scroll', position)
         try { input.blur() } catch { /* ignore */ }
-        overlay.remove()
         onClose?.()
+        if (reduceMotion) {
+            overlay.remove()
+            return
+        }
+        // 收合動畫：背景淡出、卡片下滑淡出，結束後移除（不阻擋底下的點擊）
+        overlay.classList.add('is-closing')
+        setTimeout(() => overlay.remove(), CLOSE_ANIMATION_MS)
     }
     const save = () => {
         const v = input.value.trim()
@@ -133,6 +147,8 @@ export function openItemEditor({ value = '', onSave, loadSuggestions, onClose, v
     vv?.addEventListener('resize', position)
     vv?.addEventListener('scroll', position)
     position()
+    // 首次定位後才開啟位置過渡：之後鍵盤升起時卡片平滑滑到鍵盤上方，而不是瞬間跳過去
+    if (!reduceMotion) requestAnimationFrame(() => card.classList.add('is-tracking'))
     // 同步 focus（仍在使用者點擊事件中）→ iOS 跳出鍵盤
     input.focus()
     try { input.setSelectionRange(input.value.length, input.value.length) } catch { /* ignore */ }

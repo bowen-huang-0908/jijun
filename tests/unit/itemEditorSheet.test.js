@@ -94,3 +94,26 @@ describe('openItemEditor', () => {
         expect(onSave).toHaveBeenCalledWith('<b>"x"</b>')
     })
 })
+
+describe('openItemEditor 收合動畫', () => {
+    it('可播動畫時先加 is-closing，200ms 後才移除；onSave 立即呼叫', async () => {
+        const { vi } = await import('vitest')
+        const { openItemEditor, CLOSE_ANIMATION_MS } = await import('../../src/js/itemEditorSheet.js')
+        vi.useFakeTimers()
+        const orig = window.matchMedia
+        window.matchMedia = () => ({ matches: false })
+        try {
+            const onSave = vi.fn()
+            const ed = openItemEditor({ value: '午餐', onSave })
+            ed.el.querySelector('.item-editor__save').click()
+            expect(onSave).toHaveBeenCalledWith('午餐')
+            expect(ed.el.classList.contains('is-closing')).toBe(true)
+            expect(document.body.contains(ed.el)).toBe(true)
+            vi.advanceTimersByTime(CLOSE_ANIMATION_MS)
+            expect(document.body.contains(ed.el)).toBe(false)
+        } finally {
+            window.matchMedia = orig
+            vi.useRealTimers()
+        }
+    })
+})
