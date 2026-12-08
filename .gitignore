@@ -37,3 +37,8 @@ android/capacitor-cordova-android-plugins/build/
 
 # ¥»¦a³W¹º¤å¥ó¡]¤£¤W¶Ç¡^
 docs/superpowers/
+
+# å€‹äººè¨˜å¸³åŒ¯å‡ºè³‡æ–™ï¼ˆå‹¿æäº¤ï¼‰
+Fortunecity-records*.csv
+import-output/
+è¨˜å¸³è³‡æ–™_*.json
