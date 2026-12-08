@@ -257,6 +257,13 @@ describe('VirtualKeyboardDetector — Layer 3: Focus/Blur Events', () => {
             expect(spies.onShow).toHaveBeenCalled()
         })
 
+        it('readonly 文字欄位不視為叫出鍵盤', () => {
+            const target = { ...createTextInputTarget(), readOnly: true }
+            detector._onDocFocus(createEvent(target))
+            expect(detector.isVirtualKeyboardVisible).toBe(false)
+            expect(spies.onShow).not.toHaveBeenCalled()
+        })
+
         it('should show keyboard for textarea', () => {
             const target = createFakeTarget(sel => sel.includes('textarea'))
             detector._onDocFocus(createEvent(target))

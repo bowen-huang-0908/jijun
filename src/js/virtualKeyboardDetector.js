@@ -108,7 +108,9 @@ export class VirtualKeyboardDetector {
             typeof target.matches === 'function' &&
             target.matches(
                 'input[type="text"], input[type="number"], input[type="tel"], textarea, input[type="search"], input[type="email"]'
-            )
+            ) &&
+            // readonly 欄位不會叫出鍵盤（例如新增頁「項目」改為點擊開啟編輯框）
+            !target.readOnly
         ) {
             this._setState(true)
         }

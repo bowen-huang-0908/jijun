@@ -14,7 +14,7 @@ import {
     getSafeBgColorStyle,
 } from '../utils.js'
 import { VirtualKeyboardDetector } from '../virtualKeyboardDetector.js'
-import { attachFloatingInputBar } from '../floatingInputBar.js'
+import { openItemEditor, pickRecentItems } from '../itemEditorSheet.js'
 import { fuzzyMatchAccount, fuzzyMatchCategory, isAppleMobileWebKit } from '../aiService.js'
 
 export class AddPage {
@@ -1656,6 +1656,8 @@ export class AddPage {
         }
         this._vkDetector = new VirtualKeyboardDetector({
             onShow: () => {
+                // 項目編輯框開啟中：背景頁面維持原樣，不收起數字鍵盤
+                if (this._itemEditorOpen) return
                 if (window.innerWidth < 768) {
                     vkForcedHide = true
                     toggleKeypadGrid(false) // 強制隱藏 keypad
@@ -1671,13 +1673,53 @@ export class AddPage {
         })
         this._vkDetector.start()
 
-        // 打「項目」時：頁面留在原位，只有項目欄貼在系統鍵盤上方
+        // 「項目」（手機版面）：欄位停在原位，點擊後跳出編輯框（貼在鍵盤上方＋歷史項目快選）
         if (this._cleanupItemBar) this._cleanupItemBar()
-        this._cleanupItemBar = attachFloatingInputBar({
-            wrapper: document.getElementById('add-page-wrapper'),
-            row: document.getElementById('add-item-row'),
-            input: noteInput,
-        })
+        this._cleanupItemBar = null
+        if (noteInput && window.innerWidth < 768) {
+            noteInput.readOnly = true
+            noteInput.classList.add('is-sheet-trigger')
+            let editor = null
+            const openEditor = () => {
+                if (editor) return
+                this._itemEditorOpen = true
+                editor = openItemEditor({
+                    value: noteInput.value,
+                    onSave: (v) => {
+                        noteInput.value = v
+                        noteInput.dispatchEvent(new Event('input', { bubbles: true }))
+                    },
+                    onClose: () => {
+                        editor = null
+                        this._itemEditorOpen = false
+                    },
+                    loadSuggestions: async () => {
+                        const records = await this.app.dataService.getRecords({})
+                        return pickRecentItems(records, {
+                            category: selectedCategory,
+                            type: currentType,
+                        })
+                    },
+                })
+            }
+            const onNoteClick = (e) => {
+                e.preventDefault()
+                openEditor()
+            }
+            const onNoteKey = (e) => {
+                if (e.key === 'Enter' || e.key === ' ') {
+                    e.preventDefault()
+                    openEditor()
+                }
+            }
+            noteInput.addEventListener('click', onNoteClick)
+            noteInput.addEventListener('keydown', onNoteKey)
+            this._cleanupItemBar = () => {
+                noteInput.removeEventListener('click', onNoteClick)
+                noteInput.removeEventListener('keydown', onNoteKey)
+                editor?.close()
+            }
+        }
 
         const updateTypeUI = () => {
             // iOS 分段控制：選取態用中性白底（語意色交給金額顯示）

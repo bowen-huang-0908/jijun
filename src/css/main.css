@@ -1244,24 +1244,7 @@ body.has-offline-banner #toast {
     box-shadow: 0 0 0 1px rgb(var(--theme-primary));
 }
 
-/* 打「項目」時（floatingInputBar.js）：頁面留原位，只有項目欄浮在鍵盤上方 */
-#add-page-wrapper.is-typing-item #keypad-container {
-    visibility: hidden;
-    background-color: transparent;
-    -webkit-backdrop-filter: none;
-    backdrop-filter: none;
-}
-#add-page-wrapper.is-typing-item #add-item-row {
-    visibility: visible;
-    position: relative;
-    z-index: 30;
-}
-#add-page-wrapper.is-typing-item .add-date-field {
-    display: none;
-}
-#add-item-row {
-    transition: none;
-}
+/* 底部 AI 記帳列打字時（floatingInputBar.js）隱藏 Tab Bar */
 body.is-typing-item #bottom-nav {
     visibility: hidden;
 }
@@ -1495,4 +1478,111 @@ body.is-typing-item #bottom-nav {
     body.has-ai-bar .page {
         padding-bottom: calc(80px + 60px + env(safe-area-inset-bottom, 0px));
     }
+}
+
+/* ---------- 新增頁「項目」編輯框（itemEditorSheet.js） ---------- */
+#add-note-input.is-sheet-trigger {
+    cursor: pointer;
+    caret-color: transparent;
+}
+
+.item-editor {
+    position: fixed;
+    inset: 0;
+    z-index: 95;
+}
+
+.item-editor__backdrop {
+    position: absolute;
+    inset: 0;
+    background: rgb(0 0 0 / 0.32);
+    animation: item-editor-fade 0.18s ease-out;
+}
+
+.item-editor__card {
+    position: absolute;
+    left: 12px;
+    right: 12px;
+    top: 28%;
+    padding: 14px 16px 16px;
+    border-radius: 26px;
+    background-color: rgb(var(--theme-surface));
+    box-shadow: 0 12px 40px rgb(0 0 0 / 0.22);
+    animation: item-editor-pop 0.2s ease-out;
+}
+
+.item-editor__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 10px;
+}
+
+.item-editor__title {
+    font-size: 17px;
+    font-weight: 600;
+    color: rgb(var(--theme-text-primary));
+}
+
+.item-editor__cancel,
+.item-editor__save {
+    font-size: 17px;
+    color: rgb(var(--theme-primary));
+    padding: 4px 2px;
+}
+
+.item-editor__save {
+    font-weight: 600;
+}
+
+.item-editor__input,
+.item-editor__input:focus {
+    width: 100%;
+    height: 44px;
+    padding: 0 2px;
+    border: 0;
+    outline: none;
+    box-shadow: none;
+    background: transparent;
+    font-size: 17px;
+    color: rgb(var(--theme-text-primary));
+}
+
+.item-editor__input::placeholder {
+    color: rgb(var(--theme-text-secondary) / 0.8);
+}
+
+.item-editor__chips {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+
+.item-editor__chips::-webkit-scrollbar {
+    display: none;
+}
+
+.item-editor__chip {
+    flex-shrink: 0;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background-color: rgb(var(--theme-text-primary) / 0.06);
+    color: rgb(var(--theme-text-primary));
+    font-size: 15px;
+    white-space: nowrap;
+}
+
+.item-editor__chip:active {
+    background-color: rgb(var(--theme-text-primary) / 0.12);
+}
+
+@keyframes item-editor-fade {
+    from { opacity: 0; }
+}
+
+@keyframes item-editor-pop {
+    from { opacity: 0; transform: scale(0.96); }
 }
