@@ -48,7 +48,8 @@ export function isLlmEngineSupported() {
 }
 
 /** 主版引擎在此裝置失敗過後記住改用相容版（localStorage） */
-export const ENGINE_FORCE_COMPAT_KEY = 'ai_engine_force_compat'
+// v2：v1 的紀錄可能是 iOS 主畫面 App 偵測錯誤造成的，改版後重新判斷一次
+export const ENGINE_FORCE_COMPAT_KEY = 'ai_engine_force_compat_v2'
 
 /** 瀏覽器能力摘要，附在錯誤訊息裡方便回報（無法實機除錯時的唯一線索） */
 export function getEngineDiagnostics() {
@@ -66,6 +67,18 @@ export function getEngineDiagnostics() {
         jspi: hasWasm && !!WebAssembly.Suspending,
         mem64,
     }
+}
+
+/**
+ * iPhone / iPad 的 WebKit（含加入主畫面的 PWA；其 UA 不含 "Safari"）。
+ * 這類裝置上 WebGPU 是新功能，為求穩定一律只用 CPU 推論（58M 小模型 CPU 已足夠快）。
+ */
+export function isAppleMobileWebKit() {
+    if (typeof navigator === 'undefined') return false
+    const ua = navigator.userAgent || ''
+    const isIOSDevice = /iPhone|iPad|iPod/.test(ua) ||
+        (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
+    return isIOSDevice && /AppleWebKit/.test(ua)
 }
 
 function describeEngineError(args) {
@@ -163,6 +176,8 @@ export class AIService {
     async _createWllama(onStage, mode = this._resolveEngineMode()) {
         const Wllama = await this._loadEngine();
         this._engineMode = mode;
+        // iOS 一律 CPU；相容版重試（安全模式）也只用 CPU
+        this._cpuOnly = isAppleMobileWebKit() || mode === 'compat';
         this._engineLog = [];
         const record = level => (...args) => {
             this._engineLog.push(`${level}: ${describeEngineError(args)}`);
@@ -171,17 +186,19 @@ export class AIService {
                 this._onEngineError(args);
             }
         };
-        // wllama 的 Worker onerror 只會呼叫 logger.error（不會讓載入失敗），在這裡接住
+        // wllama 的 Worker onerror 只會呼叫 logger.error（不會讓載入失敗），在這裡接住。
+        // 引擎內部（llama.cpp）的 log 也只收進環狀緩衝、不印到 console，失敗時附在診斷中，
+        // 用來判斷卡在哪一步（無法實機除錯時的線索）。
         const logger = {
             debug: () => {},
-            log: () => {},
-            info: () => {},
+            log: record('log'),
+            info: record('log'),
             warn: record('warn'),
             error: record('error'),
         };
         const inst = new Wllama(
             { default: '/vendor/wllama/esm/wasm/wllama.wasm' },
-            { allowOffline: true, suppressNativeLog: true, logger }
+            { allowOffline: true, suppressNativeLog: false, logger }
         );
         if (mode === 'compat') {
             // mode 非 'safari'：Firefox 缺 JSPI 時也啟用相容版
@@ -217,15 +234,22 @@ export class AIService {
     _withDiagnostics(error) {
         if (!error || error._diagnosed) return error;
         const d = getEngineDiagnostics();
-        const last = (this._engineLog || []).filter(l => l.startsWith('error')).slice(-1)[0];
+        const log = this._engineLog || [];
+        const last = log.filter(l => l.startsWith('error')).slice(-1)[0];
+        const standalone = typeof navigator !== 'undefined' && navigator.standalone === true;
         const parts = [
             `引擎：${this._engineMode === 'compat' ? '相容版' : '主版'}`,
             `JSPI：${d.jspi ? '有' : '無'}`,
             `Memory64：${d.mem64 ? '有' : '無'}`,
+            `主畫面 App：${standalone ? '是' : '否'}`,
+            `GPU：${this._cpuOnly ? '關閉' : '開啟'}`,
         ];
         if (last && !String(error.message).includes(last.slice(7))) parts.push(last);
+        // 最後幾行引擎 log：看出卡在哪個步驟
+        const tail = log.slice(-4).map(l => (l.length > 90 ? `${l.slice(0, 90)}…` : l));
         try {
-            error.message = `${error.message}\n（診斷：${parts.join('、')}）`;
+            error.message = `${error.message}\n（診斷：${parts.join('、')}）` +
+                (tail.length ? `\n最後的引擎紀錄：\n${tail.join('\n')}` : '\n（引擎沒有任何紀錄）');
         } catch {
             /* 唯讀 message 時略過 */
         }
@@ -404,6 +428,8 @@ export class AIService {
                 this.wllama.loadModelFromUrl(url, {
                     useCache: true,
                     n_ctx: 2048,
+                    // 0 = 不把任何層交給 WebGPU；undefined = wllama 預設（全部交給 GPU）
+                    n_gpu_layers: this._cpuOnly ? 0 : undefined,
                     progressCallback
                 }),
                 failure

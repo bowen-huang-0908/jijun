@@ -1222,7 +1222,12 @@ var isValidGgufFile = (path) => {
   return GGUF_FILE_REGEX.test(path);
 };
 var isSafariMobile = () => {
-  return !!navigator.userAgent.match(/Version\/([0-9\._]+).*Mobile.*Safari.*/);
+  // [jijun patch] 加入主畫面的 PWA（standalone）UA 不含 "Version/… Safari"，原判斷會漏掉，
+  // 導致 iOS 走 transfer 路徑而在載入階段卡住；改為同時以 iOS WebKit 特徵判斷。
+  const ua = navigator.userAgent;
+  if (ua.match(/Version\/([0-9\._]+).*Mobile.*Safari.*/)) return true;
+  const isIOSDevice = /iPhone|iPad|iPod/.test(ua) || /Macintosh/.test(ua) && navigator.maxTouchPoints > 1;
+  return isIOSDevice && /AppleWebKit/.test(ua);
 };
 var createWorker = (workerCode) => {
   const workerURL = URL.createObjectURL(

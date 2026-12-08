@@ -9,6 +9,7 @@ import {
     COMPAT_WORKER_URL,
     COMPAT_WASM_URL,
     ENGINE_FORCE_COMPAT_KEY,
+    isAppleMobileWebKit,
 } from '../../src/js/aiService.js'
 
 const originalSuspending = WebAssembly.Suspending
@@ -397,5 +398,87 @@ describe('AIService：引擎錯誤立即失敗、主版失敗自動改用相容�
         expect(createSpy).not.toHaveBeenCalled()
         expect(err.message).toContain('引擎：相容版')
         expect(err.message).toContain('JSPI：無')
+    })
+})
+
+const UA = {
+    iphoneSafari:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Mobile/15E148 Safari/604.1',
+    // 加入主畫面的 PWA：UA 不含 Version/Safari
+    iphoneStandalone:
+        'Mozilla/5.0 (iPhone; CPU iPhone OS 26_1 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Mobile/15E148',
+    ipadDesktop:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/26.1 Safari/605.1.15',
+    macChrome:
+        'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140 Safari/537.36',
+    android:
+        'Mozilla/5.0 (Linux; Android 15) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/140 Mobile Safari/537.36',
+}
+
+function stubNavigator(userAgent, maxTouchPoints = 0) {
+    vi.stubGlobal('navigator', { userAgent, maxTouchPoints })
+}
+
+describe('isAppleMobileWebKit（iOS 一律只用 CPU）', () => {
+    it.each([
+        ['iPhone Safari 分頁', UA.iphoneSafari, 5, true],
+        ['iPhone 主畫面 App（UA 無 Safari）', UA.iphoneStandalone, 5, true],
+        ['iPad（桌面版 UA + 觸控）', UA.ipadDesktop, 5, true],
+        ['Mac Safari', UA.ipadDesktop, 0, false],
+        ['Mac Chrome', UA.macChrome, 0, false],
+        ['Android Chrome', UA.android, 5, false],
+    ])('%s → %s', (_name, ua, touch, expected) => {
+        stubNavigator(ua, touch)
+        expect(isAppleMobileWebKit()).toBe(expected)
+    })
+})
+
+describe('AIService：GPU 使用策略', () => {
+    async function loadOptionsFor({ ua, touch = 5, mode }) {
+        stubNavigator(ua, touch)
+        const ai = new AIService({})
+        class FakeWllama {
+            constructor() {
+                this.setCompat = vi.fn()
+            }
+        }
+        vi.spyOn(ai, '_loadEngine').mockResolvedValue(FakeWllama)
+        vi.spyOn(ai, '_getCompatConfig').mockResolvedValue({ worker: { code: '' }, wasm: 'blob:x' })
+        const inst = await ai._createWllama(undefined, mode)
+        let opts
+        inst.loadModelFromUrl = async (_u, o) => {
+            opts = o
+        }
+        ai.wllama = inst
+        await ai._loadWithWatchdog('u')
+        return { opts, ai }
+    }
+
+    it('iPhone 主畫面 App + 主版 → n_gpu_layers 0（只用 CPU）', async () => {
+        const { opts, ai } = await loadOptionsFor({ ua: UA.iphoneStandalone, mode: 'native' })
+        expect(opts.n_gpu_layers).toBe(0)
+        expect(ai._withDiagnostics(new Error('x')).message).toContain('GPU：關閉')
+    })
+
+    it('桌面 Chrome + 主版 → 交給 wllama 預設（使用 GPU）', async () => {
+        const { opts } = await loadOptionsFor({ ua: UA.macChrome, touch: 0, mode: 'native' })
+        expect(opts.n_gpu_layers).toBeUndefined()
+    })
+
+    it('相容版（安全模式）→ 只用 CPU', async () => {
+        const { opts } = await loadOptionsFor({ ua: UA.macChrome, touch: 0, mode: 'compat' })
+        expect(opts.n_gpu_layers).toBe(0)
+    })
+
+    it('診斷附上最後幾行引擎紀錄；沒有紀錄時明確標示', () => {
+        const ai = new AIService({})
+        ai._engineMode = 'native'
+        ai._engineLog = ['log: a', 'log: ggml_webgpu: adapter_info', 'warn: c', 'log: d', 'log: e']
+        const msg = ai._withDiagnostics(new Error('x')).message
+        expect(msg).toContain('最後的引擎紀錄')
+        expect(msg).toContain('ggml_webgpu')
+        expect(msg).not.toContain('log: a')
+        ai._engineLog = []
+        expect(ai._withDiagnostics(new Error('y')).message).toContain('引擎沒有任何紀錄')
     })
 })
