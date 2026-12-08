@@ -1195,13 +1195,11 @@ var isSupportWebGPU = () => {
   return !!navigator.gpu;
 };
 var isSupportMem64 = () => {
+  // [jijun patch] Safari 會忽略 new WebAssembly.Memory 不認得的 address: "i64" 選項而不報錯，
+  // 原判斷因此誤認支援 Memory64 → 不啟用 compat → 主版 wasm 編譯失敗（iPhone 實測）。
+  // 改以驗證器解析含 memory64 宣告的最小模組。
   try {
-    new WebAssembly.Memory({
-      address: "i64",
-      initial: /* @__PURE__ */ BigInt("1")
-      // 1 page (64 KiB)
-    });
-    return true;
+    return WebAssembly.validate(new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 5, 3, 1, 4, 0]));
   } catch (e) {
     return false;
   }

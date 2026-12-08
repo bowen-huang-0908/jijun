@@ -30,16 +30,26 @@ export const UNSUPPORTED_ENGINE_MESSAGE =
  * 若在缺 JSPI 的瀏覽器使用主版，wllama 的 Worker 只會記錄錯誤、載入永不結束（畫面停在 100%）。
  * @returns {'native'|'compat'|'unsupported'}
  */
+/** 只含一個 memory64 記憶體宣告的最小 wasm 模組（limits flag 0x04） */
+const MEMORY64_PROBE = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 5, 3, 1, 4, 0])
+
+/**
+ * 是否真的能編譯 Memory64 模組。
+ * 不能用 `new WebAssembly.Memory({ address: 'i64' })` 判斷：Safari 會忽略不認得的 address
+ * 選項、照樣建立 32 位元記憶體而不報錯，造成誤判（iPhone 實測：判斷為有，編譯時卻
+ * "Memory64 is not enabled"）。改為以驗證器解析含 memory64 宣告的模組。
+ */
+export function supportsMemory64() {
+    try {
+        return typeof WebAssembly !== 'undefined' && WebAssembly.validate(MEMORY64_PROBE)
+    } catch {
+        return false
+    }
+}
+
 export function getLlmEngineMode() {
     if (typeof WebAssembly === 'undefined') return 'unsupported'
-    try {
-        if (WebAssembly.Suspending) {
-            new WebAssembly.Memory({ address: 'i64', initial: BigInt(1) })
-            return 'native'
-        }
-    } catch {
-        // 缺 Memory64 → 相容版
-    }
+    if (WebAssembly.Suspending && supportsMemory64()) return 'native'
     return 'compat'
 }
 
@@ -54,18 +64,9 @@ export const ENGINE_FORCE_COMPAT_KEY = 'ai_engine_force_compat_v2'
 /** 瀏覽器能力摘要，附在錯誤訊息裡方便回報（無法實機除錯時的唯一線索） */
 export function getEngineDiagnostics() {
     const hasWasm = typeof WebAssembly !== 'undefined'
-    let mem64 = false
-    if (hasWasm) {
-        try {
-            new WebAssembly.Memory({ address: 'i64', initial: BigInt(1) })
-            mem64 = true
-        } catch {
-            mem64 = false
-        }
-    }
     return {
         jspi: hasWasm && !!WebAssembly.Suspending,
-        mem64,
+        mem64: supportsMemory64(),
     }
 }
 
@@ -79,6 +80,19 @@ export function isAppleMobileWebKit() {
     const isIOSDevice = /iPhone|iPad|iPod/.test(ua) ||
         (/Macintosh/.test(ua) && navigator.maxTouchPoints > 1)
     return isIOSDevice && /AppleWebKit/.test(ua)
+}
+
+/**
+ * 引擎（Emscripten）以一般 log 回報、但其實已經無法繼續的訊息。
+ * 這類錯誤不會觸發 Worker onerror，wllama 也不會讓載入失敗——不攔就只能等逾時。
+ */
+const FATAL_ENGINE_LOG = /Aborted\(|failed to asynchronously prepare wasm|CompileError|RuntimeError: (?:unreachable|memory access out of bounds)|Out of memory/i
+
+export function isFatalEngineLog(args) {
+    return args.some(a => {
+        const text = typeof a === 'string' ? a : a?.message
+        return typeof text === 'string' && FATAL_ENGINE_LOG.test(text)
+    })
 }
 
 function describeEngineError(args) {
@@ -182,8 +196,9 @@ export class AIService {
         const record = level => (...args) => {
             this._engineLog.push(`${level}: ${describeEngineError(args)}`);
             if (this._engineLog.length > 20) this._engineLog.shift();
-            if (level === 'error' && typeof this._onEngineError === 'function') {
-                this._onEngineError(args);
+            if (typeof this._onEngineError === 'function') {
+                if (level === 'error') this._onEngineError(args);
+                else if (isFatalEngineLog(args)) this._onEngineError(args, { fatal: true });
             }
         };
         // wllama 的 Worker onerror 只會呼叫 logger.error（不會讓載入失敗），在這裡接住。
@@ -403,12 +418,13 @@ export class AIService {
             if (typeof onStage === 'function') onStage('loading')
             arm()
         }
-        this._onEngineError = args => {
+        this._onEngineError = (args, { fatal = false } = {}) => {
             const first = args.find(a => a != null)
-            // 只把 Worker 層級的錯誤事件視為致命（其他 logger.error 交給 wllama 自己處理）
+            // 致命：Worker 層級的錯誤事件，或引擎 log 中的中止／編譯失敗訊息
+            // （其他 logger.error 交給 wllama 自己處理）
             const isWorkerError = typeof first === 'object' && first !== null &&
                 (first.type === 'error' || (typeof ErrorEvent !== 'undefined' && first instanceof ErrorEvent))
-            if (!isWorkerError) return
+            if (!isWorkerError && !fatal && !isFatalEngineLog(args)) return
             const err = new Error(`AI 引擎啟動失敗：${describeEngineError(args)}`)
             err.code = 'engine_error'
             rejectFail(err)

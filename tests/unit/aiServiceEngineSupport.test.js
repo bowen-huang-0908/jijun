@@ -10,20 +10,28 @@ import {
     COMPAT_WASM_URL,
     ENGINE_FORCE_COMPAT_KEY,
     isAppleMobileWebKit,
+    isFatalEngineLog,
 } from '../../src/js/aiService.js'
 
 const originalSuspending = WebAssembly.Suspending
-const originalMemory = WebAssembly.Memory
+const originalValidate = WebAssembly.validate
+
+/** 模擬 Memory64 支援與否：驗證器能否解析 memory64 模組 */
+function setMemory64(supported) {
+    WebAssembly.validate = bytes => {
+        // MEMORY64_PROBE 的 limits flag（第 12 byte）為 0x04
+        if (bytes?.[11] === 0x04) return supported
+        return originalValidate.call(WebAssembly, bytes)
+    }
+}
 
 function setEngineSupport(supported) {
     if (supported) {
         WebAssembly.Suspending = function Suspending() {}
-        WebAssembly.Memory = function Memory() {}
+        setMemory64(true)
     } else {
         delete WebAssembly.Suspending
-        WebAssembly.Memory = function Memory(desc) {
-            if (desc?.address === 'i64') throw new TypeError('memory64 unsupported')
-        }
+        setMemory64(false)
     }
 }
 
@@ -31,7 +39,7 @@ afterEach(() => {
     vi.unstubAllGlobals()
     if (originalSuspending) WebAssembly.Suspending = originalSuspending
     else delete WebAssembly.Suspending
-    WebAssembly.Memory = originalMemory
+    WebAssembly.validate = originalValidate
     localStorage.clear()
     vi.useRealTimers()
     vi.restoreAllMocks()
@@ -49,10 +57,28 @@ describe('getLlmEngineMode / isLlmEngineSupported', () => {
         expect(getLlmEngineMode()).toBe('native')
     })
 
-    it('有 JSPI 但缺 Memory64 → compat', () => {
+    it('有 JSPI 但缺 Memory64 → compat（iPhone Safari 實測情境）', () => {
         setEngineSupport(false)
         WebAssembly.Suspending = function Suspending() {}
         expect(getLlmEngineMode()).toBe('compat')
+    })
+
+    it('Safari 會忽略 Memory 的 address 選項而不報錯：不能據此判斷為支援 Memory64', () => {
+        WebAssembly.Suspending = function Suspending() {}
+        setMemory64(false)
+        const OriginalMemory = WebAssembly.Memory
+        WebAssembly.Memory = function Memory() {} // 不認得 address、照樣成功
+        try {
+            expect(getLlmEngineMode()).toBe('compat')
+        } finally {
+            WebAssembly.Memory = OriginalMemory
+        }
+    })
+
+    it('探測模組本身是合法的 wasm（只差 memory64 旗標）', () => {
+        // 把 0x04 換成 0x00（32 位元記憶體）應該一定能通過驗證
+        const probe32 = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 5, 3, 1, 0, 0])
+        expect(originalValidate.call(WebAssembly, probe32)).toBe(true)
     })
 
     it('沒有 WebAssembly → unsupported', () => {
@@ -480,5 +506,62 @@ describe('AIService：GPU 使用策略', () => {
         expect(msg).not.toContain('log: a')
         ai._engineLog = []
         expect(ai._withDiagnostics(new Error('y')).message).toContain('引擎沒有任何紀錄')
+    })
+})
+
+describe('致命引擎紀錄：立即失敗，不再空等逾時', () => {
+    it.each([
+        ['wasm streaming compile failed: CompileError: WebAssembly.Module doesn\'t parse at byte 4294', true],
+        ['failed to asynchronously prepare wasm: CompileError: ...', true],
+        ['Aborted(CompileError: WebAssembly.Module doesn\'t parse at byte 4294: Memory64 is not enabled)', true],
+        ['falling back to ArrayBuffer instantiation', false],
+        ['llama_context: n_ctx_seq (2048) > n_ctx_train (1024)', false],
+    ])('%s → %s', (line, fatal) => {
+        expect(isFatalEngineLog([line])).toBe(fatal)
+    })
+
+    it('載入中出現 Aborted(CompileError…) 的 log → 立即以 engine_error 失敗（iPhone 實測訊息）', async () => {
+        vi.useFakeTimers()
+        const ai = new AIService({})
+        ai._engineMode = 'compat'
+        ai._engineLog = []
+        ai.wllama = {
+            loadModelFromUrl: () => {
+                queueMicrotask(() =>
+                    ai._onEngineError(
+                        ['Aborted(CompileError: WebAssembly.Module doesn\'t parse at byte 4294: Memory64 is not enabled)'],
+                        { fatal: true }
+                    )
+                )
+                return new Promise(() => {})
+            },
+        }
+        const p = ai._loadWithWatchdog('u')
+        const assertion = expect(p).rejects.toMatchObject({
+            code: 'engine_error',
+            message: expect.stringContaining('Memory64 is not enabled'),
+        })
+        await vi.advanceTimersByTimeAsync(10) // 遠小於逾時
+        await assertion
+    })
+
+    it('經由 logger.log 收到致命訊息也會觸發（_createWllama 的 logger 接線）', async () => {
+        const ai = new AIService({})
+        let capturedLogger
+        class FakeWllama {
+            constructor(_paths, config) {
+                capturedLogger = config.logger
+                this.setCompat = vi.fn()
+            }
+        }
+        vi.spyOn(ai, '_loadEngine').mockResolvedValue(FakeWllama)
+        vi.spyOn(ai, '_getCompatConfig').mockResolvedValue({ worker: { code: '' }, wasm: 'blob:x' })
+        const inst = await ai._createWllama(undefined, 'compat')
+        inst.loadModelFromUrl = () => {
+            queueMicrotask(() => capturedLogger.log('failed to asynchronously prepare wasm: CompileError: boom'))
+            return new Promise(() => {})
+        }
+        ai.wllama = inst
+        await expect(ai._loadWithWatchdog('u')).rejects.toMatchObject({ code: 'engine_error' })
     })
 })
