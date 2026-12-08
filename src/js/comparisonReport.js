@@ -807,14 +807,11 @@ export class ComparisonReport {
                     }
 
                     // Medal/number for top 3
+                    // 前三名用實心數字圓點（取代獎牌 emoji），其餘為 #n
                     const rankDisplay =
-                        rank === 1
-                            ? '🥇'
-                            : rank === 2
-                              ? '🥈'
-                              : rank === 3
-                                ? '🥉'
-                                : `#${rank}`
+                        rank <= 3
+                            ? `<span class="inline-flex size-5 items-center justify-center rounded-full bg-wabi-accent text-white text-[11px] font-semibold ios-tabular">${rank}</span>`
+                            : `#${rank}`
 
                     html += `
                         <div class="flex items-center justify-between py-1">

@@ -112,7 +112,7 @@ export class DebtManager {
         <!-- Contact Filter -->
         <div class="mb-4">
           <select id="contact-filter-select" class="w-full p-3 bg-wabi-surface rounded-lg border border-wabi-border text-wabi-text-primary">
-            <option value="">👤 所有聯絡人</option>
+            <option value="">所有聯絡人</option>
             ${contacts.map(c => `<option value="${c.id}" ${this.currentContactFilter === c.id ? 'selected' : ''}>${escapeHTML(c.name)}</option>`).join('')}
           </select>
         </div>

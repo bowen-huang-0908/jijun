@@ -43,7 +43,7 @@ export const FALLBACK_INTERNAL_ADS = [
     {
         icon: 'fa-brands fa-github',
         color: '#333333',
-        title: '為此專案按個 Star ⭐',
+        title: '為此專案按個 Star',
         description: '你的 Star 是我持續開發的動力！',
         buttonText: '前往 GitHub',
         url: 'https://github.com/ADT109119/jijun',
@@ -536,7 +536,7 @@ export class RewardService {
                         if (rewarded) {
                             this._grantAdFree()
                             showToast(
-                                '感謝觀看！已啟用 7 天無廣告模式 🎉',
+                                '感謝觀看！已啟用 7 天無廣告模式',
                                 'success'
                             )
                             safeResolve(true, false)
@@ -681,7 +681,7 @@ export class RewardService {
                         if (this._rewardPayload) {
                             this._grantAdFree()
                             showToast(
-                                '感謝觀看！已啟用 7 天無廣告模式 🎉',
+                                '感謝觀看！已啟用 7 天無廣告模式',
                                 'success'
                             )
                             this._resolveWithCleanup(true)
@@ -792,7 +792,7 @@ export class RewardService {
                 } else {
                     clearInterval(timer)
                     claimBtn.disabled = false
-                    countdownSpan.textContent = '領取獎勵 🎉'
+                    countdownSpan.textContent = '領取獎勵'
                 }
             }, 1000)
 
@@ -803,7 +803,7 @@ export class RewardService {
                 clearInterval(timer)
                 modal.remove()
                 this._grantAdFree()
-                showToast('感謝支持！已啟用 7 天無廣告模式 🎉', 'success')
+                showToast('感謝支持！已啟用 7 天無廣告模式', 'success')
                 resolve(true)
             })
 

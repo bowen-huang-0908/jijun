@@ -336,7 +336,7 @@ export class AmortizationsPage {
                 if (!item) return
                 if (
                     !(await customConfirm(
-                        `確定要刪除「${item.name}」嗎？\n\n⚠️ 已產生的記帳紀錄不會被刪除。`
+                        `確定要刪除「${item.name}」嗎？\n\n已產生的記帳紀錄不會被刪除。`
                     ))
                 )
                     return

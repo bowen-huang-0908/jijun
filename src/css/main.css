@@ -34,6 +34,12 @@
     --ios-radius-lg: 20px;
     --ios-min-tap: 44px;
     --ios-ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
+    /* 進場：帶極小回彈的彈簧（近似 iOS 預設 spring，damping ≈ 0.85） */
+    --ios-ease-spring-bounce: cubic-bezier(0.34, 1.26, 0.64, 1);
+    /* 退場：快速加速離開；時長須 ≤ 0.2s（closeModalWithAnimation 220ms 後清除） */
+    --ios-ease-exit: cubic-bezier(0.4, 0, 1, 1);
+    --ios-dur-enter: 0.42s;
+    --ios-dur-exit: 0.2s;
     --safe-top: env(safe-area-inset-top, 0px);
     --safe-bottom: env(safe-area-inset-bottom, 0px);
     --safe-left: env(safe-area-inset-left, 0px);
@@ -144,7 +150,7 @@ select option {
 }
 
 .toast-show {
-    animation: slideInDown 0.3s ease-out forwards;
+    animation: slideInDown var(--ios-dur-enter) var(--ios-ease-spring-bounce) forwards;
     pointer-events: auto;
 }
 
@@ -160,7 +166,7 @@ select option {
 }
 
 .toast-hide {
-    animation: slideOutUp 0.3s ease-in forwards;
+    animation: slideOutUp var(--ios-dur-exit) var(--ios-ease-exit) forwards;
     pointer-events: none;
 }
 
@@ -582,7 +588,7 @@ body.has-offline-banner #toast {
 @keyframes slideUp {
     from {
         transform: translateY(100%);
-        opacity: 0.8;
+        opacity: 1;
     }
     to {
         transform: translateY(0);
@@ -604,47 +610,47 @@ body.has-offline-banner #toast {
 @keyframes modalPopUp {
     from {
         opacity: 0;
-        transform: translateY(16px) scale(0.96);
+        transform: scale(1.08);
     }
     to {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: scale(1);
     }
 }
 
 @keyframes modalPopDown {
     from {
         opacity: 1;
-        transform: translateY(0) scale(1);
+        transform: scale(1);
     }
     to {
         opacity: 0;
-        transform: translateY(16px) scale(0.96);
+        transform: scale(0.96);
     }
 }
 
 .animate-fade-in {
-    animation: fadeIn 0.2s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: fadeIn 0.25s ease-out forwards;
 }
 
 .animate-fade-out {
-    animation: fadeOut 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+    animation: fadeOut var(--ios-dur-exit) ease-in forwards;
 }
 
 .animate-slide-up {
-    animation: slideUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: slideUp var(--ios-dur-enter) var(--ios-ease-spring) forwards;
 }
 
 .animate-slide-down {
-    animation: slideDown 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+    animation: slideDown var(--ios-dur-exit) var(--ios-ease-exit) forwards;
 }
 
 .animate-modal-pop {
-    animation: modalPopUp 0.25s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    animation: modalPopUp 0.34s var(--ios-ease-spring-bounce) forwards;
 }
 
 .animate-modal-pop-down {
-    animation: modalPopDown 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
+    animation: modalPopDown var(--ios-dur-exit) var(--ios-ease-exit) forwards;
 }
 
 /* 導览教学：#U08 目标元素高亮 */
@@ -824,6 +830,15 @@ body.has-offline-banner #toast {
 
     #bottom-nav .nav-item[data-page='add']:active > div {
         transform: scale(0.92);
+    }
+
+    /* 分頁圖示按壓回饋：縮一下再以彈簧回彈 */
+    #bottom-nav .nav-item .tab-icon {
+        transition: transform 0.35s var(--ios-ease-spring-bounce);
+    }
+    #bottom-nav .nav-item:active .tab-icon {
+        transform: scale(0.86);
+        transition-duration: 0.1s;
     }
 
     #bottom-nav .nav-item[data-page='add'] > div > i {
@@ -1141,4 +1156,17 @@ body.has-offline-banner #toast {
 #add-page-close-btn > i {
     font-size: 15px;
     color: rgb(var(--theme-text-secondary));
+}
+
+/* ==================== 減少動態效果（設定 → 輔助使用 → 動作） ==================== */
+/* 動畫縮到幾乎瞬間（非 0：animationend / transitionend 仍會觸發，關閉 modal 等清理流程照常） */
+@media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+        animation-duration: 0.01ms !important;
+        animation-iteration-count: 1 !important;
+        transition-duration: 0.01ms !important;
+        scroll-behavior: auto !important;
+    }
 }

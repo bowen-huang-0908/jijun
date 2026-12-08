@@ -328,7 +328,7 @@ export class CalendarCashFlow {
         // Income indicator (if only income, no expenses)
         if (expenseRecords.length === 0 && incomeSum > 0) {
             const incomeRecords = dayRecords.filter(r => r.type === 'income')
-            const incomeLabel = incomeRecords.length > 1 ? `${incomeRecords.length} 筆收入` : '💰 收入'
+            const incomeLabel = incomeRecords.length > 1 ? `${incomeRecords.length} 筆收入` : '收入'
             barsHTML = `<div class="flex items-center justify-between text-[10px] leading-tight">
                 <span class="text-wabi-income font-medium">${incomeLabel}</span>
                 <span class="ml-1 text-wabi-income shrink-0 font-semibold">+$${this._formatShort(incomeSum)}</span>
@@ -402,7 +402,7 @@ export class CalendarCashFlow {
         } else {
             // Fallback: no category found
             displayName = r.category
-            iconHTML = `<span class="text-base size-8 flex items-center justify-center rounded-lg bg-wabi-bg shrink-0">${isInc ? '💰' : '🛒'}</span>`
+            iconHTML = `<span class="size-8 flex items-center justify-center rounded-lg bg-wabi-bg shrink-0 text-wabi-text-secondary"><i class="fa-solid ${isInc ? 'fa-sack-dollar' : 'fa-bag-shopping'} text-sm"></i></span>`
         }
 
         return `

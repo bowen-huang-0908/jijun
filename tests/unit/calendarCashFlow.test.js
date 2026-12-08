@@ -202,7 +202,7 @@ describe('CalendarCashFlow 單元測試', () => {
             { type: 'income', amount: 30000, category: 'salary' },
         ]
         const html = cal.renderCell(2026, 7, 1, records, '2026-07-30')
-        expect(html).toContain('💰 收入')
+        expect(html).toContain('>收入<')
         expect(html).toContain('+$30k')
     })
 

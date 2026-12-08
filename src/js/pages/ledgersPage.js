@@ -145,7 +145,7 @@ export class LedgersPage {
                 if (!ledger) return
                 if (
                     !(await customConfirm(
-                        `確定要刪除「${ledger.name}」帳本嗎？\n\n⚠️ 此操作不可復原，帳本內的所有記帳資料、帳戶、欠款等都會一併刪除。`
+                        `確定要刪除「${ledger.name}」帳本嗎？\n\n此操作不可復原，帳本內的所有記帳資料、帳戶、欠款等都會一併刪除。`
                     ))
                 )
                     return
@@ -672,7 +672,7 @@ export class LedgersPage {
                     ?.addEventListener('click', async () => {
                         if (
                             !(await customConfirm(
-                                `⚠️ 確定要取消共用「${ledger.name}」嗎？\n\n所有參與者將失去存取權限，雲端共享檔案將被永久刪除。帳本資料仍會保留在您本地。`
+                                `確定要取消共用「${ledger.name}」嗎？\n\n所有參與者將失去存取權限，雲端共享檔案將被永久刪除。帳本資料仍會保留在您本地。`
                             ))
                         )
                             return
