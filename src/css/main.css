@@ -120,9 +120,8 @@ select option {
     color: rgb(var(--theme-primary));
 }
 
-/* Add Record Page - Keyboard button active state（is-pressed：打項目時以觸控攔截按鍵，:active 不會觸發） */
-.keypad-btn:active,
-.keypad-btn.is-pressed {
+/* Add Record Page - Keyboard button active state */
+.keypad-btn:active {
     transform: scale(0.95);
     background-color: rgb(var(--theme-keypad));
 }
@@ -1229,6 +1228,22 @@ body.has-offline-banner #toast {
     backdrop-filter: saturate(180%) blur(24px);
 }
 
+/* 日期與「項目」欄：同高 44（iOS 最小點擊尺寸）、同樣外觀 */
+#keypad-container .add-field {
+    display: flex;
+    align-items: center;
+    height: 44px;
+    border-radius: 12px;
+    border: 0.5px solid rgb(var(--theme-text-primary) / 0.12);
+    background-color: rgb(var(--theme-surface));
+    font-size: 17px;
+    color: rgb(var(--theme-text-primary));
+}
+#keypad-container input.add-field:focus {
+    border-color: rgb(var(--theme-primary));
+    box-shadow: 0 0 0 1px rgb(var(--theme-primary));
+}
+
 #keypad-grid {
     gap: 6px;
     padding: 2px 6px 6px;
@@ -1270,8 +1285,7 @@ body.has-offline-banner #toast {
     background-color: #ff9500;
 }
 
-#keypad-grid .keypad-btn:active,
-#keypad-grid .keypad-btn.is-pressed {
+#keypad-grid .keypad-btn:active {
     transform: scale(0.96);
     background-color: rgb(var(--theme-text-secondary) / 0.45);
 }

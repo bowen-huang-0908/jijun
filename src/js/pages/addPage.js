@@ -14,12 +14,6 @@ import {
     getSafeBgColorStyle,
 } from '../utils.js'
 import { VirtualKeyboardDetector } from '../virtualKeyboardDetector.js'
-import {
-    fitToVisualViewport,
-    handoffKeyboard,
-    isTouchPrimary,
-    keepFocusWhileTapping,
-} from '../keyboardAssist.js'
 import { fuzzyMatchAccount, fuzzyMatchCategory } from '../aiService.js'
 
 export class AddPage {
@@ -439,15 +433,12 @@ export class AddPage {
                     </div>
 
                     <div class="flex items-center px-4 py-2 gap-2">
-                        <label class="relative flex items-center gap-2 p-2 rounded-lg bg-wabi-surface/50">
+                        <label class="add-field relative shrink-0 min-w-[104px] justify-center gap-2 px-4">
                             <i class="fa-solid fa-calendar-days text-wabi-text-secondary"></i>
-                            <span id="add-date-display" class="text-sm font-medium">${formatDate(formatDateToString(new Date()), 'short')}</span>
+                            <span id="add-date-display" class="font-medium ios-tabular">${formatDate(formatDateToString(new Date()), 'short')}</span>
                             <input type="date" id="add-date-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
                         </label>
-                        <input id="add-note-input" class="w-full rounded-lg border-wabi-border bg-wabi-surface/80 placeholder:text-wabi-text-secondary focus:border-wabi-primary focus:ring-wabi-primary" placeholder="項目" aria-label="項目" enterkeyhint="done" type="text"/>
-                        <button id="keypad-toggle-btn" class="p-2 rounded-lg bg-wabi-surface/50">
-                            <i class="fa-solid fa-keyboard"></i>
-                        </button>
+                        <input id="add-note-input" class="add-field flex-1 min-w-0 px-4 placeholder:text-wabi-text-secondary focus:border-wabi-primary focus:ring-wabi-primary" placeholder="項目" aria-label="項目" type="text"/>
                     </div>
                     <div id="keypad-grid" class="${keypadGridCols} gap-px bg-wabi-keypad/80">
                         ${keypadKeys.map(k => this.createKeypadButton(k, isEditMode, calculatorModeEnabled)).join('')}
@@ -456,11 +447,6 @@ export class AddPage {
             </div>
         `
         await this.setupAddPageListeners(recordId, params)
-
-        // 新增（非編輯）時，手機自動聚焦「項目」並跳出鍵盤（點 ＋ 時已先叫出鍵盤，見 keyboardAssist）
-        if (!recordId && isTouchPrimary()) {
-            handoffKeyboard(document.getElementById('add-note-input'))
-        }
     }
 
     async setupAddPageListeners(recordId, params) {
@@ -1635,10 +1621,10 @@ export class AddPage {
 
         const toggleKeypadGrid = force => {
             const shouldOpen = force === undefined ? !keypadGridOpen : force
-            const icon = keypadToggleBtn.querySelector('i')
+            const icon = keypadToggleBtn?.querySelector('i')
             if (shouldOpen) {
                 keypadGrid.style.display = 'grid'
-                keypadToggleBtn.classList.add(
+                keypadToggleBtn?.classList.add(
                     'bg-wabi-accent',
                     'text-wabi-primary'
                 )
@@ -1648,7 +1634,7 @@ export class AddPage {
                 }
             } else {
                 keypadGrid.style.display = 'none'
-                keypadToggleBtn.classList.remove(
+                keypadToggleBtn?.classList.remove(
                     'bg-wabi-accent',
                     'text-wabi-primary'
                 )
@@ -1669,11 +1655,9 @@ export class AddPage {
         }
         this._vkDetector = new VirtualKeyboardDetector({
             onShow: () => {
-                // 輸入「項目」時數字鍵盤維持顯示（整頁已縮到系統鍵盤上方）；
-                // 其他輸入框（如搜尋、彈窗）才沿用原本收起數字鍵盤的行為
-                if (window.innerWidth < 768 && document.activeElement !== noteInput) {
+                if (window.innerWidth < 768) {
                     vkForcedHide = true
-                    toggleKeypadGrid(false)
+                    toggleKeypadGrid(false) // 強制隱藏 keypad
                 }
             },
             onHide: () => {
@@ -1684,16 +1668,6 @@ export class AddPage {
             },
             threshold: 150,
         })
-        // 系統鍵盤開啟時整頁只佔鍵盤上方，數字鍵盤不會被遮住
-        if (this._cleanupViewportFit) this._cleanupViewportFit()
-        this._cleanupViewportFit = fitToVisualViewport(
-            document.getElementById('add-page-wrapper')
-        )
-        // 打「項目」時點數字鍵盤不收起系統鍵盤
-        if (this._cleanupKeepFocus) this._cleanupKeepFocus()
-        this._cleanupKeepFocus = keepFocusWhileTapping(keypadGrid, noteInput, btn =>
-            handleKeypad(btn.dataset.key)
-        )
         this._vkDetector.start()
 
         const updateTypeUI = () => {
@@ -2506,7 +2480,8 @@ export class AddPage {
             )
         }
 
-        keypadToggleBtn.addEventListener('click', () => toggleKeypadGrid())
+        // 鍵盤切換箭頭已移除（使用者要求）；數字鍵盤在點金額、或系統鍵盤收起時恢復
+        keypadToggleBtn?.addEventListener('click', () => toggleKeypadGrid())
 
         // Clicking amount display opens the keypad for quick input
         amountDisplay.style.cursor = 'pointer'
@@ -3347,14 +3322,6 @@ export class AddPage {
         if (this._vkDetector) {
             this._vkDetector.destroy()
             this._vkDetector = null
-        }
-        if (this._cleanupViewportFit) {
-            this._cleanupViewportFit()
-            this._cleanupViewportFit = null
-        }
-        if (this._cleanupKeepFocus) {
-            this._cleanupKeepFocus()
-            this._cleanupKeepFocus = null
         }
         if (this._keypadListener) {
             document.removeEventListener('keydown', this._keypadListener)

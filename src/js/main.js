@@ -53,7 +53,6 @@ import { LedgersPage } from './pages/ledgersPage.js'
 import { GroupsPage } from './pages/groupsPage.js'
 import { AmortizationsPage } from './pages/amortizationsPage.js'
 import { StorePage } from './pages/storePage.js'
-import { installAddKeyboardPrimer } from './keyboardAssist.js'
 import { ThemesPage } from './pages/themesPage.js'
 import { ThemeStorePage } from './pages/themeStorePage.js'
 import { PrivacyPage } from './pages/privacyPage.js'
@@ -89,8 +88,6 @@ export class EasyAccountingApp {
         this.guideManager = new GuideManager(this)
         // 使用者偏好：關閉所有導覽教學（歡迎畫面、功能提示、版本導覽）
         this.guideManager.disabled = true
-        // 手機點 ＋（新增紀錄）時先叫出系統鍵盤，新增頁渲染完交給「項目」輸入框
-        installAddKeyboardPrimer()
 
         this.appContainer = document.getElementById('app-container')
 
