@@ -28,7 +28,7 @@ export function computeRowShift(viewport, rowTop, rowHeight, gap = 8) {
 
 /**
  * @param {object} opts
- * @param {HTMLElement} opts.wrapper 新增頁 fixed 容器
+ * @param {HTMLElement} [opts.wrapper] 頁面 fixed 容器（需抵銷 iOS 捲動時才傳；底部 AI 記帳列不需要）
  * @param {HTMLElement} opts.row 項目列
  * @param {HTMLInputElement} opts.input 項目輸入框
  * @param {VisualViewport} [opts.viewport]
@@ -36,16 +36,16 @@ export function computeRowShift(viewport, rowTop, rowHeight, gap = 8) {
  */
 export function attachFloatingInputBar({ wrapper, row, input, viewport } = {}) {
     const vv = viewport || (typeof window !== 'undefined' ? window.visualViewport : null)
-    if (!wrapper || !row || !input || !vv) return () => {}
+    if (!row || !input || !vv) return () => {}
 
     let active = false
 
     const reset = () => {
         if (!active) return
         active = false
-        wrapper.style.transform = ''
+        if (wrapper) wrapper.style.transform = ''
         row.style.transform = ''
-        wrapper.classList.remove('is-typing-item')
+        wrapper?.classList.remove('is-typing-item')
         document.body.classList.remove('is-typing-item')
     }
 
@@ -59,10 +59,12 @@ export function attachFloatingInputBar({ wrapper, row, input, viewport } = {}) {
             return
         }
         active = true
-        wrapper.classList.add('is-typing-item')
+        wrapper?.classList.add('is-typing-item')
         document.body.classList.add('is-typing-item')
         // 1. 頁面反向位移，抵銷 iOS 的捲動 → 內容留在原位
-        wrapper.style.transform = vv.offsetTop > 0 ? `translateY(${Math.round(vv.offsetTop)}px)` : ''
+        if (wrapper) {
+            wrapper.style.transform = vv.offsetTop > 0 ? `translateY(${Math.round(vv.offsetTop)}px)` : ''
+        }
         // 2. 量測項目列原位，再移到鍵盤正上方
         row.style.transform = ''
         const rect = row.getBoundingClientRect()

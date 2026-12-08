@@ -120,6 +120,8 @@ export class Router {
                 }
             }
 
+            this.app.aiQuickBar?.update(pageName)
+
             // 切頁進場動畫（首次載入不播放）
             playPageEnter(this.app.appContainer?.firstElementChild, transition)
 

@@ -115,6 +115,27 @@ describe('attachFloatingInputBar', () => {
         expect(wrapper.classList.contains('is-typing-item')).toBe(false)
     })
 
+    it('不傳 wrapper（底部 AI 記帳列）：只移動輸入列', () => {
+        Object.defineProperty(window, 'innerWidth', { value: 430, configurable: true })
+        Object.defineProperty(window, 'innerHeight', { value: 932, configurable: true })
+        document.body.innerHTML = '<div id="bar"><input id="q"></div>'
+        const row = document.getElementById('bar')
+        const input = document.getElementById('q')
+        row.getBoundingClientRect = () => ({ top: 760, height: 60 })
+        const listeners = {}
+        const vv = {
+            height: 560,
+            offsetTop: 300,
+            addEventListener: (t, fn) => (listeners[t] = fn),
+            removeEventListener: vi.fn(),
+        }
+        cleanup = attachFloatingInputBar({ row, input, viewport: vv })
+        input.focus()
+        listeners.resize()
+        expect(row.style.transform).toBe('translateY(32px)')
+        expect(document.body.classList.contains('is-typing-item')).toBe(true)
+    })
+
     it('清除後移除監聽並還原', () => {
         const { wrapper, input, vv, openKeyboard } = setup()
         input.focus()

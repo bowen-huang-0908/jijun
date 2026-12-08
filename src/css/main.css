@@ -1401,3 +1401,98 @@ body.is-typing-item #bottom-nav {
         scroll-behavior: auto !important;
     }
 }
+
+/* ---------- 底部 AI 記帳列（aiQuickBar.js）：Tab Bar 上方的懸浮輸入膠囊 ---------- */
+.ai-quick-bar {
+    display: none;
+}
+
+@media (max-width: 767px) {
+    .ai-quick-bar:not([hidden]) {
+        display: block;
+        position: fixed;
+        left: 12px;
+        right: 12px;
+        bottom: calc(var(--tabbar-bottom) + var(--tabbar-h) + 10px);
+        z-index: 40;
+    }
+
+    .ai-quick-bar__pill {
+        display: flex;
+        align-items: center;
+        gap: 6px;
+        height: 50px;
+        padding: 0 6px 0 16px;
+        border: 0.5px solid rgb(var(--theme-text-primary) / 0.1);
+        border-radius: 999px;
+        background-color: rgb(var(--theme-surface) / 0.72);
+        -webkit-backdrop-filter: saturate(180%) blur(24px);
+        backdrop-filter: saturate(180%) blur(24px);
+        box-shadow:
+            0 8px 24px rgb(0 0 0 / 0.12),
+            0 1px 3px rgb(0 0 0 / 0.06);
+    }
+
+    .dark .ai-quick-bar__pill {
+        background-color: rgb(var(--theme-surface) / 0.68);
+        border-color: rgb(var(--theme-text-primary) / 0.12);
+        box-shadow: 0 8px 28px rgb(0 0 0 / 0.5);
+    }
+
+    .ai-quick-bar__icon {
+        color: rgb(var(--theme-primary));
+        font-size: 15px;
+        flex-shrink: 0;
+    }
+
+    .ai-quick-bar__input {
+        flex: 1;
+        min-width: 0;
+        height: 100%;
+        border: 0;
+        outline: none;
+        background: transparent;
+        /* ≥16px，iOS 聚焦時才不會自動放大頁面 */
+        font-size: 17px;
+        color: rgb(var(--theme-text-primary));
+    }
+
+    .ai-quick-bar__input::placeholder {
+        color: rgb(var(--theme-text-secondary) / 0.8);
+    }
+
+    .ai-quick-bar__mic,
+    .ai-quick-bar__send {
+        width: 38px;
+        height: 38px;
+        border-radius: 999px;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        flex-shrink: 0;
+        font-size: 16px;
+        transition: opacity 0.15s ease;
+    }
+
+    .ai-quick-bar__mic {
+        color: rgb(var(--theme-text-primary));
+    }
+
+    .ai-quick-bar__mic:active {
+        background-color: rgb(var(--theme-text-primary) / 0.08);
+    }
+
+    .ai-quick-bar__send {
+        background-color: rgb(var(--theme-primary));
+        color: rgb(var(--theme-surface));
+    }
+
+    .ai-quick-bar__send:disabled {
+        opacity: 0.3;
+    }
+
+    /* 輸入列佔用的高度：頁面底部多留空間，內容不被遮住 */
+    body.has-ai-bar .page {
+        padding-bottom: calc(80px + 60px + env(safe-area-inset-bottom, 0px));
+    }
+}

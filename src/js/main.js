@@ -29,7 +29,8 @@ import { SyncService } from './syncService.js'
 import { RewardService } from './rewardService.js'
 import { NotificationService } from './notificationService.js'
 import { ThemeManager } from './themeManager.js'
-import { AIService } from './aiService.js'
+import { AIService, isAppleMobileWebKit } from './aiService.js'
+import { AiQuickBar } from './aiQuickBar.js'
 import { Router } from './router.js'
 import { GuideManager } from './tourManager.js'
 import { escapeHTML } from './utils.js'
@@ -308,6 +309,12 @@ export class EasyAccountingApp {
         }
 
         // Start Router
+        // 首頁／明細：Tab Bar 上方的 AI 記帳列（AI 記帳開啟時才顯示）
+        this.aiQuickBar = new AiQuickBar({
+            isAiEnabled: () => !!this.aiService?.isExperimentalEnabled(),
+            preferDictation: () => isAppleMobileWebKit(),
+        })
+        this.aiQuickBar.mount()
         this.router.init()
 
         // 偵測並設定 Capacitor 原生環境

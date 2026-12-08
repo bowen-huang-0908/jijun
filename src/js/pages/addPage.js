@@ -2590,8 +2590,9 @@ export class AddPage {
         updateSaveButtonUI()
 
         // --- AI 語意記帳整合 (在新增模式下啟用) ---
-        const openGeminiModal = () => {
+        const openGeminiModal = (extra = {}) => {
             this.showGeminiVoiceModal({
+                ...extra,
                 currentType,
                 accounts,
                 updateTypeUI,
@@ -2627,6 +2628,15 @@ export class AddPage {
                     }
                 }
             }
+        }
+
+        // 底部 AI 記帳列（aiQuickBar.js）帶來的文字：自動開啟 AI 分析；voice=1 則開啟語音 Modal
+        const aiText = params?.get('ai')?.trim()
+        const wantVoice = params?.get('voice') === '1'
+        if (!isEditMode && (aiText || wantVoice) && this.aiService?.isExperimentalEnabled()) {
+            // 換掉網址參數，重新整理時不會再觸發一次
+            try { window.history.replaceState(null, '', '#add') } catch (e) { /* ignore */ }
+            openGeminiModal(aiText ? { initialText: aiText, autoParse: true } : {})
         }
     }
 
@@ -2686,7 +2696,9 @@ export class AddPage {
         setSelectedCategory,
         setSelectedAccount,
         setCurrentType,
-        setCurrentAmount
+        setCurrentAmount,
+        initialText = '',
+        autoParse = false
     }) {
         const aiService = this.aiService || this.app.aiService
         const modal = document.createElement('div')
@@ -2939,14 +2951,17 @@ export class AddPage {
                 }
             }
 
-            if (preferDictation) {
+            if (initialText) {
+                // 底部 AI 記帳列已帶入文字：不啟動錄音，直接分析
+                setIdleMicUI()
+            } else if (preferDictation) {
                 // iPhone 主畫面 App：Web Speech 常無反應（不觸發 onstart、權限提示不出現），
                 // 改為預設使用鍵盤內建聽寫；仍可點麥克風鈕嘗試 Web Speech
                 showDictationHint()
             } else {
                 startRecognition()
             }
-        } else {
+        } else if (!initialText) {
             showDictationHint('此瀏覽器不支援網頁語音辨識。')
         }
 
@@ -3097,6 +3112,13 @@ export class AddPage {
                 parseBtnText.textContent = 'AI 語意分析'
             }
         })
+
+        if (initialText) {
+            transcriptInput.value = initialText
+            baseText = initialText
+            statusHint.textContent = '可手動編輯文字，點擊「AI 語意分析」開始自動填單'
+            if (autoParse) parseBtn.click()
+        }
     }
 
     /**
