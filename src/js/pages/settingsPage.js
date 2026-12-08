@@ -8,6 +8,7 @@ import {
     showInputModal as openInputModal,
 } from '../utils.js'
 import { THEME_MODES } from '../themeManager.js'
+import { setupLargeTitle } from '../iosNavBar.js'
 
 export class SettingsPage {
     constructor(app) {
@@ -25,267 +26,207 @@ export class SettingsPage {
             ? this.app.rewardService.formatRemaining()
             : null
 
-        this.app.appContainer.innerHTML = `
-            <div class="page active max-w-3xl mx-auto">
-                <div class="flex items-center p-4 pb-2 justify-between bg-wabi-bg sticky top-0 z-10">
-                    <h2 class="text-wabi-primary text-lg font-bold flex-1 text-center">設定</h2>
+        // iOS 設定 App 風格：彩色方形圖示（固定系統色，非使用者輸入）
+        const C = {
+            blue: '#007AFF',
+            green: '#34C759',
+            orange: '#FF9500',
+            red: '#FF3B30',
+            pink: '#FF2D55',
+            purple: '#AF52DE',
+            indigo: '#5856D6',
+            teal: '#30B0C7',
+            cyan: '#32ADE6',
+            gray: '#8E8E93',
+            yellow: '#FFCC00',
+            dark: '#1C1C1E',
+        }
+        const toggleRow = (iconClass, color, title, subtitle, inputId) => `
+            <div class="ios-row ios-settings-row">
+                ${this._settingIcon(iconClass, color)}
+                <div class="flex-1 min-w-0">
+                    <p class="ios-settings-title">${title}</p>
+                    ${subtitle ? `<p class="ios-settings-subtitle">${subtitle}</p>` : ''}
                 </div>
-                <div class="p-4 space-y-6">
+                ${this._switch(inputId)}
+            </div>`
 
-                    <!-- 1. 帳務功能模組 (原實驗功能成熟移出) -->
-                    <div class="bg-wabi-surface rounded-xl overflow-hidden shadow-sm">
-                        <div class="px-4 pt-4 pb-2">
-                            <h3 class="text-wabi-primary text-base font-bold">帳務功能</h3>
-                            <p class="text-xs text-wabi-text-secondary">進階帳務與資金追蹤管理工具</p>
-                        </div>
+        this.app.appContainer.innerHTML = `
+            <div class="page active ios-grouped-page ios-settings p-4 pb-24 md:pb-8 max-w-3xl mx-auto">
+                <!-- iOS 收合小標題列（大標題捲出後淡入） -->
+                <div id="settings-navbar-anchor" class="ios-navbar-anchor -mt-4" aria-hidden="true">
+                    <div class="ios-navbar"><span class="ios-navbar-title"><span></span></span></div>
+                </div>
+                <h1 id="settings-large-title" class="ios-large-title mt-6 mb-2">設定</h1>
 
-                        <!-- 多帳戶模式 -->
-                        <div class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-wallet"></i>
-                                </div>
-                                <div>
-                                    <p class="text-wabi-text-primary text-base font-normal">多帳戶模式</p>
-                                    <p class="text-xs text-wabi-text-secondary">管理現金、銀行、信用卡與轉帳</p>
-                                </div>
-                            </div>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" id="advanced-account-mode-toggle" class="sr-only peer">
-                                <div class="w-11 h-6 bg-wabi-bg border border-wabi-border rounded-full peer peer-focus:ring-4 peer-focus:ring-wabi-accent/30 peer-checked:bg-wabi-primary peer-checked:border-wabi-primary transition-colors"></div>
-                                <span class="absolute left-1 top-1 w-4 h-4 bg-wabi-surface rounded-full transition-transform peer-checked:translate-x-full"></span>
-                            </label>
-                        </div>
+                <!-- 1. 帳務功能模組 (原實驗功能成熟移出) -->
+                <section>
+                    <h3 class="ios-section-header pt-4">帳務功能</h3>
+                    <div class="ios-group bg-wabi-surface">
+                        ${toggleRow('fa-solid fa-wallet', C.blue, '多帳戶模式', '管理現金、銀行、信用卡與轉帳', 'advanced-account-mode-toggle')}
                         <div id="manage-accounts-link-container" class="hidden">
-                            ${this.createSettingItem('fa-solid fa-credit-card', '帳戶管理', 'manage-accounts-btn')}
+                            ${this.createSettingItem('fa-solid fa-credit-card', '帳戶管理', 'manage-accounts-btn', '', C.blue)}
                         </div>
-                        <div class="pl-16 pr-4"><hr class="border-wabi-border"/></div>
-
-                        <!-- 週期性交易 -->
-                        ${this.createSettingItem('fa-solid fa-repeat', '週期性交易', 'manage-recurring-btn', '定時自動記帳與固定收支')}
-
-                        <!-- 攤提/分期管理 -->
-                        <div class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-chart-gantt"></i>
-                                </div>
-                                <div>
-                                    <p class="text-wabi-text-primary text-base font-normal">攤提/分期管理</p>
-                                    <p class="text-xs text-wabi-text-secondary">大額消費分期付款與資產折舊追蹤</p>
-                                </div>
-                            </div>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" id="amortization-management-toggle" class="sr-only peer">
-                                <div class="w-11 h-6 bg-wabi-bg border border-wabi-border rounded-full peer peer-focus:ring-4 peer-focus:ring-wabi-accent/30 peer-checked:bg-wabi-primary peer-checked:border-wabi-primary transition-colors"></div>
-                                <span class="absolute left-1 top-1 w-4 h-4 bg-wabi-surface rounded-full transition-transform peer-checked:translate-x-full"></span>
-                            </label>
-                        </div>
+                        ${this.createSettingItem('fa-solid fa-repeat', '週期性交易', 'manage-recurring-btn', '定時自動記帳與固定收支', C.green)}
+                        ${toggleRow('fa-solid fa-chart-gantt', C.orange, '攤提/分期管理', '大額消費分期付款與資產折舊追蹤', 'amortization-management-toggle')}
                         <div id="manage-amortizations-link-container" class="hidden">
-                             ${this.createSettingItem('fa-solid fa-chart-gantt', '攤提/分期計畫管理', 'manage-amortizations-btn')}
+                            ${this.createSettingItem('fa-solid fa-chart-gantt', '攤提/分期計畫管理', 'manage-amortizations-btn', '', C.orange)}
                         </div>
-                        <div class="pl-16 pr-4"><hr class="border-wabi-border"/></div>
-
-                        <!-- 欠款管理 -->
-                        <div class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-handshake"></i>
-                                </div>
-                                <div>
-                                    <p class="text-wabi-text-primary text-base font-normal">欠款管理</p>
-                                    <p class="text-xs text-wabi-text-secondary">借出、借入與聯絡人帳務記錄</p>
-                                </div>
-                            </div>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" id="debt-management-toggle" class="sr-only peer">
-                                <div class="w-11 h-6 bg-wabi-bg border border-wabi-border rounded-full peer peer-focus:ring-4 peer-focus:ring-wabi-accent/30 peer-checked:bg-wabi-primary peer-checked:border-wabi-primary transition-colors"></div>
-                                <span class="absolute left-1 top-1 w-4 h-4 bg-wabi-surface rounded-full transition-transform peer-checked:translate-x-full"></span>
-                            </label>
-                        </div>
+                        ${toggleRow('fa-solid fa-handshake', C.teal, '欠款管理', '借出、借入與聯絡人帳務記錄', 'debt-management-toggle')}
                         <div id="manage-debts-link-container" class="hidden">
-                             ${this.createSettingItem('fa-solid fa-receipt', '欠款與還款管理', 'manage-debts-btn')}
+                            ${this.createSettingItem('fa-solid fa-receipt', '欠款與還款管理', 'manage-debts-btn', '', C.teal)}
                         </div>
-                        <div class="pl-16 pr-4"><hr class="border-wabi-border"/></div>
-
-                        <!-- 群組功能 -->
-                        <div class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-layer-group"></i>
-                                </div>
-                                <div>
-                                    <p class="text-wabi-text-primary text-base font-normal">群組功能</p>
-                                    <p class="text-xs text-wabi-text-secondary">分帳、專案與活動收支分組</p>
-                                </div>
-                            </div>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" id="group-management-toggle" class="sr-only peer">
-                                <div class="w-11 h-6 bg-wabi-bg border border-wabi-border rounded-full peer peer-focus:ring-4 peer-focus:ring-wabi-accent/30 peer-checked:bg-wabi-primary peer-checked:border-wabi-primary transition-colors"></div>
-                                <span class="absolute left-1 top-1 w-4 h-4 bg-wabi-surface rounded-full transition-transform peer-checked:translate-x-full"></span>
-                            </label>
-                        </div>
+                        ${toggleRow('fa-solid fa-layer-group', C.indigo, '群組功能', '分帳、專案與活動收支分組', 'group-management-toggle')}
                         <div id="manage-groups-link-container" class="hidden">
-                             ${this.createSettingItem('fa-solid fa-layer-group', '群組與專案管理', 'manage-groups-btn')}
+                            ${this.createSettingItem('fa-solid fa-layer-group', '群組與專案管理', 'manage-groups-btn', '', C.indigo)}
                         </div>
                     </div>
+                    <p class="ios-section-footer">進階帳務與資金追蹤管理工具，開啟後會在記帳時出現對應選項。</p>
+                </section>
 
-                    <!-- 2. 系統偏好設定 (進入內層 PreferencesPage) -->
-                    <div class="bg-wabi-surface rounded-xl overflow-hidden shadow-sm">
-                        <h3 class="text-wabi-primary text-base font-bold px-4 pb-2 pt-4">系統偏好</h3>
-                        ${this.createSettingItem('fa-solid fa-sliders', '記帳與偏好設定', 'preferences-btn', '計算機小鍵盤、明細預設範圍、每日提醒、餘額警示')}
-                        ${isAndroidApk ? this.createSettingItem('fa-solid fa-barcode', '設定發票載具', 'set-invoice-carrier-btn') : ''}
+                <!-- 2. 系統偏好設定 -->
+                <section>
+                    <h3 class="ios-section-header pt-4">系統偏好</h3>
+                    <div class="ios-group bg-wabi-surface">
+                        ${this.createSettingItem('fa-solid fa-sliders', '記帳與偏好設定', 'preferences-btn', '計算機小鍵盤、明細預設範圍、每日提醒、餘額警示', C.gray)}
+                        ${isAndroidApk ? this.createSettingItem('fa-solid fa-barcode', '設定發票載具', 'set-invoice-carrier-btn', '', C.gray) : ''}
                         ${
                             this.app.rewardService?.isAdsEnabled?.()
                                 ? isAdFree
                                   ? this.createSettingItem(
-                                        'fa-solid fa-shield-heart text-green-600',
-                                        `已啟用無廣告模式 <span class="text-xs text-green-600 dark:text-green-400 font-medium ml-1">(${adFreeRemaining})</span>`,
-                                        'sponsor-reward-ad-btn'
+                                        'fa-solid fa-shield-heart',
+                                        `已啟用無廣告模式 <span class="text-[13px] text-wabi-income font-medium ml-1">(${adFreeRemaining})</span>`,
+                                        'sponsor-reward-ad-btn',
+                                        '',
+                                        C.green
                                     )
                                   : this.createSettingItem(
                                         'fa-solid fa-rectangle-ad',
                                         '觀看廣告以移除廣告 7 天',
                                         'sponsor-reward-ad-btn',
-                                        '觀看一則獎勵廣告可暫時停用應用程式內廣告'
+                                        '觀看一則獎勵廣告可暫時停用應用程式內廣告',
+                                        C.gray
                                     )
                                 : ''
                         }
                     </div>
+                </section>
 
-                    <!-- 3. 外觀與個人化 -->
-                    <div class="bg-wabi-surface rounded-xl overflow-hidden shadow-sm">
-                        <h3 class="text-wabi-primary text-base font-bold px-4 pb-2 pt-4">外觀與個人化</h3>
-                        
-                        <!-- 外觀模式快速切換 (跟隨系統 / 淺色 / 深色) -->
-                        <div class="w-full flex flex-col sm:flex-row sm:items-center gap-3 bg-transparent px-4 py-3.5 justify-between border-b border-wabi-border/30">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i id="theme-mode-main-icon" class="fa-solid fa-circle-half-stroke"></i>
-                                </div>
-                                <div>
-                                    <p class="text-wabi-text-primary text-base font-normal">外觀模式</p>
-                                    <p id="theme-mode-desc-text" class="text-xs text-wabi-text-secondary">配合系統設定自動切換深淺色</p>
-                                </div>
+                <!-- 3. 外觀與個人化 -->
+                <section>
+                    <h3 class="ios-section-header pt-4">外觀與個人化</h3>
+                    <div class="ios-group bg-wabi-surface">
+                        <div class="ios-row ios-settings-row flex-wrap">
+                            ${this._settingIcon('fa-solid fa-circle-half-stroke', C.blue, 'theme-mode-main-icon')}
+                            <div class="flex-1 min-w-0">
+                                <p class="ios-settings-title">外觀模式</p>
+                                <p id="theme-mode-desc-text" class="ios-settings-subtitle">配合系統設定自動切換深淺色</p>
                             </div>
-                            <div class="w-full sm:w-auto flex items-center justify-between bg-wabi-bg p-1 rounded-xl border border-wabi-border/60 shrink-0 break-keep" id="theme-mode-segmented">
-                                <button type="button" data-mode="system" class="theme-mode-btn flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-wabi-text-secondary hover:text-wabi-text-primary cursor-pointer" title="跟隨系統設定自動切換深淺色">
-                                    <i class="fa-solid fa-circle-half-stroke"></i>
-                                    <span>跟隨系統</span>
-                                </button>
-                                <button type="button" data-mode="light" class="theme-mode-btn flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-wabi-text-secondary hover:text-wabi-text-primary cursor-pointer" title="固定使用淺色模式">
-                                    <i class="fa-solid fa-sun"></i>
-                                    <span>淺色</span>
-                                </button>
-                                <button type="button" data-mode="dark" class="theme-mode-btn flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-wabi-text-secondary hover:text-wabi-text-primary cursor-pointer" title="固定使用深色模式">
-                                    <i class="fa-solid fa-moon"></i>
-                                    <span>深色</span>
-                                </button>
+                            <div class="ios-segmented w-full mt-1" id="theme-mode-segmented" role="group" aria-label="外觀模式">
+                                <button type="button" data-mode="system" class="theme-mode-btn" title="跟隨系統設定自動切換深淺色">跟隨系統</button>
+                                <button type="button" data-mode="light" class="theme-mode-btn" title="固定使用淺色模式">淺色</button>
+                                <button type="button" data-mode="dark" class="theme-mode-btn" title="固定使用深色模式">深色</button>
                             </div>
                         </div>
-
-                        ${this.createSettingItem('fa-solid fa-palette', '外觀主題', 'manage-themes-btn', '切換自訂主題配色風格')}
-                        ${this.createSettingItem('fa-solid fa-puzzle-piece', '擴充功能管理', 'manage-plugins-btn', '管理自訂外觀與擴充模組')}
+                        ${this.createSettingItem('fa-solid fa-palette', '外觀主題', 'manage-themes-btn', '切換自訂主題配色風格', C.pink)}
+                        ${this.createSettingItem('fa-solid fa-puzzle-piece', '擴充功能管理', 'manage-plugins-btn', '管理自訂外觀與擴充模組', C.purple)}
                     </div>
+                </section>
 
-                    <!-- 4. 資料管理 -->
-                    <div class="bg-wabi-surface rounded-xl overflow-hidden shadow-sm">
-                        <h3 class="text-wabi-primary text-base font-bold px-4 pb-2 pt-4">資料管理</h3>
-                        ${this.createSettingItem('fa-solid fa-book-bookmark', '帳本管理', 'manage-ledgers-btn', '切換、建立或管理多人共用帳本')}
-                        ${this.createSettingItem('fa-solid fa-cloud', '雲端備份&同步', 'cloud-sync-btn', 'Google Drive 與自架伺服器同步設定')}
-                        ${this.createSettingItem('fa-solid fa-download', '匯出資料', 'export-data-btn', '備份收支紀錄與帳戶設定為 JSON')}
-                        ${this.createSettingItem('fa-solid fa-upload', '匯入資料', 'import-data-btn', '從備份檔案還原資料')}
-                        <input type="file" id="import-file-input" accept=".json" class="hidden">
+                <!-- 4. 資料管理 -->
+                <section>
+                    <h3 class="ios-section-header pt-4">資料管理</h3>
+                    <div class="ios-group bg-wabi-surface">
+                        ${this.createSettingItem('fa-solid fa-book-bookmark', '帳本管理', 'manage-ledgers-btn', '切換、建立或管理多人共用帳本', C.orange)}
+                        ${this.createSettingItem('fa-solid fa-cloud', '雲端備份&同步', 'cloud-sync-btn', 'Google Drive 與自架伺服器同步設定', C.cyan)}
+                        ${this.createSettingItem('fa-solid fa-download', '匯出資料', 'export-data-btn', '備份收支紀錄與帳戶設定為 JSON', C.green)}
+                        ${this.createSettingItem('fa-solid fa-upload', '匯入資料', 'import-data-btn', '從備份檔案還原資料', C.blue)}
                     </div>
+                    <input type="file" id="import-file-input" accept=".json" class="hidden">
+                    <p class="ios-section-footer">資料只存在這台裝置上，建議定期匯出備份。</p>
+                </section>
 
-                    <!-- 5. 實驗室 (Lab) -->
-                    <div class="bg-wabi-surface rounded-xl overflow-hidden shadow-sm">
-                        <h3 class="text-wabi-primary text-base font-bold px-4 pb-2 pt-4">實驗室 (Lab)</h3>
-                        <div class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between py-2">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-microchip"></i>
-                                </div>
-                                <div>
-                                    <p class="text-wabi-text-primary text-base font-normal">AI 離線記帳語音助手</p>
-                                    <p class="text-xs text-wabi-text-secondary">端側 58M LLM 離線解析口語與語音記帳</p>
-                                </div>
-                            </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                                <button id="ai-model-select-btn" class="flex items-center gap-1.5 px-2.5 py-1 text-xs font-semibold rounded-lg bg-wabi-primary/10 text-wabi-primary hover:bg-wabi-primary/20 transition-colors cursor-pointer" title="點擊設定或更新 AI 模型量化版本">
-                                    <i class="fa-solid fa-layer-group text-[10px]"></i>
+                <!-- 5. 實驗室 (Lab) -->
+                <section>
+                    <h3 class="ios-section-header pt-4">實驗室 (Lab)</h3>
+                    <div class="ios-group bg-wabi-surface">
+                        <div class="ios-row ios-settings-row">
+                            ${this._settingIcon('fa-solid fa-microchip', C.purple)}
+                            <div class="flex-1 min-w-0">
+                                <p class="ios-settings-title">AI 離線記帳語音助手</p>
+                                <p class="ios-settings-subtitle">端側 58M LLM 離線解析口語與語音記帳</p>
+                                <button id="ai-model-select-btn" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-wabi-primary/10 text-wabi-primary transition-colors cursor-pointer" title="點擊設定或更新 AI 模型量化版本">
+                                    <span>模型</span>
                                     <span id="ai-model-badge-text">Q4_0</span>
                                     <span id="ai-model-update-tag" class="hidden px-1.5 py-0.5 text-[10px] font-bold bg-amber-500 text-white rounded-full">新版本</span>
                                 </button>
-                                <label class="relative inline-flex items-center cursor-pointer">
-                                    <input type="checkbox" id="ai-experimental-toggle" class="sr-only peer">
-                                    <div class="w-11 h-6 bg-wabi-bg border border-wabi-border rounded-full peer peer-focus:ring-4 peer-focus:ring-wabi-accent/30 peer-checked:bg-wabi-primary peer-checked:border-wabi-primary transition-colors"></div>
-                                    <span class="absolute left-1 top-1 w-4 h-4 bg-wabi-surface rounded-full transition-transform peer-checked:translate-x-full"></span>
-                                </label>
                             </div>
+                            ${this._switch('ai-experimental-toggle')}
                         </div>
                     </div>
+                </section>
 
-                    <!-- 6. 關於與系統 -->
-                    <div class="bg-wabi-surface rounded-xl overflow-hidden shadow-sm">
-                        <h3 class="text-wabi-primary text-base font-bold px-4 pb-2 pt-4">關於與系統</h3>
-                        ${this.createSettingItem('fa-solid fa-arrows-rotate', '檢查更新', 'check-update-btn')}
-                        ${this.createSettingItem('fa-solid fa-cloud-arrow-down', '強制更新', 'force-update-btn', '清除快取並重新載入最新版本')}
-                        ${this.createSettingItem('fa-solid fa-file-lines', '更新日誌', 'changelog-btn')}
-                        ${this.createSettingItem('fa-solid fa-compass-drafting', '導覽教學', 'guide-tour-btn')}
-                        ${this.createSettingItem('fa-solid fa-share-nodes', '分享此 App', 'share-app-btn')}
+                <!-- 6. 關於與系統 -->
+                <section>
+                    <h3 class="ios-section-header pt-4">關於與系統</h3>
+                    <div class="ios-group bg-wabi-surface">
+                        ${this.createSettingItem('fa-solid fa-arrows-rotate', '檢查更新', 'check-update-btn', '', C.gray)}
+                        ${this.createSettingItem('fa-solid fa-cloud-arrow-down', '強制更新', 'force-update-btn', '清除快取並重新載入最新版本', C.gray)}
+                        ${this.createSettingItem('fa-solid fa-file-lines', '更新日誌', 'changelog-btn', '', C.gray)}
+                        ${this.createSettingItem('fa-solid fa-compass-drafting', '導覽教學', 'guide-tour-btn', '', C.blue)}
+                        ${this.createSettingItem('fa-solid fa-share-nodes', '分享此 App', 'share-app-btn', '', C.blue)}
                         <div id="install-pwa-btn-container" class="hidden">
-                            ${this.createSettingItem('fa-solid fa-mobile-screen-button', '安裝為應用程式', 'install-pwa-btn')}
+                            ${this.createSettingItem('fa-solid fa-mobile-screen-button', '安裝為應用程式', 'install-pwa-btn', '', C.blue)}
                         </div>
-                        ${this.createSettingItem('fa-solid fa-shield-halved', '隱私權政策', 'privacy-btn')}
-                        ${this.createSettingItem('fa-solid fa-scale-balanced', '授權條款', 'license-btn')}
-                        <a id="github-repo-link" href="https://github.com/ADT109119/jijun" target="_blank" rel="noopener noreferrer" class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between hover:bg-wabi-bg/50">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-brands fa-github"></i>
-                                </div>
-                                <p class="text-wabi-text-primary text-base font-normal">GitHub 儲存庫</p>
-                            </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                                <span id="github-stars" class="flex items-center gap-1 text-wabi-text-secondary text-sm">
-                                    <svg width="14" height="14" viewBox="0 0 24 24" fill="currentColor"><path d="M12 .587l3.668 7.568 8.332 1.151-6.064 5.828 1.48 8.279-7.416-3.967-7.417 3.967 1.481-8.279-6.064-5.828 8.332-1.151z"/></svg>
-                                    <span id="star-count">載入中...</span>
-                                </span>
-                                <i class="fa-solid fa-chevron-right text-wabi-text-secondary"></i>
-                            </div>
-                        </a>
-                        <div class="pl-16 pr-4"><hr class="border-wabi-border"/></div>
-                        <div id="version-info" class="px-4 py-3 text-xs text-center text-wabi-text-secondary"></div>
-                    </div>
-
-                    <!-- 7. 贊助作者 -->
-                    <div class="bg-wabi-surface rounded-xl overflow-hidden shadow-sm">
-                        <h3 class="text-wabi-primary text-base font-bold px-4 pb-2 pt-4">贊助作者</h3>
-                        <a href="https://buymeacoffee.com/thewalkingfish" target="_blank" rel="noopener noreferrer" class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between hover:bg-wabi-bg/50">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-mug-hot"></i>
-                                </div>
-                                <p class="text-wabi-text-primary text-base font-normal">Buy me a Coffee</p>
-                            </div>
-                            <div class="shrink-0 text-wabi-text-secondary">
-                                <i class="fa-solid fa-arrow-up-right-from-square"></i>
-                            </div>
+                        ${this.createSettingItem('fa-solid fa-shield-halved', '隱私權政策', 'privacy-btn', '', C.gray)}
+                        ${this.createSettingItem('fa-solid fa-scale-balanced', '授權條款', 'license-btn', '', C.gray)}
+                        <a id="github-repo-link" href="https://github.com/ADT109119/jijun" target="_blank" rel="noopener noreferrer" class="ios-row ios-settings-row ios-settings-link">
+                            ${this._settingIcon('fa-brands fa-github', C.dark)}
+                            <p class="ios-settings-title flex-1">GitHub 儲存庫</p>
+                            <span id="github-stars" class="flex items-center gap-1 text-wabi-text-secondary text-[15px] shrink-0">
+                                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .587l3.668 7.568 8.332 1.151-6.064 5.828 1.48 8.279-7.416-3.967-7.417 3.967 1.481-8.279-6.064-5.828 8.332-1.151z"/></svg>
+                                <span id="star-count">載入中...</span>
+                            </span>
+                            <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
                         </a>
                     </div>
+                    <div id="version-info" class="ios-section-footer text-center"></div>
+                </section>
 
-                    <!-- Banner Ad（AD_FREE build 不渲染） -->
-                    ${
-                        this.app.rewardService?.isAdsEnabled?.()
-                            ? '<div id="settings-banner-ad" class="rounded-xl overflow-hidden"></div>'
-                            : ''
-                    }
+                <!-- 7. 贊助作者 -->
+                <section>
+                    <h3 class="ios-section-header pt-4">贊助作者</h3>
+                    <div class="ios-group bg-wabi-surface">
+                        <a href="https://buymeacoffee.com/thewalkingfish" target="_blank" rel="noopener noreferrer" class="ios-row ios-settings-row ios-settings-link">
+                            ${this._settingIcon('fa-solid fa-mug-hot', C.orange)}
+                            <p class="ios-settings-title flex-1">Buy me a Coffee</p>
+                            <i class="fa-solid fa-arrow-up-right-from-square ios-chevron" aria-hidden="true"></i>
+                        </a>
+                    </div>
+                </section>
 
-                    <div class="pb-24"></div>
-                </div>
+                <!-- Banner Ad（AD_FREE build 不渲染） -->
+                ${
+                    this.app.rewardService?.isAdsEnabled?.()
+                        ? '<div id="settings-banner-ad" class="rounded-xl overflow-hidden mt-6"></div>'
+                        : ''
+                }
             </div>
         `
+
+        setupLargeTitle({
+            anchor: document.getElementById('settings-navbar-anchor'),
+            largeTitle: document.getElementById('settings-large-title'),
+            getTitle: () => '設定',
+        })
+
         await this.setupSettingsPageListeners()
+        // 開關初始狀態設定完才啟用轉場，避免進頁時開關「自己滑一下」
+        setTimeout(() => {
+            this.app.appContainer
+                .querySelector('.ios-settings')
+                ?.classList.add('is-ready')
+        }, 50)
 
         // 系統偏好設定
         const preferencesBtn = document.getElementById('preferences-btn')
@@ -387,23 +328,26 @@ export class SettingsPage {
         }
     }
 
-    createSettingItem(icon, text, id, subtitle = '') {
+    /** iOS 設定 App 的彩色方形圖示（color 為內部固定色碼） */
+    _settingIcon(iconClass, color = '#8E8E93', iconId = '') {
+        return `<div class="ios-settings-icon" style="background-color: ${color}"><i ${iconId ? `id="${iconId}" ` : ''}class="${iconClass}" aria-hidden="true"></i></div>`
+    }
+
+    /** iOS 開關（checkbox 仍以 id 讀寫 checked，事件邏輯不變） */
+    _switch(inputId) {
+        return `<label class="ios-switch"><input type="checkbox" id="${inputId}" role="switch"><span class="ios-switch-track" aria-hidden="true"></span></label>`
+    }
+
+    createSettingItem(icon, text, id, subtitle = '', color = '#8E8E93') {
         return `
-            <button id="${id}" class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 py-3 justify-between hover:bg-wabi-bg/50 text-left transition-colors cursor-pointer">
-                <div class="flex items-center gap-4">
-                    <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                        <i class="${icon}"></i>
-                    </div>
-                    <div>
-                        <p class="text-wabi-text-primary text-base font-normal">${text}</p>
-                        ${subtitle ? `<p class="text-xs text-wabi-text-secondary">${subtitle}</p>` : ''}
-                    </div>
+            <button id="${id}" class="ios-row ios-settings-row ios-settings-link w-full text-left">
+                ${this._settingIcon(icon, color)}
+                <div class="flex-1 min-w-0">
+                    <p class="ios-settings-title">${text}</p>
+                    ${subtitle ? `<p class="ios-settings-subtitle">${subtitle}</p>` : ''}
                 </div>
-                <div class="shrink-0 text-wabi-text-secondary">
-                    <i class="fa-solid fa-chevron-right"></i>
-                </div>
+                <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
             </button>
-            <div class="pl-16 pr-4"><hr class="border-wabi-border"/></div>
         `.trim()
     }
 
@@ -562,9 +506,7 @@ export class SettingsPage {
                     const mode = btn.dataset.mode
                     const isActive = mode === currentMode
                     btn.setAttribute('aria-pressed', String(isActive))
-                    btn.className = isActive
-                        ? 'theme-mode-btn flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-bold rounded-lg transition-all bg-wabi-surface text-wabi-primary shadow-sm cursor-pointer'
-                        : 'theme-mode-btn flex-1 flex items-center justify-center gap-1.5 px-3 py-1.5 text-xs font-medium rounded-lg transition-all text-wabi-text-secondary hover:text-wabi-text-primary cursor-pointer'
+                    btn.classList.toggle('is-selected', isActive)
                 })
 
             // 更新說明文字與圖示

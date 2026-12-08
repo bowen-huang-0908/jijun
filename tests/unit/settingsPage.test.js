@@ -125,10 +125,10 @@ describe('SettingsPage - createSettingItem', () => {
         expect(html).toContain('測試項目')
     })
 
-    it('包含 chevron 圖示與分隔線', () => {
+    it('包含 chevron 圖示，且為 iOS 分組列（分隔線改由 CSS 繪製）', () => {
         const html = page.createSettingItem('fa-solid fa-gear', '測試', 'id-1')
         expect(html).toContain('fa-chevron-right')
-        expect(html).toContain('<hr')
+        expect(html).toContain('ios-settings-row')
     })
 })
 
@@ -183,7 +183,8 @@ describe('SettingsPage - render() 頁面骨架', () => {
         expect(modalOf('settings-banner-ad')).not.toBeNull()
         const rewardBtn = modalOf('sponsor-reward-ad-btn')
         expect(rewardBtn).not.toBeNull()
-        expect(rewardBtn.closest('.bg-wabi-surface').querySelector('h3').textContent).toBe('系統偏好')
+        // iOS 分組：區段標題在卡片外、同一個 <section> 內
+        expect(rewardBtn.closest('section').querySelector('h3').textContent).toBe('系統偏好')
     })
 
     it('Android APK 時顯示發票載具設定項', async () => {
