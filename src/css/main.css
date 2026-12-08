@@ -1035,11 +1035,22 @@ body.has-offline-banner #toast {
     margin-top: 22px;
 }
 
+/* iOS 26 Inset Grouped 規格（依原生「設定」App 截圖量測）：
+   卡片左右邊距 20、圓角 26、列高 52、圖示 28（距左 18）、文字起點 61 */
+.ios-settings .ios-section-header,
+.ios-settings .ios-section-footer {
+    padding-left: 18px;
+    padding-right: 18px;
+}
+.ios-settings .ios-group {
+    border-radius: 26px;
+}
+
 .ios-settings-row {
-    --ios-separator-inset: 57px;
-    min-height: 44px;
-    padding-top: 8px;
-    padding-bottom: 8px;
+    --ios-separator-inset: 61px;
+    gap: 15px;
+    min-height: 52px;
+    padding: 10px 18px;
     color: rgb(var(--theme-text-primary));
 }
 
@@ -1048,10 +1059,10 @@ body.has-offline-banner #toast {
     content: '';
     position: absolute;
     top: 0;
-    right: 0;
+    right: 18px; /* iOS 26：分隔線右側也內縮 */
     left: var(--ios-separator-inset);
     height: 0.5px;
-    background-color: rgb(var(--theme-text-primary) / 0.15);
+    background-color: rgb(var(--theme-text-primary) / 0.2);
 }
 .ios-settings .ios-group > .ios-settings-row:first-child::before,
 .ios-settings .ios-group > :first-child > .ios-settings-row::before {
@@ -1066,9 +1077,9 @@ body.has-offline-banner #toast {
 }
 
 .ios-settings-icon {
-    width: 29px;
-    height: 29px;
-    border-radius: 7px;
+    width: 28px;
+    height: 28px;
+    border-radius: 8px;
     display: flex;
     align-items: center;
     justify-content: center;
@@ -1101,13 +1112,13 @@ body.has-offline-banner #toast {
     transition: none;
 }
 
-/* iOS 開關：51×31，開啟為系統綠 */
+/* iOS 26 開關：63×28、膠囊形滑塊，開啟為系統綠 */
 .ios-switch {
     position: relative;
     display: inline-flex;
     flex-shrink: 0;
-    width: 51px;
-    height: 31px;
+    width: 63px;
+    height: 28px;
     cursor: pointer;
 }
 .ios-switch > input {
@@ -1133,8 +1144,8 @@ body.has-offline-banner #toast {
     position: absolute;
     top: 2px;
     left: 2px;
-    width: 27px;
-    height: 27px;
+    width: 39px;
+    height: 24px;
     border-radius: 999px;
     background-color: #fff;
     box-shadow:

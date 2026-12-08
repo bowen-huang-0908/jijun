@@ -53,7 +53,7 @@ export class SettingsPage {
             </div>`
 
         this.app.appContainer.innerHTML = `
-            <div class="page active ios-grouped-page ios-settings p-4 pb-24 md:pb-8 max-w-3xl mx-auto">
+            <div class="page active ios-grouped-page ios-settings px-5 py-4 pb-24 md:pb-8 max-w-3xl mx-auto">
                 <!-- iOS 收合小標題列（大標題捲出後淡入） -->
                 <div id="settings-navbar-anchor" class="ios-navbar-anchor -mt-4" aria-hidden="true">
                     <div class="ios-navbar"><span class="ios-navbar-title"><span></span></span></div>
