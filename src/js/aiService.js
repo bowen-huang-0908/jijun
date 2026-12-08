@@ -9,6 +9,28 @@ import { CATEGORIES } from './categories.js';
 export const HF_GGUF_REPO = 'the-walking-fish/jijun-LM-GGUF';
 export const HF_GGUF_BASE_URL = `https://huggingface.co/${HF_GGUF_REPO}/resolve/main/`;
 
+/** 下載到 100% 後，模型寫入與引擎載入的最長等待時間（超過視為失敗而非無限等待） */
+export const MODEL_LOAD_TIMEOUT_MS = 60000
+
+export const UNSUPPORTED_ENGINE_MESSAGE =
+    '此裝置的瀏覽器尚不支援離線 AI 模型（缺少 WebAssembly JSPI / Memory64，iPhone Safari 目前多屬此情況），因此無法下載與啟用。'
+
+/**
+ * 內建 wllama 主版 wasm 需要 JSPI 與 Memory64（見 vendor isSupportJSPI / isSupportMem64）。
+ * 本專案為維持離線而關閉 CDN compat 版本，因此不支援時引擎無法啟動。
+ * 不支援時 wllama 的 Worker 只會記錄錯誤、不會讓載入失敗，畫面會停在 100%——必須事先判斷。
+ */
+export function isLlmEngineSupported() {
+    try {
+        if (typeof WebAssembly === 'undefined') return false
+        if (!WebAssembly.Suspending) return false
+        new WebAssembly.Memory({ address: 'i64', initial: BigInt(1) })
+        return true
+    } catch {
+        return false
+    }
+}
+
 export const QUANTIZATION_MODELS = {
     q4_0: {
         id: 'q4_0',
@@ -101,15 +123,18 @@ export class AIService {
     }
 
     /** 將 wllama 進度 ({loaded,total}) 轉成 UI 統一形狀 {loadedBytes,totalBytes,percent} */
-    _normalizeProgress(onProgress) {
-        if (typeof onProgress !== 'function') return () => {};
+    _normalizeProgress(onProgress, onComplete) {
         return ({ loaded, total }) => {
             if (total <= 0) return;
-            onProgress({
-                loadedBytes: loaded,
-                totalBytes: total,
-                percent: Math.min(100, Math.round((loaded / total) * 100))
-            });
+            if (typeof onProgress === 'function') {
+                onProgress({
+                    loadedBytes: loaded,
+                    totalBytes: total,
+                    percent: Math.min(100, Math.round((loaded / total) * 100))
+                });
+            }
+            // 在進度回報之後通知「進入載入階段」，避免狀態文字被 100% 的進度覆寫
+            if (loaded >= total && typeof onComplete === 'function') onComplete();
         };
     }
 
@@ -164,6 +189,46 @@ export class AIService {
         if (typeof window === 'undefined') return false;
         const targetQuant = quant || this.getQuantization();
         return localStorage.getItem(`ai_model_downloaded_${targetQuant}`) === 'true';
+    }
+
+    /**
+     * 私有：呼叫 loadModelFromUrl，並在下載達 100% 後啟動逾時看門狗。
+     * wllama 的 Worker 崩潰時只會記錄錯誤、Promise 永不結束；逾時後主動失敗並釋放實例。
+     */
+    async _loadWithWatchdog(url, onProgress, onStage) {
+        let timer = null
+        let rejectTimeout
+        const timeout = new Promise((_, reject) => {
+            rejectTimeout = reject
+        })
+        const startWatchdog = () => {
+            if (timer) return
+            if (typeof onStage === 'function') onStage('loading')
+            timer = setTimeout(() => {
+                const err = new Error('模型已下載，但載入逾時（可能是瀏覽器不支援或記憶體不足）')
+                err.code = 'load_timeout'
+                rejectTimeout(err)
+            }, MODEL_LOAD_TIMEOUT_MS)
+        }
+        try {
+            await Promise.race([
+                this.wllama.loadModelFromUrl(url, {
+                    useCache: true,
+                    n_ctx: 2048,
+                    progressCallback: this._normalizeProgress(onProgress, startWatchdog)
+                }),
+                timeout
+            ])
+        } catch (error) {
+            if (error?.code === 'load_timeout') {
+                // 卡住的 Worker 無法正常結束：丟棄實例，下次重新建立
+                this.wllama = null
+                this.isLoaded = false
+            }
+            throw error
+        } finally {
+            if (timer) clearTimeout(timer)
+        }
     }
 
     /** 私有：安全釋放既有 wllama 實例以避免 Module is already initialized 錯誤 */
@@ -255,9 +320,14 @@ export class AIService {
      */
     async downloadModel(quant, onProgress, options = {}) {
         const modelInfo = QUANTIZATION_MODELS[quant] || QUANTIZATION_MODELS.q4_0;
+        // 不支援的瀏覽器：下載前就告知，避免下載數十 MB 後停在 100%
+        if (!isLlmEngineSupported()) {
+            const err = new Error(UNSUPPORTED_ENGINE_MESSAGE);
+            err.code = 'unsupported';
+            throw err;
+        }
         await this._ensureUnloaded();
         this.wllama = await this._createWllama();
-        const report = this._normalizeProgress(onProgress);
         try {
             // 下載前先連網取得遠端最新的 ETag (SHA-256)
             const remoteHash = await this.fetchRemoteModelHash(modelInfo.url);
@@ -272,11 +342,7 @@ export class AIService {
                 }
             }
 
-            await this.wllama.loadModelFromUrl(modelInfo.url, {
-                useCache: true,
-                n_ctx: 2048,
-                progressCallback: report
-            });
+            await this._loadWithWatchdog(modelInfo.url, onProgress, options.onStage);
 
             // 完整性軟檢查：確認 OPFS 有該檔且長度合理
             try {
@@ -393,17 +459,16 @@ export class AIService {
             if (!downloaded) {
                 throw new Error('AI 模型尚未設定，請先到設定下載模型');
             }
+            if (!isLlmEngineSupported()) {
+                // 讓 parseRecord 立即降級為規則解析，而不是等待永遠不會完成的載入
+                throw new Error(UNSUPPORTED_ENGINE_MESSAGE);
+            }
             if (onProgress) onProgress({ loadedBytes: 0, totalBytes: 0, percent: 5 });
             if (!this.wllama) {
                 await this._ensureUnloaded();
                 this.wllama = await this._createWllama();
             }
-            const report = this._normalizeProgress(onProgress);
-            await this.wllama.loadModelFromUrl(modelInfo.url, {
-                useCache: true,
-                n_ctx: 2048,
-                progressCallback: report
-            });
+            await this._loadWithWatchdog(modelInfo.url, onProgress);
             this.isLoaded = true;
             if (onProgress) onProgress({ loadedBytes: 0, totalBytes: 0, percent: 100 });
             return true;

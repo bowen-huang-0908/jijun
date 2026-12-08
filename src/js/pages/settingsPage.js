@@ -2,6 +2,7 @@ import { navigateTo } from '../navigation.js'
 import {
     showToast,
     customConfirm,
+    customAlert,
     showProgressModal,
     escapeHTML,
     getSafeIconClass,
@@ -1368,6 +1369,13 @@ export class SettingsPage {
                     bar.style.width = `${percent}%`
                     percentText.textContent = `${percent}%`
                     sizeText.textContent = `${loadedMB} MB / ${totalMB} MB`
+                }, {
+                    // 下載完成後還要寫入裝置並載入引擎，告訴使用者不是卡住
+                    onStage: stage => {
+                        if (stage === 'loading') {
+                            sizeText.textContent = '下載完成，正在載入模型…'
+                        }
+                    },
                 })
 
                 aiService.setQuantization(selectedQuant)
@@ -1385,8 +1393,12 @@ export class SettingsPage {
                 modal.remove()
             } catch (err) {
                 console.error('模型下載失敗:', err);
-                showToast('模型下載失敗: ' + err.message, 'error')
                 closeModal()
+                if (err?.code === 'unsupported' || err?.code === 'load_timeout') {
+                    await customAlert(err.message, 'AI 離線模型無法使用')
+                } else {
+                    showToast('模型下載失敗: ' + err.message, 'error')
+                }
             }
         }
 

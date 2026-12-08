@@ -801,7 +801,8 @@ describe('SettingsPage - AI 模型狀態與 toggle', () => {
         await flush()
         expect(aiService.downloadModel).toHaveBeenCalledWith(
             'q8_0',
-            expect.any(Function)
+            expect.any(Function),
+            expect.objectContaining({ onStage: expect.any(Function) })
         )
         expect(aiService.setQuantization).toHaveBeenCalledWith('q8_0')
         expect(aiService.setExperimentalEnabled).toHaveBeenCalledWith(true)
