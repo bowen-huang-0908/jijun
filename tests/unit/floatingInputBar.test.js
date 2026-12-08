@@ -75,6 +75,15 @@ describe('attachFloatingInputBar', () => {
         expect(document.body.classList.contains('is-typing-item')).toBe(true)
     })
 
+    it('iOS：window.innerHeight 跟著鍵盤變矮時仍能偵測（以鍵盤出現前的高度為基準）', () => {
+        const { wrapper, row, input, openKeyboard } = setup()
+        input.focus()
+        Object.defineProperty(window, 'innerHeight', { value: 560, configurable: true })
+        openKeyboard(560, 300)
+        expect(wrapper.classList.contains('is-typing-item')).toBe(true)
+        expect(row.style.transform).toBe('translateY(32px)')
+    })
+
     it('iOS 沒有捲動（offsetTop=0）時頁面不位移', () => {
         const { wrapper, input, openKeyboard } = setup()
         input.focus()

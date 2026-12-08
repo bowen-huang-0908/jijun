@@ -39,6 +39,19 @@ export function attachFloatingInputBar({ wrapper, row, input, viewport } = {}) {
     if (!row || !input || !vv) return () => {}
 
     let active = false
+    // iOS（Safari／主畫面 App）的 window.innerHeight 會跟著鍵盤一起變矮，不能拿來當「版面高度」：
+    // 改記住鍵盤出現前的最大可見高度當基準
+    const currentHeights = () =>
+        Math.max(
+            window.innerHeight || 0,
+            document.documentElement?.clientHeight || 0,
+            vv.height || 0
+        )
+    let baseHeight = currentHeights()
+    const refreshBase = () => {
+        // 鍵盤還沒開（沒在打字）時才更新，避免旋轉後基準過時
+        if (!active) baseHeight = currentHeights()
+    }
 
     const reset = () => {
         if (!active) return
@@ -53,7 +66,7 @@ export function attachFloatingInputBar({ wrapper, row, input, viewport } = {}) {
         const typing =
             document.activeElement === input &&
             window.innerWidth < 768 &&
-            isKeyboardOpen(vv, window.innerHeight)
+            isKeyboardOpen(vv, Math.max(baseHeight, window.innerHeight))
         if (!typing) {
             reset()
             return
@@ -73,18 +86,25 @@ export function attachFloatingInputBar({ wrapper, row, input, viewport } = {}) {
     }
 
     // focus 後鍵盤動畫期間會連續觸發 resize / scroll
-    const onFocus = () => update()
+    const onFocus = () => {
+        // focus 當下鍵盤尚未升起：先記下完整高度
+        baseHeight = Math.max(baseHeight, currentHeights())
+        update()
+    }
+    const onWindowResize = () => refreshBase()
     const onBlur = () => reset()
     input.addEventListener('focus', onFocus)
     input.addEventListener('blur', onBlur)
     vv.addEventListener('resize', update)
     vv.addEventListener('scroll', update)
+    window.addEventListener('orientationchange', onWindowResize)
 
     return () => {
         input.removeEventListener('focus', onFocus)
         input.removeEventListener('blur', onBlur)
         vv.removeEventListener('resize', update)
         vv.removeEventListener('scroll', update)
+        window.removeEventListener('orientationchange', onWindowResize)
         reset()
     }
 }
