@@ -1,0 +1,88 @@
+/**
+ * 新增紀錄頁：打「項目」時，頁面維持原位、只有項目欄貼在系統鍵盤上方。
+ *
+ * iOS 聚焦底部輸入框時會把可見區域（visual viewport）往下捲（offsetTop > 0），
+ * 整個 fixed 頁面看起來被往上推、底部分頁列也浮到鍵盤上。做法：
+ * 1. 頁面容器反向位移 offsetTop → 分類圖示等內容留在原位；
+ * 2. 項目列以 transform 移到「可見區域底部」（鍵盤正上方）；
+ * 3. 打字期間加上 is-typing-item：隱藏日期、帳戶列、數字鍵盤區背景與底部分頁列（CSS）。
+ * 鍵盤收起或離開輸入框即全部還原。
+ */
+
+/** 系統鍵盤是否開啟（可見區域比版面高度少超過門檻） */
+export function isKeyboardOpen(viewport, layoutHeight, threshold = 120) {
+    return !!viewport && layoutHeight - viewport.height > threshold
+}
+
+/**
+ * 計算項目列要位移多少才會貼在鍵盤上方（座標皆為版面座標）。
+ * @param {{offsetTop:number,height:number}} viewport visualViewport
+ * @param {number} rowTop 項目列（未位移時）的 top
+ * @param {number} rowHeight 項目列高度
+ * @param {number} gap 與鍵盤的間距
+ */
+export function computeRowShift(viewport, rowTop, rowHeight, gap = 8) {
+    const target = viewport.offsetTop + viewport.height - rowHeight - gap
+    return Math.round(target - rowTop)
+}
+
+/**
+ * @param {object} opts
+ * @param {HTMLElement} opts.wrapper 新增頁 fixed 容器
+ * @param {HTMLElement} opts.row 項目列
+ * @param {HTMLInputElement} opts.input 項目輸入框
+ * @param {VisualViewport} [opts.viewport]
+ * @returns {() => void} 清除函式
+ */
+export function attachFloatingInputBar({ wrapper, row, input, viewport } = {}) {
+    const vv = viewport || (typeof window !== 'undefined' ? window.visualViewport : null)
+    if (!wrapper || !row || !input || !vv) return () => {}
+
+    let active = false
+
+    const reset = () => {
+        if (!active) return
+        active = false
+        wrapper.style.transform = ''
+        row.style.transform = ''
+        wrapper.classList.remove('is-typing-item')
+        document.body.classList.remove('is-typing-item')
+    }
+
+    const update = () => {
+        const typing =
+            document.activeElement === input &&
+            window.innerWidth < 768 &&
+            isKeyboardOpen(vv, window.innerHeight)
+        if (!typing) {
+            reset()
+            return
+        }
+        active = true
+        wrapper.classList.add('is-typing-item')
+        document.body.classList.add('is-typing-item')
+        // 1. 頁面反向位移，抵銷 iOS 的捲動 → 內容留在原位
+        wrapper.style.transform = vv.offsetTop > 0 ? `translateY(${Math.round(vv.offsetTop)}px)` : ''
+        // 2. 量測項目列原位，再移到鍵盤正上方
+        row.style.transform = ''
+        const rect = row.getBoundingClientRect()
+        const shift = computeRowShift(vv, rect.top, rect.height)
+        row.style.transform = `translateY(${shift}px)`
+    }
+
+    // focus 後鍵盤動畫期間會連續觸發 resize / scroll
+    const onFocus = () => update()
+    const onBlur = () => reset()
+    input.addEventListener('focus', onFocus)
+    input.addEventListener('blur', onBlur)
+    vv.addEventListener('resize', update)
+    vv.addEventListener('scroll', update)
+
+    return () => {
+        input.removeEventListener('focus', onFocus)
+        input.removeEventListener('blur', onBlur)
+        vv.removeEventListener('resize', update)
+        vv.removeEventListener('scroll', update)
+        reset()
+    }
+}

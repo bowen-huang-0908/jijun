@@ -14,6 +14,7 @@ import {
     getSafeBgColorStyle,
 } from '../utils.js'
 import { VirtualKeyboardDetector } from '../virtualKeyboardDetector.js'
+import { attachFloatingInputBar } from '../floatingInputBar.js'
 import { fuzzyMatchAccount, fuzzyMatchCategory } from '../aiService.js'
 
 export class AddPage {
@@ -432,8 +433,8 @@ export class AddPage {
                         <div id="quick-select-container" class="w-3/4 grow hidden"></div>
                     </div>
 
-                    <div class="flex items-center px-4 py-2 gap-2">
-                        <label class="add-field relative shrink-0 min-w-[104px] justify-center gap-2 px-4">
+                    <div id="add-item-row" class="flex items-center px-4 py-2 gap-2">
+                        <label class="add-field add-date-field relative shrink-0 min-w-[104px] justify-center gap-2 px-4">
                             <i class="fa-solid fa-calendar-days text-wabi-text-secondary"></i>
                             <span id="add-date-display" class="font-medium ios-tabular">${formatDate(formatDateToString(new Date()), 'short')}</span>
                             <input type="date" id="add-date-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
@@ -1669,6 +1670,14 @@ export class AddPage {
             threshold: 150,
         })
         this._vkDetector.start()
+
+        // 打「項目」時：頁面留在原位，只有項目欄貼在系統鍵盤上方
+        if (this._cleanupItemBar) this._cleanupItemBar()
+        this._cleanupItemBar = attachFloatingInputBar({
+            wrapper: document.getElementById('add-page-wrapper'),
+            row: document.getElementById('add-item-row'),
+            input: noteInput,
+        })
 
         const updateTypeUI = () => {
             // iOS 分段控制：選取態用中性白底（語意色交給金額顯示）
@@ -3322,6 +3331,10 @@ export class AddPage {
         if (this._vkDetector) {
             this._vkDetector.destroy()
             this._vkDetector = null
+        }
+        if (this._cleanupItemBar) {
+            this._cleanupItemBar()
+            this._cleanupItemBar = null
         }
         if (this._keypadListener) {
             document.removeEventListener('keydown', this._keypadListener)
