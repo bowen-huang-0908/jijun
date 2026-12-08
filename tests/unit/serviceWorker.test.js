@@ -240,6 +240,16 @@ describe('public/serviceWorker.js', () => {
         ).toBe(true)
     })
 
+    it('activate 時保留 AI 相容版引擎快取（wllama-compat-*），刪除其他舊版快取', async () => {
+        harness.store.set('app-v0.0.1-old', new Map())
+        harness.store.set('wllama-compat-v3.5.1', new Map([['/vendor/wllama-compat/wllama.wasm', { ok: true }]]))
+
+        await harness.dispatchActivate()
+
+        expect(harness.store.has('app-v0.0.1-old')).toBe(false)
+        expect(harness.store.has('wllama-compat-v3.5.1')).toBe(true)
+    })
+
     describe('networkFirst 慢網路 5 秒快取降級開啟', () => {
         it('有快取且網路超過 5 秒無回應時，於 5 秒直接使用快取開啟，並允許背景完成更新快取', async () => {
             vi.useFakeTimers()

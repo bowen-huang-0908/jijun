@@ -1372,7 +1372,10 @@ export class SettingsPage {
                 }, {
                     // 下載完成後還要寫入裝置並載入引擎，告訴使用者不是卡住
                     onStage: stage => {
-                        if (stage === 'loading') {
+                        if (stage === 'engine') {
+                            // 缺 JSPI 的瀏覽器（如 iPhone Safari）首次需取得本機相容版引擎
+                            sizeText.textContent = '正在準備相容版 AI 引擎（約 14 MB，僅首次）…'
+                        } else if (stage === 'loading') {
                             sizeText.textContent = '下載完成，正在載入模型…'
                         }
                     },

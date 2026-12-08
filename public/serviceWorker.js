@@ -97,7 +97,12 @@ self.addEventListener('activate', event => {
             caches.keys().then(cacheNames => {
                 return Promise.all(
                     cacheNames.map(cacheName => {
-                        if (cacheName !== APP_CACHE && cacheName !== DYNAMIC_CACHE) {
+                        // wllama-compat-*：AI 相容版引擎（由頁面自行管理版本，不隨 App 改版刪除）
+                        if (
+                            cacheName !== APP_CACHE &&
+                            cacheName !== DYNAMIC_CACHE &&
+                            !cacheName.startsWith('wllama-compat-')
+                        ) {
                             console.log('刪除舊快取:', cacheName)
                             return caches.delete(cacheName)
                         }

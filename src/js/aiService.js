@@ -11,24 +11,40 @@ export const HF_GGUF_BASE_URL = `https://huggingface.co/${HF_GGUF_REPO}/resolve/
 
 /** 下載到 100% 後，模型寫入與引擎載入的最長等待時間（超過視為失敗而非無限等待） */
 export const MODEL_LOAD_TIMEOUT_MS = 60000
+/** 相容版引擎（Asyncify）較慢，載入看門狗放寬 */
+export const COMPAT_LOAD_TIMEOUT_MS = 180000
+
+/** 相容版 wllama（@wllama/wllama-compat 3.5.1，見 public/vendor/wllama-compat/README.md） */
+export const COMPAT_CACHE_NAME = 'wllama-compat-v3.5.1'
+export const COMPAT_WORKER_URL = '/vendor/wllama-compat/wllama.js'
+export const COMPAT_WASM_URL = '/vendor/wllama-compat/wllama.wasm'
 
 export const UNSUPPORTED_ENGINE_MESSAGE =
-    '此裝置的瀏覽器尚不支援離線 AI 模型（缺少 WebAssembly JSPI / Memory64，iPhone Safari 目前多屬此情況），因此無法下載與啟用。'
+    '此裝置的瀏覽器不支援 WebAssembly，無法使用離線 AI 模型。'
 
 /**
- * 內建 wllama 主版 wasm 需要 JSPI 與 Memory64（見 vendor isSupportJSPI / isSupportMem64）。
- * 本專案為維持離線而關閉 CDN compat 版本，因此不支援時引擎無法啟動。
- * 不支援時 wllama 的 Worker 只會記錄錯誤、不會讓載入失敗，畫面會停在 100%——必須事先判斷。
+ * 判斷可用的推論引擎：
+ * - 'native'：支援 JSPI 與 Memory64，使用內建主版 wasm（最快）。
+ * - 'compat'：缺 JSPI 或 Memory64（iPhone Safari 目前多屬此情況），改用本機打包的相容版 wasm（較慢）。
+ * - 'unsupported'：沒有 WebAssembly。
+ * 若在缺 JSPI 的瀏覽器使用主版，wllama 的 Worker 只會記錄錯誤、載入永不結束（畫面停在 100%）。
+ * @returns {'native'|'compat'|'unsupported'}
  */
-export function isLlmEngineSupported() {
+export function getLlmEngineMode() {
+    if (typeof WebAssembly === 'undefined') return 'unsupported'
     try {
-        if (typeof WebAssembly === 'undefined') return false
-        if (!WebAssembly.Suspending) return false
-        new WebAssembly.Memory({ address: 'i64', initial: BigInt(1) })
-        return true
+        if (WebAssembly.Suspending) {
+            new WebAssembly.Memory({ address: 'i64', initial: BigInt(1) })
+            return 'native'
+        }
     } catch {
-        return false
+        // 缺 Memory64 → 相容版
     }
+    return 'compat'
+}
+
+export function isLlmEngineSupported() {
+    return getLlmEngineMode() !== 'unsupported'
 }
 
 export const QUANTIZATION_MODELS = {
@@ -111,15 +127,73 @@ export class AIService {
         return this._enginePromise;
     }
 
-    /** 建立並返回 wllama 實例（本地 wasm、關閉 CDN compat 以維持離線） */
-    async _createWllama() {
+    /**
+     * 建立並返回 wllama 實例（全部使用本機檔案以維持離線，不使用 CDN）。
+     * 瀏覽器缺 JSPI / Memory64 時改用本機相容版 wasm。
+     * @param {function} [onStage] - 階段回呼；首次準備相容版引擎時呼叫 onStage('engine')
+     */
+    async _createWllama(onStage) {
         const Wllama = await this._loadEngine();
         const inst = new Wllama(
             { default: '/vendor/wllama/esm/wasm/wllama.wasm' },
             { allowOffline: true, suppressNativeLog: true }
         );
-        inst.setCompat(null);
+        if (getLlmEngineMode() === 'compat') {
+            // mode 非 'safari'：Firefox 缺 JSPI 時也啟用相容版
+            inst.setCompat(await this._getCompatConfig(onStage), 'all');
+        } else {
+            inst.setCompat(null);
+        }
         return inst;
+    }
+
+    /**
+     * 取得相容版引擎資源（worker 程式碼 + wasm blob URL），結果記憶於實例。
+     * 存放於獨立 Cache Storage（不隨 App 改版被 Service Worker 清掉），
+     * 以 cache:'no-store' 取檔讓 Service Worker 放行，避免 14 MB wasm 重複存進動態快取。
+     */
+    async _getCompatConfig(onStage) {
+        if (this._compatConfig) return this._compatConfig;
+        const hasCaches = typeof caches !== 'undefined';
+        const cache = hasCaches ? await caches.open(COMPAT_CACHE_NAME) : null;
+        if (hasCaches) {
+            // 清掉舊版相容引擎快取（升級 wllama-compat 時）
+            try {
+                for (const name of await caches.keys()) {
+                    if (name.startsWith('wllama-compat-') && name !== COMPAT_CACHE_NAME) {
+                        await caches.delete(name);
+                    }
+                }
+            } catch {
+                // 清理失敗不影響使用
+            }
+        }
+        const getResponse = async url => {
+            const cached = cache ? await cache.match(url) : null;
+            if (cached) return cached;
+            if (typeof onStage === 'function') onStage('engine');
+            const res = await fetch(url, { cache: 'no-store' });
+            if (!res.ok) throw new Error(`無法取得相容版引擎檔案（${res.status}）：${url}`);
+            if (cache) {
+                try {
+                    await cache.put(url, res.clone());
+                } catch (e) {
+                    console.warn('相容版引擎快取寫入失敗（不影響本次使用）:', e);
+                }
+            }
+            return res;
+        };
+        const [workerRes, wasmRes] = await Promise.all([
+            getResponse(COMPAT_WORKER_URL),
+            getResponse(COMPAT_WASM_URL),
+        ]);
+        const code = await workerRes.text();
+        const wasmBlob = await wasmRes.blob();
+        const wasmTyped = wasmBlob.type === 'application/wasm'
+            ? wasmBlob
+            : new Blob([wasmBlob], { type: 'application/wasm' });
+        this._compatConfig = { worker: { code }, wasm: URL.createObjectURL(wasmTyped) };
+        return this._compatConfig;
     }
 
     /** 將 wllama 進度 ({loaded,total}) 轉成 UI 統一形狀 {loadedBytes,totalBytes,percent} */
@@ -208,7 +282,7 @@ export class AIService {
                 const err = new Error('模型已下載，但載入逾時（可能是瀏覽器不支援或記憶體不足）')
                 err.code = 'load_timeout'
                 rejectTimeout(err)
-            }, MODEL_LOAD_TIMEOUT_MS)
+            }, getLlmEngineMode() === 'compat' ? COMPAT_LOAD_TIMEOUT_MS : MODEL_LOAD_TIMEOUT_MS)
         }
         try {
             await Promise.race([
@@ -327,7 +401,7 @@ export class AIService {
             throw err;
         }
         await this._ensureUnloaded();
-        this.wllama = await this._createWllama();
+        this.wllama = await this._createWllama(options.onStage);
         try {
             // 下載前先連網取得遠端最新的 ETag (SHA-256)
             const remoteHash = await this.fetchRemoteModelHash(modelInfo.url);

@@ -50,6 +50,7 @@ export default [
             '.worktrees/**',
             'tools/**', // git submodule（AI 訓練工具，獨立專案）
             'src/vendor/**', // qrcode.js / wllama 上游打包產物
+            'public/vendor/**', // wllama-compat 上游打包產物
             'android/app/build/**',
             'android/app/src/main/assets/public/**', // capacitor sync 產物
             'android/**', // 原生專案由 Android 工具鏈管理
