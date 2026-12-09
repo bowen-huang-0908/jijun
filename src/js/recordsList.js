@@ -1183,6 +1183,8 @@ export class RecordsListManager {
         }
 
         const hasDescription = record.description && record.description.trim() !== ''
+        // 只顯示「圖示＋項目」：分類名稱改由圖示表示；沒有項目（或欄位設定隱藏項目）時才顯示分類名稱
+        const primaryText = hasDescription && showDescription ? record.description.trim() : name
 
         const debtLinkAttr =
             debtBadge &&
@@ -1199,12 +1201,12 @@ export class RecordsListManager {
             ${swipeable ? '<div class="swipe-actions" aria-hidden="true"><button type="button" class="swipe-delete-btn" tabindex="-1"><i class="fa-solid fa-trash-can"></i><span>刪除</span></button></div>' : ''}
             <a ${isTransfer || isBalanceAdjustment ? '' : `href="#add?id=${record.id}"`} class="record-item ios-row justify-between ${isTransfer || isBalanceAdjustment ? '' : 'active:bg-wabi-text-primary/5 transition-colors'} ${shouldDim ? 'opacity-60' : ''}">
             <div class="flex items-center gap-3 flex-1 min-w-0">
-                <div class="ios-row-icon ${isTransfer ? 'bg-gray-400' : colorClass}" ${isTransfer ? '' : colorStyle}>
+                <div class="ios-row-icon ios-row-icon--lg ${isTransfer ? 'bg-gray-400' : colorClass}" ${isTransfer ? '' : colorStyle} role="img" aria-label="${escapeHTML(name)}" title="${escapeHTML(name)}">
                     <i class="${isTransfer ? 'fa-solid fa-money-bill-transfer' : icon}"></i>
                 </div>
                 <div class="flex flex-col justify-center min-w-0">
                     <div class="flex items-center gap-1.5 flex-wrap">
-                        <p class="text-wabi-text-primary text-[16px] leading-[21px] line-clamp-1">${escapeHTML(name)}</p>
+                        <p class="text-wabi-text-primary text-[17px] leading-[22px] line-clamp-2 break-all">${escapeHTML(primaryText)}</p>
                         ${hasAmortization ? '<i class="fa-solid fa-credit-card text-blue-500 text-xs cursor-pointer amort-link-icon" title="分期計畫"></i>' : ''}
                         ${hasDebt && showDebtStatus && debtBadge ? `
                             <button class="debt-link-btn inline-flex items-center gap-1 text-[10px] ${debtBadge.badgeClass} px-1.5 py-0.5 rounded hover:opacity-80 transition-all font-medium cursor-pointer max-w-[10.5rem]" ${debtLinkAttr} title="${escapeHTML(debtBadge.title)}">
@@ -1214,7 +1216,6 @@ export class RecordsListManager {
                         ` : ''}
                         ${groupBadgeHtml}
                     </div>
-                    ${hasDescription && showDescription ? `<p class="text-wabi-text-secondary text-[13px] leading-[18px] line-clamp-2 break-all">${escapeHTML(record.description)}</p>` : ''}
                 </div>
             </div>
                 <div class="shrink-0 text-right">

@@ -313,10 +313,10 @@ describe('RecordsListManager — 欄位管理器 modal', () => {
             container
         )
         await manager.init()
-        // 備註預設顯示
-        expect(
-            container.querySelector('#records-list-container p.line-clamp-2')
-        ).not.toBeNull()
+        // 備註（項目）預設顯示
+        const listText = () =>
+            container.querySelector('#records-list-container').textContent
+        expect(listText()).toContain('午餐')
 
         manager.showFieldsModal()
         const descCb = container.querySelector(
@@ -331,10 +331,8 @@ describe('RecordsListManager — 欄位管理器 modal', () => {
             key: 'recordDisplayFields_1',
             value: ['debtStatus', 'account', 'date'],
         })
-        // 備註不再渲染
-        expect(
-            container.querySelector('#records-list-container p.line-clamp-2')
-        ).toBeNull()
+        // 備註不再渲染（改顯示分類名稱）
+        expect(listText()).not.toContain('午餐')
         // modal 已關閉
         expect(
             container.querySelector('#records-modals-container').innerHTML

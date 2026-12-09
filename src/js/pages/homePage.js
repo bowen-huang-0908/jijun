@@ -268,12 +268,11 @@ export class HomePage {
 
                     return `
                     <div class="ios-row">
-                        <div class="ios-row-icon ${colorClass}" ${colorStyle}>
+                        <div class="ios-row-icon ios-row-icon--lg ${colorClass}" ${colorStyle} role="img" aria-label="${escapeHTML(name)}" title="${escapeHTML(name)}">
                             <i class="${icon}"></i>
                         </div>
                         <div class="flex-1 min-w-0">
-                            <p class="text-[17px] leading-[22px] text-wabi-text-primary truncate">${escapeHTML(name)}</p>
-                            <p class="text-[13px] leading-[18px] text-wabi-text-secondary line-clamp-2 break-all">${escapeHTML(record.description || '無備註')}</p>
+                            <p class="text-[17px] leading-[22px] text-wabi-text-primary line-clamp-2 break-all">${escapeHTML(record.description?.trim() || name)}</p>
                         </div>
                         <div class="text-right shrink-0">
                             <p class="ios-tabular text-[17px] leading-[22px] ${amountColor}">${amountPrefix}${formatCurrency(record.amount)}</p>

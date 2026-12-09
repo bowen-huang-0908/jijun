@@ -1890,3 +1890,11 @@ body.is-typing-item #bottom-nav {
 #records-list-container .ios-group {
     border-radius: 26px;
 }
+
+/* 明細／首頁最近紀錄：只顯示「圖示＋項目」，圖示稍微放大 */
+.ios-row-icon.ios-row-icon--lg {
+    width: 40px;
+    height: 40px;
+    border-radius: 11px;
+    font-size: 18px;
+}
