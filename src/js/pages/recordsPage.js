@@ -49,25 +49,27 @@ export class RecordsPage {
                     <button data-period="custom" class="period-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium text-wabi-text-secondary">自訂</button>
                 </div>
 
-                <!-- Type & Category Filters -->
-                <div class="flex gap-2 py-2 overflow-x-auto">
-                    <div id="records-type-filter" class="flex items-center justify-center rounded-full bg-gray-200/50 p-1">
-                        <button data-type="all" class="type-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">全部</button>
-                        <button data-type="expense" class="type-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium text-wabi-text-secondary">支出</button>
-                        <button data-type="income" class="type-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium text-wabi-text-secondary">收入</button>
+                <!-- Type & Category Filters：第一列收支分段控制，第二列篩選膠囊 -->
+                <div class="py-2 space-y-2.5">
+                    <div id="records-type-filter" class="flex w-full items-center rounded-full bg-gray-200/50 p-1">
+                        <button data-type="all" class="type-btn flex-1 rounded-full py-1.5 text-[15px] font-medium whitespace-nowrap bg-wabi-surface text-wabi-primary shadow-sm">全部</button>
+                        <button data-type="expense" class="type-btn flex-1 rounded-full py-1.5 text-[15px] font-medium whitespace-nowrap text-wabi-text-secondary">支出</button>
+                        <button data-type="income" class="type-btn flex-1 rounded-full py-1.5 text-[15px] font-medium whitespace-nowrap text-wabi-text-secondary">收入</button>
                     </div>
-                    <button id="records-category-filter-btn" class="h-9 shrink-0 flex items-center justify-center gap-x-1.5 rounded-full bg-wabi-surface px-4 border border-wabi-border">
-                        <p class="text-wabi-text-primary text-sm font-medium leading-normal">類別</p>
-                        <i class="fa-solid fa-chevron-down text-xs text-wabi-text-secondary"></i>
-                    </button>
-                    <button id="records-account-filter-btn" class="h-9 shrink-0 flex items-center justify-center gap-x-1.5 rounded-full bg-wabi-surface px-4 border border-wabi-border hidden">
-                        <p class="text-wabi-text-primary text-sm font-medium leading-normal">帳戶</p>
-                        <i class="fa-solid fa-chevron-down text-xs text-wabi-text-secondary"></i>
-                    </button>
-                    <button id="records-fields-btn" class="h-9 shrink-0 flex items-center justify-center gap-x-1.5 rounded-full bg-wabi-surface px-4 border border-wabi-border">
-                        <p class="text-wabi-text-primary text-sm font-medium leading-normal">欄位</p>
-                        <i class="fa-solid fa-chevron-down text-xs text-wabi-text-secondary"></i>
-                    </button>
+                    <div class="flex items-center gap-2">
+                        <button id="records-category-filter-btn" class="h-9 shrink-0 flex items-center justify-center gap-x-1.5 rounded-full bg-wabi-surface px-4 border border-wabi-border whitespace-nowrap">
+                            <p class="text-wabi-text-primary text-sm font-medium leading-normal">類別</p>
+                            <i class="fa-solid fa-chevron-down text-xs text-wabi-text-secondary"></i>
+                        </button>
+                        <button id="records-account-filter-btn" class="h-9 shrink-0 flex items-center justify-center gap-x-1.5 rounded-full bg-wabi-surface px-4 border border-wabi-border whitespace-nowrap hidden">
+                            <p class="text-wabi-text-primary text-sm font-medium leading-normal">帳戶</p>
+                            <i class="fa-solid fa-chevron-down text-xs text-wabi-text-secondary"></i>
+                        </button>
+                        <button id="records-fields-btn" class="h-9 shrink-0 flex items-center justify-center gap-x-1.5 rounded-full bg-wabi-surface px-4 border border-wabi-border whitespace-nowrap ml-auto" aria-label="欄位">
+                            <i class="fa-solid fa-sliders text-sm text-wabi-text-secondary"></i>
+                            <p class="text-wabi-text-primary text-sm font-medium leading-normal">欄位</p>
+                        </button>
+                    </div>
                 </div>
 
                 <!-- Summary Cards -->
