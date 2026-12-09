@@ -10,6 +10,7 @@ import {
 } from '../utils.js'
 import { THEME_MODES } from '../themeManager.js'
 import { setupLargeTitle } from '../iosNavBar.js'
+import { backupWithUI, getLastBackupAt, formatLastBackup } from '../backupService.js'
 
 export class SettingsPage {
     constructor(app) {
@@ -138,13 +139,14 @@ export class SettingsPage {
                 <section>
                     <h3 class="ios-section-header pt-4">資料管理</h3>
                     <div class="ios-group bg-wabi-surface">
+                        ${this.createSettingItem('fa-solid fa-cloud-arrow-up', '立即備份到 iCloud', 'backup-now-btn', `上次備份：${formatLastBackup(getLastBackupAt())}・選「儲存到檔案」`, C.blue)}
                         ${this.createSettingItem('fa-solid fa-book-bookmark', '帳本管理', 'manage-ledgers-btn', '切換、建立或管理多人共用帳本', C.orange)}
                         ${this.createSettingItem('fa-solid fa-cloud', '雲端備份&同步', 'cloud-sync-btn', 'Google Drive 與自架伺服器同步設定', C.cyan)}
                         ${this.createSettingItem('fa-solid fa-download', '匯出資料', 'export-data-btn', '備份收支紀錄與帳戶設定為 JSON', C.green)}
                         ${this.createSettingItem('fa-solid fa-upload', '匯入資料', 'import-data-btn', '從備份檔案還原資料', C.blue)}
                     </div>
                     <input type="file" id="import-file-input" accept=".json" class="hidden">
-                    <p class="ios-section-footer">資料只存在這台裝置上，建議定期匯出備份。</p>
+                    <p class="ios-section-footer">資料只存在這台裝置上，從主畫面移除 App 可能會一併刪除。超過 7 天沒備份時，首頁會提醒你。</p>
                 </section>
 
                 <!-- 5. 實驗室 (Lab) -->
@@ -352,6 +354,16 @@ export class SettingsPage {
     }
 
     async setupSettingsPageListeners() {
+        document
+            .getElementById('backup-now-btn')
+            ?.addEventListener('click', async () => {
+                const ok = await backupWithUI(this.app.dataService, { showToast, customConfirm })
+                if (ok) {
+                    const sub = document.querySelector('#backup-now-btn .ios-settings-subtitle')
+                    if (sub) sub.textContent = `上次備份：${formatLastBackup(getLastBackupAt())}・選「儲存到檔案」`
+                }
+            })
+
         document
             .getElementById('export-data-btn')
             .addEventListener('click', async () => {
@@ -907,14 +919,8 @@ export class SettingsPage {
                         true,
                 }
 
-                try {
-                    await this.app.dataService.exportData(options)
-                    showToast('資料已成功匯出！', 'success')
-                    closeModal()
-                } catch (error) {
-                    console.error('匯出失敗:', error)
-                    showToast('資料匯出失敗', 'error')
-                }
+                closeModal()
+                await backupWithUI(this.app.dataService, { showToast, customConfirm }, options)
             })
     }
 

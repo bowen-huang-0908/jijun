@@ -7,9 +7,19 @@ import {
     getSafeIconClass,
     getSafeBgColorStyle,
     getSafeHexColor,
+    showToast,
+    customConfirm,
 } from '../utils.js'
 import Sortable from 'sortablejs'
 import { setupLargeTitle } from '../iosNavBar.js'
+import {
+    backupWithUI,
+    getLastBackupAt,
+    getSnoozeUntil,
+    isBackupDue,
+    daysSince,
+    snoozeBackupReminder,
+} from '../backupService.js'
 
 export class HomePage {
     constructor(app) {
@@ -51,6 +61,9 @@ export class HomePage {
                         </a>
                     </div>
                 </div>
+
+                <!-- 備份提醒（超過 7 天未備份才顯示） -->
+                <div id="home-backup-reminder" class="hidden"></div>
 
                 <!-- Balance Card -->
                 <div class="ios-group p-5 mb-8">
@@ -197,6 +210,7 @@ export class HomePage {
             this.app.dataService.getRecords(),
         ])
         if (token !== this._loadToken) return
+        this.renderBackupReminder(allRecords.length > 0)
         const recentRecords = allRecords.slice(0, 5)
 
         const balanceCardTitle = document.querySelector(
@@ -434,6 +448,45 @@ export class HomePage {
             console.warn('Failed to load debt summary:', e)
             container.innerHTML = ''
         }
+    }
+
+    renderBackupReminder(hasRecords) {
+        const box = document.getElementById('home-backup-reminder')
+        if (!box) return
+        const lastBackupAt = getLastBackupAt()
+        const due = isBackupDue({
+            lastBackupAt,
+            snoozeUntil: getSnoozeUntil(),
+            hasRecords,
+        })
+        if (!due) {
+            box.className = 'hidden'
+            box.innerHTML = ''
+            return
+        }
+        const d = daysSince(lastBackupAt)
+        const text = d === null ? '還沒有備份過記帳資料' : `已經 ${d} 天沒有備份`
+        box.className = 'ios-group flex items-center gap-3 p-4 mb-6'
+        box.innerHTML = `
+            <div class="ios-row-icon bg-blue-500 shrink-0"><i class="fa-solid fa-cloud-arrow-up"></i></div>
+            <div class="flex-1 min-w-0">
+                <p class="text-[15px] font-semibold text-wabi-text-primary">${text}</p>
+                <p class="text-[13px] text-wabi-text-secondary">刪除 App 可能會連資料一起刪除</p>
+            </div>
+            <button type="button" id="home-backup-now" class="shrink-0 rounded-full bg-wabi-primary text-white text-[15px] font-semibold px-4 py-1.5">備份</button>
+            <button type="button" id="home-backup-later" class="shrink-0 text-wabi-text-secondary px-1" aria-label="明天再提醒"><i class="fa-solid fa-xmark"></i></button>
+        `
+        box.querySelector('#home-backup-now').addEventListener('click', async () => {
+            const ok = await backupWithUI(this.app.dataService, {
+                showToast,
+                customConfirm,
+            })
+            if (ok) this.renderBackupReminder(hasRecords)
+        })
+        box.querySelector('#home-backup-later').addEventListener('click', () => {
+            snoozeBackupReminder()
+            this.renderBackupReminder(hasRecords)
+        })
     }
 
     async loadBudgetWidget(targetMonth = null) {

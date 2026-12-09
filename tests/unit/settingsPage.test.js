@@ -537,17 +537,18 @@ describe('SettingsPage - showExportOptionsModal', () => {
             includeAccounts: true,
             includeDebts: true,
             includeCategories: true,
+            returnBlob: true,
         })
         expectToast()
     })
 
-    it('匯出失敗顯示錯誤 toast 且 modal 不關閉', async () => {
+    it('匯出失敗顯示錯誤 toast（選項框先關閉，改由分享面板接手）', async () => {
         dataService.exportData.mockRejectedValueOnce(new Error('boom'))
         await page.showExportOptionsModal()
         document.getElementById('confirm-export-btn').click()
         await flush()
-        expect(showToast).toHaveBeenCalledWith('資料匯出失敗', 'error')
-        expect(document.getElementById('export-options-modal')).not.toBeNull()
+        expect(showToast).toHaveBeenCalledWith('備份失敗', 'error')
+        expect(document.getElementById('export-options-modal')).toBeNull()
     })
 
     it('取消按鈕與背景點擊皆關閉 modal 且不匯出', async () => {

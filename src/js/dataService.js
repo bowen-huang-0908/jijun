@@ -1867,6 +1867,8 @@ class DataService {
             includeAccounts = true,
             includeDebts = true,
             includeCategories = true,
+            // true：不觸發下載，回傳 { blob, filename } 供分享面板（儲存到 iCloud）使用
+            returnBlob = false,
         } = options
 
         try {
@@ -2023,10 +2025,13 @@ class DataService {
             const blob = new Blob([JSON.stringify(exportData, null, 2)], {
                 type: 'application/json',
             })
+            const filename = `記帳資料_${formatDateToString(new Date())}.json`
+            if (returnBlob) return { blob, filename }
+
             const url = URL.createObjectURL(blob)
             const a = document.createElement('a')
             a.href = url
-            a.download = `記帳資料_${formatDateToString(new Date())}.json`
+            a.download = filename
             document.body.appendChild(a)
             a.click()
             document.body.removeChild(a)
