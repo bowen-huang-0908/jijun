@@ -119,7 +119,7 @@ export class CalendarCashFlow {
         }
 
         this.container.innerHTML = `
-            <div class="bg-wabi-surface rounded-xl border border-wabi-border overflow-hidden">
+            <div class="bg-wabi-surface rounded-3xl border border-wabi-border overflow-hidden">
                 <!-- Month Nav -->
                 <div class="flex items-center justify-between px-3 py-2 border-b border-wabi-border/50">
                     <button id="cal-prev-btn" class="size-8 flex items-center justify-center rounded-full hover:bg-wabi-accent/10 text-wabi-text-secondary transition-colors">
@@ -464,7 +464,7 @@ export class CalendarCashFlow {
 
         modalContainer.innerHTML = `
             <div id="cal-details-modal" class="fixed inset-0 bg-black/40 z-50 flex items-end sm:items-center justify-center p-0 sm:p-4 animate-fade-in">
-                <div class="bg-wabi-surface w-full sm:max-w-md rounded-t-2xl sm:rounded-2xl max-h-[80vh] flex flex-col shadow-xl overflow-hidden animate-slide-up">
+                <div class="bg-wabi-surface w-full sm:max-w-md rounded-t-[38px] sm:rounded-3xl max-h-[80vh] flex flex-col shadow-xl overflow-hidden animate-slide-up">
                     <div class="flex items-center justify-between px-4 py-3 border-b border-wabi-border shrink-0">
                         <h3 class="text-base font-semibold text-wabi-primary">${escapeHTML(formattedDateTitle)}</h3>
                         <button id="cal-modal-close" class="size-7 flex items-center justify-center rounded-full hover:bg-wabi-border/40 text-wabi-text-secondary transition-colors">

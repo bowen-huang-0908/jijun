@@ -35,26 +35,26 @@ export class RecordsPage {
                 <!-- Search Bar -->
                 <div class="mb-4 relative">
                     <i class="fa-solid fa-search absolute left-3 top-1/2 transform -translate-y-1/2 text-wabi-text-secondary"></i>
-                    <input type="text" id="records-search-input" class="w-full pl-10 pr-10 py-2 bg-wabi-surface border border-wabi-border rounded-lg outline-none focus:ring-2 focus:ring-wabi-primary transition-all text-wabi-text-primary text-sm placeholder-gray-400" placeholder="搜尋紀錄備註或金額...">
+                    <input type="text" id="records-search-input" class="w-full pl-10 pr-10 py-2 bg-wabi-surface border border-wabi-border rounded-full outline-none focus:ring-2 focus:ring-wabi-primary transition-all text-wabi-text-primary text-sm placeholder-gray-400" placeholder="搜尋紀錄備註或金額...">
                     <button id="records-clear-search-btn" class="hidden absolute right-3 top-1/2 transform -translate-y-1/2 text-wabi-text-secondary hover:text-wabi-primary p-1 focus:outline-none transition-colors" aria-label="清空搜尋">
                         <i class="fa-solid fa-xmark"></i>
                     </button>
                 </div>
 
                 <!-- Period Filter (Date Filter) - New Row -->
-                <div id="records-period-filter" class="flex h-10 w-full items-center justify-center rounded-lg bg-gray-200/50 p-1 mb-4">
-                    <button data-period="week" class="period-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium text-wabi-text-secondary">週</button>
-                    <button data-period="month" class="period-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">月</button>
-                    <button data-period="year" class="period-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium text-wabi-text-secondary">年</button>
-                    <button data-period="custom" class="period-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium text-wabi-text-secondary">自訂</button>
+                <div id="records-period-filter" class="flex h-10 w-full items-center justify-center rounded-full bg-gray-200/50 p-1 mb-4">
+                    <button data-period="week" class="period-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium text-wabi-text-secondary">週</button>
+                    <button data-period="month" class="period-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">月</button>
+                    <button data-period="year" class="period-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium text-wabi-text-secondary">年</button>
+                    <button data-period="custom" class="period-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium text-wabi-text-secondary">自訂</button>
                 </div>
 
                 <!-- Type & Category Filters -->
                 <div class="flex gap-2 py-2 overflow-x-auto">
-                    <div id="records-type-filter" class="flex items-center justify-center rounded-lg bg-gray-200/50 p-1">
-                        <button data-type="all" class="type-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">全部</button>
-                        <button data-type="expense" class="type-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium text-wabi-text-secondary">支出</button>
-                        <button data-type="income" class="type-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium text-wabi-text-secondary">收入</button>
+                    <div id="records-type-filter" class="flex items-center justify-center rounded-full bg-gray-200/50 p-1">
+                        <button data-type="all" class="type-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">全部</button>
+                        <button data-type="expense" class="type-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium text-wabi-text-secondary">支出</button>
+                        <button data-type="income" class="type-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium text-wabi-text-secondary">收入</button>
                     </div>
                     <button id="records-category-filter-btn" class="h-9 shrink-0 flex items-center justify-center gap-x-1.5 rounded-full bg-wabi-surface px-4 border border-wabi-border">
                         <p class="text-wabi-text-primary text-sm font-medium leading-normal">類別</p>
@@ -72,15 +72,15 @@ export class RecordsPage {
 
                 <!-- Summary Cards -->
                 <div class="grid grid-cols-3 gap-3 my-4">
-                    <div class="bg-wabi-surface p-3 rounded-lg shadow-sm border border-wabi-border text-center">
+                    <div class="bg-wabi-surface p-3 rounded-[22px] shadow-sm border border-wabi-border text-center">
                         <div class="text-sm text-wabi-text-secondary">筆數</div>
                         <div id="record-count" class="text-lg font-bold text-wabi-primary">0</div>
                     </div>
-                    <div class="bg-wabi-surface p-3 rounded-lg shadow-sm border border-wabi-border text-center">
+                    <div class="bg-wabi-surface p-3 rounded-[22px] shadow-sm border border-wabi-border text-center">
                         <div class="text-sm text-wabi-income">收入</div>
                         <div id="total-income" class="text-lg font-bold text-wabi-income">$0</div>
                     </div>
-                    <div class="bg-wabi-surface p-3 rounded-lg shadow-sm border border-wabi-border text-center">
+                    <div class="bg-wabi-surface p-3 rounded-[22px] shadow-sm border border-wabi-border text-center">
                         <div class="text-sm text-wabi-expense">支出</div>
                         <div id="total-expense" class="text-lg font-bold text-wabi-expense">$0</div>
                     </div>

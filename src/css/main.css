@@ -1885,3 +1885,8 @@ body.is-typing-item #bottom-nav {
         border-radius: 38px 38px 0 0;
     }
 }
+
+/* ---------- 明細／統計：iOS 26 圓角（清單群組 26） ---------- */
+#records-list-container .ios-group {
+    border-radius: 26px;
+}

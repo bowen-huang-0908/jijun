@@ -1326,7 +1326,7 @@ export class RecordsListManager {
             }
 
             return `
-                <label class="flex items-center justify-between p-3 bg-wabi-surface rounded-lg border border-wabi-border hover:border-wabi-primary/40 cursor-pointer transition-colors">
+                <label class="flex items-center justify-between p-3 bg-wabi-surface rounded-2xl border border-wabi-border hover:border-wabi-primary/40 cursor-pointer transition-colors">
                     <div class="flex items-center min-w-0">
                         <input type="checkbox" data-cat-key="${catKey}" data-cat-id="${catId}" data-cat-type="${type}" class="h-5 w-5 rounded text-wabi-primary focus:ring-wabi-primary/50 shrink-0" ${isChecked ? 'checked' : ''}>
                         <span class="ml-3 text-wabi-text-primary text-sm font-medium truncate">${escapeHTML(displayName)}</span>
@@ -1387,7 +1387,7 @@ export class RecordsListManager {
 
         const modalHtml = `
             <div id="category-filter-modal" class="fixed inset-0 bg-black/50 z-50 flex justify-center items-end animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="cat-filter-title">
-                <div class="bg-wabi-bg w-full max-w-lg rounded-t-2xl p-4 flex flex-col max-h-[80vh] animate-slide-up">
+                <div class="bg-wabi-bg w-full max-w-lg rounded-t-[38px] p-5 flex flex-col max-h-[80vh] animate-slide-up">
                     <div class="flex items-center justify-between mb-4">
                         <button id="toggle-all-cat-btn" class="text-xs font-medium text-wabi-primary hover:underline">全選 / 取消全選</button>
                         <h3 id="cat-filter-title" class="text-lg font-bold text-wabi-primary text-center">${escapeHTML(modalTitle)}</h3>
@@ -1397,8 +1397,8 @@ export class RecordsListManager {
                         ${bodyHtml}
                     </div>
                     <div class="flex gap-2 mt-auto pt-2 border-t border-wabi-border">
-                        <button id="apply-cat-filter" class="flex-1 py-3 bg-wabi-accent text-wabi-primary font-bold rounded-lg hover:bg-wabi-accent/90 transition-colors">套用</button>
-                        <button id="close-cat-modal" class="flex-1 py-3 bg-wabi-border text-wabi-text-primary rounded-lg hover:bg-wabi-border/80 transition-colors">關閉</button>
+                        <button id="apply-cat-filter" class="flex-1 py-3 bg-wabi-accent text-wabi-primary font-bold rounded-full hover:bg-wabi-accent/90 transition-colors">套用</button>
+                        <button id="close-cat-modal" class="flex-1 py-3 bg-wabi-border text-wabi-text-primary rounded-full hover:bg-wabi-border/80 transition-colors">關閉</button>
                     </div>
                 </div>
             </div>
@@ -1465,7 +1465,7 @@ export class RecordsListManager {
     showAccountFilterModal() {
         const modalHtml = `
             <div id="account-filter-modal" class="fixed inset-0 bg-black/50 z-50 flex justify-center items-end animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="acc-filter-title">
-                <div class="bg-wabi-bg w-full max-w-lg rounded-t-2xl p-4 flex flex-col max-h-[80vh] animate-slide-up">
+                <div class="bg-wabi-bg w-full max-w-lg rounded-t-[38px] p-5 flex flex-col max-h-[80vh] animate-slide-up">
                     <h3 id="acc-filter-title" class="text-lg font-bold text-wabi-primary text-center mb-4">篩選帳戶</h3>
                     <div class="overflow-y-auto space-y-2 mb-4">
                         ${this.accounts
@@ -1474,7 +1474,7 @@ export class RecordsListManager {
                                     String(account.id)
                                 )
                                 return `
-                                <label class="flex items-center justify-between p-3 bg-wabi-surface rounded-lg border border-wabi-border">
+                                <label class="flex items-center justify-between p-3 bg-wabi-surface rounded-2xl border border-wabi-border">
                                     <div class="flex items-center">
                                         <input type="checkbox" data-acc-id="${account.id}" class="h-5 w-5 rounded text-wabi-primary focus:ring-wabi-primary/50" ${isChecked ? 'checked' : ''}>
                                         <span class="ml-3 text-wabi-text-primary">${escapeHTML(account.name)}</span>
@@ -1485,8 +1485,8 @@ export class RecordsListManager {
                             .join('')}
                     </div>
                     <div class="flex gap-2 mt-auto pt-2 border-t border-wabi-border">
-                        <button id="apply-acc-filter" class="flex-1 py-3 bg-wabi-accent text-wabi-primary font-bold rounded-lg">套用</button>
-                        <button id="close-acc-modal" class="flex-1 py-3 bg-wabi-border text-wabi-text-primary rounded-lg">關閉</button>
+                        <button id="apply-acc-filter" class="flex-1 py-3 bg-wabi-accent text-wabi-primary font-bold rounded-full">套用</button>
+                        <button id="close-acc-modal" class="flex-1 py-3 bg-wabi-border text-wabi-text-primary rounded-full">關閉</button>
                     </div>
                 </div>
             </div>
@@ -1555,7 +1555,7 @@ export class RecordsListManager {
                     : '多帳戶模式下顯示帳戶'
                 : def.hint
             return `
-            <label class="flex items-start justify-between gap-3 p-3 bg-wabi-surface rounded-lg border border-wabi-border ${disabled ? 'opacity-50' : ''}">
+            <label class="flex items-start justify-between gap-3 p-3 bg-wabi-surface rounded-2xl border border-wabi-border ${disabled ? 'opacity-50' : ''}">
                 <div class="flex items-start gap-3">
                     <input type="checkbox" data-field-id="${def.id}" class="h-5 w-5 mt-0.5 rounded text-wabi-primary focus:ring-wabi-primary/50" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
                     <div>
@@ -1569,15 +1569,15 @@ export class RecordsListManager {
 
         const modalHtml = `
             <div id="fields-modal" class="fixed inset-0 bg-black/50 z-50 flex justify-center items-end" role="dialog" aria-modal="true" aria-labelledby="fields-modal-title">
-                <div class="bg-wabi-bg w-full max-w-lg rounded-t-2xl p-4 flex flex-col max-h-[80vh]">
+                <div class="bg-wabi-bg w-full max-w-lg rounded-t-[38px] p-5 flex flex-col max-h-[80vh]">
                     <h3 id="fields-modal-title" class="text-lg font-bold text-wabi-primary text-center">顯示欄位</h3>
                     <p class="text-xs text-wabi-text-secondary text-center mb-4">選擇明細頁每筆紀錄要顯示的資訊（分類與金額永遠顯示）</p>
                     <div class="overflow-y-auto space-y-2 mb-4">
                         ${rowsHtml}
                     </div>
                     <div class="flex gap-2 mt-auto pt-2 border-t border-wabi-border">
-                        <button id="apply-fields-btn" class="flex-1 py-3 bg-wabi-accent text-wabi-primary font-bold rounded-lg">套用</button>
-                        <button id="close-fields-modal" class="flex-1 py-3 bg-wabi-border text-wabi-text-primary rounded-lg">關閉</button>
+                        <button id="apply-fields-btn" class="flex-1 py-3 bg-wabi-accent text-wabi-primary font-bold rounded-full">套用</button>
+                        <button id="close-fields-modal" class="flex-1 py-3 bg-wabi-border text-wabi-text-primary rounded-full">關閉</button>
                     </div>
                 </div>
             </div>

@@ -78,7 +78,7 @@ export class StatisticsManager {
 
                         <label for="stats-account-filter" class="text-sm text-wabi-text-secondary">帳戶</label>
 
-                        <select id="stats-account-filter" class="w-full mt-1 p-2 rounded-lg border-wabi-border bg-wabi-surface focus:ring-wabi-accent focus:border-wabi-accent">
+                        <select id="stats-account-filter" class="w-full mt-1 py-2 px-4 rounded-full border-wabi-border bg-wabi-surface focus:ring-wabi-accent focus:border-wabi-accent">
 
                             <option value="all">所有帳戶</option>
 
@@ -103,7 +103,7 @@ export class StatisticsManager {
                 ? `
                     <div class="mb-4">
                         <label for="stats-contact-filter" class="text-sm text-wabi-text-secondary">對象</label>
-                        <select id="stats-contact-filter" class="w-full mt-1 p-2 rounded-lg border-wabi-border bg-wabi-surface focus:ring-wabi-accent focus:border-wabi-accent">
+                        <select id="stats-contact-filter" class="w-full mt-1 py-2 px-4 rounded-full border-wabi-border bg-wabi-surface focus:ring-wabi-accent focus:border-wabi-accent">
                             <option value="all">所有對象</option>
                             ${contactFilterOptions}
                         </select>
@@ -123,35 +123,35 @@ export class StatisticsManager {
         
 
                             <!-- Time Range Selector -->
-            <div class="flex h-10 w-full items-center justify-center rounded-lg bg-gray-200/50 p-1 mb-6">
-                <button data-period="week" class="period-btn flex-1 h-full rounded-md px-2 text-sm font-medium text-wabi-text-secondary">週</button>
-                <button data-period="month" class="period-btn flex-1 h-full rounded-md px-2 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">月</button>
-                <button data-period="year" class="period-btn flex-1 h-full rounded-md px-2 text-sm font-medium text-wabi-text-secondary">年</button>
-                <button data-period="custom" class="period-btn flex-1 h-full rounded-md px-2 text-sm font-medium text-wabi-text-secondary">自訂</button>
+            <div class="flex h-10 w-full items-center justify-center rounded-full bg-gray-200/50 p-1 mb-6">
+                <button data-period="week" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">週</button>
+                <button data-period="month" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">月</button>
+                <button data-period="year" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">年</button>
+                <button data-period="custom" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">自訂</button>
             </div>
 
             <!-- Key Metric Cards -->
             <div class="grid grid-cols-2 gap-4 mb-8">
-                <div class="flex flex-col gap-1 rounded-xl bg-wabi-surface p-4 shadow-sm border border-wabi-border">
+                <div class="flex flex-col gap-1 rounded-3xl bg-wabi-surface p-4 shadow-sm border border-wabi-border">
                     <p class="text-sm font-medium text-wabi-text-secondary">總收入</p>
                     <p id="stats-total-income" class="text-xl font-bold tracking-tight text-wabi-income">$0</p>
                 </div>
-                <div class="flex flex-col gap-1 rounded-xl bg-wabi-surface p-4 shadow-sm border border-wabi-border">
+                <div class="flex flex-col gap-1 rounded-3xl bg-wabi-surface p-4 shadow-sm border border-wabi-border">
                     <p class="text-sm font-medium text-wabi-text-secondary">總支出</p>
                     <p id="stats-total-expense" class="text-xl font-bold tracking-tight text-wabi-expense">$0</p>
                 </div>
-                <div class="col-span-2 flex flex-col gap-1 rounded-xl bg-wabi-surface p-4 shadow-sm border border-wabi-border">
+                <div class="col-span-2 flex flex-col gap-1 rounded-3xl bg-wabi-surface p-4 shadow-sm border border-wabi-border">
                     <p class="text-sm font-medium text-wabi-text-secondary">結餘</p>
                     <p id="stats-net-balance" class="text-2xl font-bold tracking-tight text-wabi-primary">$0</p>
                 </div>
-                <div id="stats-account-balance-card" class="col-span-2 flex flex-col gap-1 rounded-xl bg-wabi-surface p-4 shadow-sm border border-wabi-border hidden">
+                <div id="stats-account-balance-card" class="col-span-2 flex flex-col gap-1 rounded-3xl bg-wabi-surface p-4 shadow-sm border border-wabi-border hidden">
                     <p class="text-sm font-medium text-wabi-text-secondary">帳戶餘額</p>
                     <p id="stats-account-balance" class="text-2xl font-bold tracking-tight text-wabi-primary">$0</p>
                 </div>
             </div>
 
             <!-- Donut Chart: Expense Distribution -->
-            <div class="rounded-xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
+            <div class="rounded-3xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
                 <h2 class="text-base font-bold mb-4 text-wabi-primary">支出分佈</h2>
                 <div id="stats-expense-donut-container" class="flex flex-col items-center gap-6 sm:flex-row">
                     <!-- Chart will be rendered here -->
@@ -159,7 +159,7 @@ export class StatisticsManager {
             </div>
 
             <!-- Donut Chart: Income Distribution -->
-            <div class="mb-8 rounded-xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border">
+            <div class="mb-8 rounded-3xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border">
                 <h2 class="text-base font-bold mb-4 text-wabi-primary">收入分佈</h2>
                 <div id="stats-income-donut-container" class="flex flex-col items-center gap-6 sm:flex-row">
                     <!-- Chart will be rendered here -->
@@ -167,7 +167,7 @@ export class StatisticsManager {
             </div>
 
             <!-- Line Chart: Income/Expense Trend -->
-            <div class="rounded-xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
+            <div class="rounded-3xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
                 <h2 class="text-base font-bold mb-4 text-wabi-primary">收支趨勢</h2>
                 <div class="relative h-48 w-full">
                     <canvas id="stats-trend-chart"></canvas>
@@ -175,7 +175,7 @@ export class StatisticsManager {
             </div>
 
             <!-- Heatmap: Annual Expense Activity -->
-            <div class="rounded-xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
+            <div class="rounded-3xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
                 <h2 class="text-base font-bold mb-4 text-wabi-primary flex items-center gap-2">
                     <i class="fa-solid fa-fire text-orange-500"></i> 年度消費熱力圖
                 </h2>
@@ -197,7 +197,7 @@ export class StatisticsManager {
             </div>
 
             <!-- Top Expenses List (New) -->
-            <div class="rounded-xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
+            <div class="rounded-3xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
                 <h2 class="text-base font-bold mb-4 text-wabi-primary flex items-center gap-2">
                     <i class="fa-solid fa-ranking-star text-yellow-500"></i> 鉅額消費排行 (Top 5)
                 </h2>
@@ -389,7 +389,7 @@ export class StatisticsManager {
                 const icon = getSafeIconClass(category ? category.icon : null, 'fa-solid fa-question')
 
                 return `
-                <div class="flex items-center justify-between p-3 rounded-lg bg-wabi-bg border border-wabi-border">
+                <div class="flex items-center justify-between p-3 rounded-2xl bg-wabi-bg border border-wabi-border">
                     <div class="flex items-center gap-3">
                         <div class="flex size-8 items-center justify-center rounded-full bg-wabi-expense/20 text-wabi-expense font-bold text-xs">
                              ${index + 1}
