@@ -30,6 +30,7 @@ const CORE_URLS = [
     '/manifest.json',
     '/icon/icon.png',
     '/icon/icon-512.png',
+    '/icon/apple-touch-icon.png',
     '/widgets/template.json',
     '/widgets/data.json',
 ]
