@@ -504,3 +504,30 @@ describe('RecordsListManager — 欄位管理器渲染 XSS 防護', () => {
         manager.destroy()
     })
 })
+
+describe('RecordsListManager — 各天支出小計', () => {
+    it('日期標題右側顯示當天支出總額，收入不計入，無支出的日子不顯示', async () => {
+        const base = { debtId: null, amortizationId: null, description: '' }
+        const records = [
+            { ...base, id: 1, type: 'expense', category: 'food', amount: 120, date: '2026-06-15' },
+            { ...base, id: 2, type: 'expense', category: 'food', amount: 80, date: '2026-06-15' },
+            { ...base, id: 3, type: 'income', category: 'salary', amount: 5000, date: '2026-06-15' },
+            { ...base, id: 4, type: 'income', category: 'salary', amount: 300, date: '2026-06-14' },
+        ]
+        sessionStorage.clear()
+        const container = createDOMContainer()
+        const dataService = createMockDataService()
+        dataService.getRecords.mockResolvedValueOnce(records)
+        const manager = new RecordsListManager(
+            dataService,
+            basicCategoryManager(),
+            container
+        )
+        await manager.init()
+        const totals = [
+            ...container.querySelectorAll('#records-list-container .day-expense-total'),
+        ].map(el => el.textContent)
+        expect(totals).toEqual(['$200'])
+        manager.destroy()
+    })
+})

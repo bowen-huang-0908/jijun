@@ -851,11 +851,17 @@ export class RecordsListManager {
                 const effectiveAmount = calculateEffectiveRecordAmount(r, debt, { isGroupSettled })
 
                 if (r.type === 'income') acc.income += effectiveAmount
-                else acc.expense += effectiveAmount
+                else {
+                    acc.expense += effectiveAmount
+                    // 各天支出小計（與上方「支出」同一套計算規則，加總即等於總支出）
+                    acc.expenseByDate[r.date] =
+                        (acc.expenseByDate[r.date] || 0) + effectiveAmount
+                }
                 return acc
             },
-            { income: 0, expense: 0 }
+            { income: 0, expense: 0, expenseByDate: {} }
         )
+        this.dailyExpense = summary.expenseByDate
 
         this.container.querySelector('#total-income').textContent =
             formatCurrency(summary.income)
@@ -919,7 +925,8 @@ export class RecordsListManager {
                 }, {})
 
                 // iOS inset grouped：日期為分組標題，當天紀錄放在同一張圓角卡片內
-                const dateHeader = `<h3 class="ios-section-header pt-5">${formatDate(date, 'long')}</h3>`
+                const dayExpense = this.dailyExpense?.[date] || 0
+                const dateHeader = `<h3 class="ios-section-header pt-5 flex items-baseline justify-between gap-3"><span>${formatDate(date, 'long')}</span>${dayExpense > 0 ? `<span class="day-expense-total ios-tabular shrink-0">${formatCurrency(dayExpense)}</span>` : ''}</h3>`
 
                 // Render group blocks
                 let groupsHtml = ''
