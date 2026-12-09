@@ -11,6 +11,8 @@ import {
 import { THEME_MODES } from '../themeManager.js'
 import { setupLargeTitle } from '../iosNavBar.js'
 import { backupWithUI, getLastBackupAt, formatLastBackup } from '../backupService.js'
+import { isEncryptedBackup, decryptBackup, getCloudConfig } from '../cloudBackup.js'
+import { showCloudBackupModal, cloudBackupSubtitle, promptPassphrase } from '../cloudBackupModal.js'
 
 export class SettingsPage {
     constructor(app) {
@@ -140,6 +142,7 @@ export class SettingsPage {
                     <h3 class="ios-section-header pt-4">資料管理</h3>
                     <div class="ios-group bg-wabi-surface">
                         ${this.createSettingItem('fa-solid fa-cloud-arrow-up', '立即備份到 iCloud', 'backup-now-btn', `上次備份：${formatLastBackup(getLastBackupAt())}・選「儲存到檔案」`, C.blue)}
+                        ${this.createSettingItem('fa-solid fa-server', '自動備份到 Cloudflare', 'cloud-backup-btn', cloudBackupSubtitle(), C.orange)}
                         ${this.createSettingItem('fa-solid fa-book-bookmark', '帳本管理', 'manage-ledgers-btn', '切換、建立或管理多人共用帳本', C.orange)}
                         ${this.createSettingItem('fa-solid fa-cloud', '雲端備份&同步', 'cloud-sync-btn', 'Google Drive 與自架伺服器同步設定', C.cyan)}
                         ${this.createSettingItem('fa-solid fa-download', '匯出資料', 'export-data-btn', '備份收支紀錄與帳戶設定為 JSON', C.green)}
@@ -353,6 +356,68 @@ export class SettingsPage {
         `.trim()
     }
 
+    /** 加密備份檔（jijun-encrypted-backup）→ 詢問密碼並解密；一般 JSON 原樣回傳；取消回傳 null */
+    async decryptIfNeeded(file) {
+        let text
+        try {
+            text = await file.text()
+        } catch {
+            return file
+        }
+        if (!isEncryptedBackup(text)) return file
+        const saved = getCloudConfig().passphrase
+        if (saved) {
+            try {
+                return new File([await decryptBackup(text, saved)], file.name, { type: 'application/json' })
+            } catch {
+                // 存的密碼不對，改問使用者
+            }
+        }
+        for (;;) {
+            const pass = await promptPassphrase()
+            if (!pass) return null
+            try {
+                return new File([await decryptBackup(text, pass)], file.name, { type: 'application/json' })
+            } catch (e) {
+                showToast(e.message || '解密失敗', 'error')
+            }
+        }
+    }
+
+    /** 以檔案覆蓋匯入（呼叫前需已確認） */
+    async importFromFile(file) {
+        const progressModal = showProgressModal(
+            '匯入資料',
+            '正在準備匯入...'
+        )
+        try {
+            const result = await this.app.dataService.importData(file, {
+                skipConfirm: true,
+                onProgress: (percent, message) => {
+                    progressModal.update(percent, message)
+                },
+            })
+            if (result && result.success) {
+                progressModal.update(95, '正在重新載入資料...')
+                await this.app.reloadAppData()
+                progressModal.update(100, '資料匯入完成！')
+                setTimeout(() => {
+                    progressModal.close(() => {
+                        showToast('資料已成功匯入！正在重整...', 'success')
+                        setTimeout(() => window.location.reload(), 300)
+                    })
+                }, 500)
+            } else {
+                progressModal.close()
+                showToast(result?.message || '資料匯入取消或失敗', 'error')
+            }
+        } catch (error) {
+            progressModal.close()
+            console.error('匯入失敗:', error)
+            showToast('資料匯入失敗', 'error')
+        }
+    }
+
     async setupSettingsPageListeners() {
         document
             .getElementById('backup-now-btn')
@@ -379,46 +444,28 @@ export class SettingsPage {
             })
 
         importFileInput.addEventListener('change', async event => {
-            const file = event.target.files[0]
+            let file = event.target.files[0]
+            importFileInput.value = '' // Reset input
             if (!file) return
-
+            file = await this.decryptIfNeeded(file)
+            if (!file) return
             this.showConfirmModal(
                 '匯入資料將會覆蓋所有現有紀錄，確定要繼續嗎？',
-                async () => {
-                    const progressModal = showProgressModal(
-                        '匯入資料',
-                        '正在準備匯入...'
-                    )
-                    try {
-                        const result = await this.app.dataService.importData(file, {
-                            skipConfirm: true,
-                            onProgress: (percent, message) => {
-                                progressModal.update(percent, message)
-                            },
-                        })
-                        if (result && result.success) {
-                            progressModal.update(95, '正在重新載入資料...')
-                            await this.app.reloadAppData()
-                            progressModal.update(100, '資料匯入完成！')
-                            setTimeout(() => {
-                                progressModal.close(() => {
-                                    showToast('資料已成功匯入！正在重整...', 'success')
-                                    setTimeout(() => window.location.reload(), 300)
-                                })
-                            }, 500)
-                        } else {
-                            progressModal.close()
-                            showToast(result?.message || '資料匯入取消或失敗', 'error')
-                        }
-                    } catch (error) {
-                        progressModal.close()
-                        console.error('匯入失敗:', error)
-                        showToast('資料匯入失敗', 'error')
-                    }
-                }
+                () => this.importFromFile(file)
             )
-            importFileInput.value = '' // Reset input
         })
+
+        document
+            .getElementById('cloud-backup-btn')
+            ?.addEventListener('click', () => {
+                showCloudBackupModal(this.app.dataService, {
+                    importFile: file => this.importFromFile(file),
+                    onChange: () => {
+                        const sub = document.querySelector('#cloud-backup-btn .ios-settings-subtitle')
+                        if (sub) sub.textContent = cloudBackupSubtitle()
+                    },
+                })
+            })
 
         document
             .getElementById('check-update-btn')

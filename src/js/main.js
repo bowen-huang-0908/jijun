@@ -1,4 +1,5 @@
 import { navigateTo } from './navigation.js'
+import { setupCloudAutoBackup } from './cloudBackup.js'
 import DataService from './dataService.js'
 import {
     formatDateToString,
@@ -169,6 +170,9 @@ export class EasyAccountingApp {
                 console.error('部分核心服務初始化失敗:', r.reason)
             }
         }
+
+        // 自動雲端備份（未設定時不做任何事）
+        this._stopCloudBackup = setupCloudAutoBackup(this.dataService)
 
         try {
             const advancedModeSetting = await this.dataService.getSetting(
