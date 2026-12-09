@@ -191,12 +191,8 @@ export class AddPage {
             ? !!calculatorModeSetting.value
             : true
 
-        // 鍵盤佈局：計算機排列（789 在上、123 在下）
-        // 計算機模式 5 欄：數字 3 欄 + 運算符（÷ × − + 由上而下）+ 功能鍵
-        // 新增模式右下為「再記」「儲存」；編輯模式為跨兩列的「更新」
-        const keypadGridCols = calculatorModeEnabled
-            ? 'grid-cols-5'
-            : 'grid-cols-4'
+        // 鍵盤佈局：參考 iPhone 計算機的 4 欄排列（AC ⌫ 00 ÷ / 789× / 456− / 123+ / 再記 0 . 儲存）
+        const keypadGridCols = 'grid-cols-4'
         const keypadKeys = AddPage.buildKeypadKeys({ calculatorModeEnabled, isEditMode })
 
         // Use a fixed container to ensure perfect pinning to the viewport (considering bottom nav on mobile)
@@ -210,7 +206,15 @@ export class AddPage {
                             <button id="add-page-close-btn" class="flex size-12 shrink-0 items-center justify-center">
                                 <i class="fa-solid fa-xmark text-2xl text-wabi-text-primary"></i>
                             </button>
-                            <h2 class="text-[17px] font-semibold flex-1 text-center">${isEditMode ? '編輯紀錄' : '新增紀錄'}</h2>
+                            <h2 class="sr-only">${isEditMode ? '編輯紀錄' : '新增紀錄'}</h2>
+                            <div class="flex-1 flex justify-center">
+                                <label class="add-date-pill relative" aria-label="日期">
+                                    <i class="fa-solid fa-calendar-days"></i>
+                                    <span id="add-date-display" class="ios-tabular">${formatDate(formatDateToString(new Date()), 'short')}</span>
+                                    <i class="fa-solid fa-chevron-down add-date-pill__chevron"></i>
+                                    <input type="date" id="add-date-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
+                                </label>
+                            </div>
                             <div class="flex items-center gap-2">
                                 ${
                                     showDebtBtn
@@ -416,12 +420,7 @@ export class AddPage {
                         <div id="quick-select-container" class="w-3/4 grow hidden"></div>
                     </div>
 
-                    <div id="add-item-row" class="flex items-center px-4 py-2 gap-2">
-                        <label class="add-field add-date-field relative shrink-0 min-w-[104px] justify-center gap-2 px-4">
-                            <i class="fa-solid fa-calendar-days text-wabi-text-secondary"></i>
-                            <span id="add-date-display" class="font-medium ios-tabular">${formatDate(formatDateToString(new Date()), 'short')}</span>
-                            <input type="date" id="add-date-input" class="absolute inset-0 w-full h-full opacity-0 cursor-pointer">
-                        </label>
+                    <div id="add-item-row" class="flex items-center px-4 py-2">
                         <input id="add-note-input" class="add-field flex-1 min-w-0 px-4 placeholder:text-wabi-text-secondary focus:border-wabi-primary focus:ring-wabi-primary" placeholder="項目" aria-label="項目" type="text"/>
                     </div>
                     <div id="keypad-grid" class="${keypadGridCols} gap-px bg-wabi-keypad/80">
@@ -1582,8 +1581,8 @@ export class AddPage {
                 saveBtn.classList.remove('bg-wabi-accent', 'text-wabi-primary')
                 saveBtn.classList.add('bg-amber-500', 'text-white')
             } else {
-                // 正常狀態：顯示儲存
-                saveBtn.innerHTML = '<span class="font-bold">儲存</span>'
+                // 正常狀態：新增顯示「儲存」、編輯顯示「更新」
+                saveBtn.innerHTML = `<span class="font-bold">${isEditMode ? '更新' : '儲存'}</span>`
                 saveBtn.classList.remove('bg-amber-500', 'text-white')
                 saveBtn.classList.add('bg-wabi-accent', 'text-wabi-primary')
             }
@@ -1602,7 +1601,7 @@ export class AddPage {
             if (selectedAccount) {
                 accountSelectorContainer.innerHTML = `
                     <label class="text-sm text-wabi-text-secondary">帳戶</label>
-                    <button id="account-selector-btn" class="w-full flex items-center justify-between bg-wabi-surface py-1 px-2 mt-1 rounded-lg border border-wabi-border">
+                    <button id="account-selector-btn" class="w-full flex items-center justify-between bg-wabi-surface py-1 px-3 mt-1 rounded-full border border-wabi-border">
                         <div class="flex items-center gap-3 truncate">
                             <i class="${getSafeIconClass(selectedAccount.icon, 'fa-solid fa-wallet')} text-lg"></i>
                             <span class="font-medium">${escapeHTML(selectedAccount.name)}</span>
@@ -2741,7 +2740,7 @@ export class AddPage {
                 getAmountDisplay: () => amountDisplay,
                 getNoteInput: () => noteInput,
                 getDateInput: () => document.getElementById('add-date-input'),
-                getDateDisplay: () => document.getElementById('date-display'),
+                getDateDisplay: () => document.getElementById('add-date-display'),
                 setSelectedCategory: (catId) => { selectedCategory = catId },
                 setSelectedAccount: (accId) => { selectedAccountId = accId },
                 setCurrentType: (type) => { currentType = type },
@@ -2799,17 +2798,20 @@ export class AddPage {
      * @returns {string[]}
      */
     static buildKeypadKeys({ calculatorModeEnabled = true, isEditMode = false } = {}) {
-        // 新增：右下兩格「再記」「儲存」；編輯：「更新」跨兩列（最後一列少一格）
-        const tail = isEditMode ? ['save'] : ['again']
-        const last = isEditMode ? [] : ['save']
         if (calculatorModeEnabled) {
+            // iPhone 計算機 4 欄：功能列在上、運算符在右欄、儲存在右下（=的位置）
+            // 新增：左下「再記」；編輯：沒有再記，0 跨兩欄
             return [
-                '7', '8', '9', '÷', 'backspace',
-                '4', '5', '6', '×', 'ac',
-                '1', '2', '3', '-', ...tail,
-                '00', '0', '.', '+', ...last,
+                'ac', 'backspace', '00', '÷',
+                '7', '8', '9', '×',
+                '4', '5', '6', '-',
+                '1', '2', '3', '+',
+                ...(isEditMode ? ['0', '.', 'save'] : ['again', '0', '.', 'save']),
             ]
         }
+        // 一般模式：新增右下兩格「再記」「儲存」；編輯「更新」跨兩列
+        const tail = isEditMode ? ['save'] : ['again']
+        const last = isEditMode ? [] : ['save']
         return [
             '7', '8', '9', 'backspace',
             '4', '5', '6', 'ac',
@@ -2834,7 +2836,7 @@ export class AddPage {
         let specialClasses
         if (key === 'save') {
             // 編輯模式「更新」跨 2 行；新增模式與「再記」各佔一格；計算機模式下會有動態樣式切換
-            specialClasses = `${isEditMode ? 'row-span-2 ' : ''}bg-wabi-accent text-wabi-primary flex items-center justify-center text-lg`
+            specialClasses = `${isEditMode && !calculatorModeEnabled ? 'row-span-2 ' : ''}bg-wabi-accent text-wabi-primary flex items-center justify-center text-lg`
         } else if (key === 'again') {
             specialClasses = 'keypad-again flex items-center justify-center text-lg'
         } else if (
@@ -2848,6 +2850,9 @@ export class AddPage {
             specialClasses = 'keypad-fn text-wabi-text-primary'
         } else if (key === '') {
             specialClasses = 'bg-transparent'
+        } else if (key === '0' && isEditMode && calculatorModeEnabled) {
+            // 編輯模式沒有「再記」：0 跨兩欄（同 iPhone 計算機）
+            specialClasses = 'col-span-2 text-wabi-text-primary'
         } else {
             specialClasses = 'text-wabi-text-primary'
         }

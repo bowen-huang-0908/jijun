@@ -1818,3 +1818,70 @@ body.is-typing-item #bottom-nav {
 .dark #keypad-grid .keypad-btn.keypad-again {
     background-color: #30d158;
 }
+
+/* ---------- 新增頁：iOS 26 圓角（膠囊按鍵／欄位、同心大圓角面板） ---------- */
+/* 頂部日期膠囊（取代原本標題列文字） */
+.add-date-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    background-color: rgb(var(--theme-text-primary) / 0.06);
+    color: rgb(var(--theme-text-primary));
+    font-size: 16px;
+    font-weight: 600;
+}
+.add-date-pill i {
+    font-size: 14px;
+    color: rgb(var(--theme-primary));
+}
+.add-date-pill .add-date-pill__chevron {
+    font-size: 10px;
+    color: rgb(var(--theme-text-secondary));
+}
+
+/* 分類選取框：圓角加大 */
+.category-button {
+    border-radius: 22px !important;
+}
+
+/* 項目欄、帳戶選擇：膠囊 */
+#keypad-container .add-field,
+#add-note-input {
+    border-radius: 999px;
+}
+
+/* 數字鍵：iPhone 計算機的膠囊按鍵 */
+#keypad-grid {
+    gap: 7px;
+    padding: 2px 12px 8px;
+}
+#keypad-grid .keypad-btn {
+    min-height: 46px;
+    border-radius: 999px;
+    font-size: 26px;
+    box-shadow: none;
+}
+#keypad-grid .keypad-btn.keypad-fn {
+    font-size: 20px;
+}
+#keypad-grid .keypad-btn.keypad-op {
+    font-size: 28px;
+}
+.dark #keypad-grid .keypad-btn {
+    box-shadow: none;
+}
+
+/* 項目編輯框：與裝置圓角同心的大圓角 */
+.item-editor__card {
+    border-radius: 32px;
+}
+
+@media (max-width: 767px) {
+    /* 底部輸入面板：iOS 26 sheet 大圓角 */
+    #keypad-container {
+        border-radius: 38px 38px 0 0;
+    }
+}
