@@ -825,10 +825,10 @@ export class SettingsPage {
         modal.className =
             'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
         modal.innerHTML = `
-            <div class="bg-wabi-bg rounded-lg max-w-sm w-full p-6">
+            <div class="bg-wabi-bg rounded-[32px] max-w-sm w-full p-6">
                 <h3 class="text-lg font-bold text-wabi-primary mb-4">匯出資料選項</h3>
                 <div class="space-y-3 mb-6">
-                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-lg border border-wabi-border cursor-pointer">
+                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-2xl border border-wabi-border cursor-pointer">
                         <input type="checkbox" id="export-records" checked class="w-5 h-5 rounded border-wabi-border text-wabi-primary focus:ring-wabi-primary">
                         <div>
                             <p class="font-medium text-wabi-text-primary">記帳紀錄</p>
@@ -838,7 +838,7 @@ export class SettingsPage {
                     ${
                         showAccountOption
                             ? `
-                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-lg border border-wabi-border cursor-pointer">
+                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-2xl border border-wabi-border cursor-pointer">
                         <input type="checkbox" id="export-accounts" checked class="w-5 h-5 rounded border-wabi-border text-wabi-primary focus:ring-wabi-primary">
                         <div>
                             <p class="font-medium text-wabi-text-primary">帳戶</p>
@@ -851,7 +851,7 @@ export class SettingsPage {
                     ${
                         showDebtOption
                             ? `
-                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-lg border border-wabi-border cursor-pointer">
+                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-2xl border border-wabi-border cursor-pointer">
                         <input type="checkbox" id="export-debts" checked class="w-5 h-5 rounded border-wabi-border text-wabi-primary focus:ring-wabi-primary">
                         <div>
                             <p class="font-medium text-wabi-text-primary">欠款資料</p>
@@ -861,7 +861,7 @@ export class SettingsPage {
                     `
                             : ''
                     }
-                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-lg border border-wabi-border cursor-pointer">
+                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-2xl border border-wabi-border cursor-pointer">
                         <input type="checkbox" id="export-categories" checked class="w-5 h-5 rounded border-wabi-border text-wabi-primary focus:ring-wabi-primary">
                         <div>
                             <p class="font-medium text-wabi-text-primary">自訂分類</p>
@@ -870,10 +870,10 @@ export class SettingsPage {
                     </label>
                 </div>
                 <div class="flex space-x-3">
-                    <button id="confirm-export-btn" class="flex-1 bg-wabi-primary hover:bg-wabi-primary-hover text-wabi-surface font-bold py-3 rounded-lg transition-colors shadow-sm">
+                    <button id="confirm-export-btn" class="flex-1 bg-wabi-primary hover:bg-wabi-primary-hover text-wabi-surface font-bold py-3 rounded-full transition-colors shadow-sm">
                         <i class="fa-solid fa-download mr-2"></i>匯出
                     </button>
-                    <button id="cancel-export-btn" class="px-6 bg-wabi-surface border border-wabi-border hover:bg-wabi-bg text-wabi-text-primary py-3 rounded-lg transition-colors">
+                    <button id="cancel-export-btn" class="px-6 bg-wabi-surface border border-wabi-border hover:bg-wabi-bg text-wabi-text-primary py-3 rounded-full transition-colors">
                         取消
                     </button>
                 </div>
@@ -967,17 +967,17 @@ export class SettingsPage {
         modal.className =
             'fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center p-4 backdrop-blur-[2px]'
         modal.innerHTML = `
-            <div class="bg-wabi-bg rounded-lg max-w-sm w-full p-6 text-center shadow-xl">
+            <div class="bg-wabi-bg rounded-[32px] max-w-sm w-full p-6 text-center shadow-xl">
                 <div class="size-12 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4">
                     <i class="fa-solid fa-triangle-exclamation text-2xl text-wabi-expense"></i>
                 </div>
                 <h3 class="text-xl font-bold text-wabi-expense mb-2">確認操作</h3>
                 <p class="text-wabi-text-primary font-medium mb-6">${escapeHTML(message)}</p>
                 <div class="flex space-x-3">
-                    <button id="settings-confirm-ok" class="flex-1 bg-wabi-expense hover:bg-red-600 text-wabi-surface font-bold py-3 rounded-lg transition-colors shadow-sm">
+                    <button id="settings-confirm-ok" class="flex-1 bg-wabi-expense hover:bg-red-600 text-wabi-surface font-bold py-3 rounded-full transition-colors shadow-sm">
                         確定
                     </button>
-                    <button id="settings-confirm-cancel" class="px-6 bg-wabi-surface border border-wabi-border hover:bg-wabi-bg text-wabi-text-primary py-3 rounded-lg transition-colors">
+                    <button id="settings-confirm-cancel" class="px-6 bg-wabi-surface border border-wabi-border hover:bg-wabi-bg text-wabi-text-primary py-3 rounded-full transition-colors">
                         取消
                     </button>
                 </div>
@@ -1012,13 +1012,13 @@ export class SettingsPage {
         modal.className =
             'fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center p-4 backdrop-blur-[2px]'
         modal.innerHTML = `
-            <div class="bg-wabi-bg rounded-lg max-w-sm w-full p-6 text-center shadow-xl">
+            <div class="bg-wabi-bg rounded-[32px] max-w-sm w-full p-6 text-center shadow-xl">
                 <div class="size-12 bg-wabi-bg rounded-full flex items-center justify-center mx-auto mb-4">
                     <i class="${safeIcon} text-2xl ${safeIconColor}"></i>
                 </div>
                 <h3 class="text-xl font-bold text-wabi-primary mb-2">${escapeHTML(title)}</h3>
                 <p class="text-wabi-text-primary font-medium mb-6">${escapeHTML(message)}</p>
-                <button id="settings-alert-ok" class="w-full bg-wabi-primary hover:bg-wabi-primary-hover text-wabi-surface font-bold py-3 rounded-lg transition-colors shadow-sm">
+                <button id="settings-alert-ok" class="w-full bg-wabi-primary hover:bg-wabi-primary-hover text-wabi-surface font-bold py-3 rounded-full transition-colors shadow-sm">
                     我知道了
                 </button>
             </div>
@@ -1055,7 +1055,7 @@ export class SettingsPage {
             <button id="update-now-btn" class="ml-4 font-bold underline">立即更新</button>
         `
         toast.className =
-            'fixed top-5 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-lg opacity-0 pointer-events-none z-[100] text-sm font-medium toast-info toast-show'
+            'fixed top-5 left-1/2 -translate-x-1/2 px-6 py-3 rounded-full shadow-lg opacity-0 pointer-events-none z-[100] text-sm font-medium toast-info toast-show'
 
         document
             .getElementById('update-now-btn')
@@ -1069,7 +1069,7 @@ export class SettingsPage {
                     toast._resetTimeout = null
                     toast.innerHTML = '<span id="toast-message"></span>'
                     toast.className =
-                        'fixed top-5 left-1/2 -translate-x-1/2 px-6 py-3 rounded-lg shadow-lg opacity-0 pointer-events-none z-50 text-sm font-medium'
+                        'fixed top-5 left-1/2 -translate-x-1/2 px-6 py-3 rounded-full shadow-lg opacity-0 pointer-events-none z-50 text-sm font-medium'
                 }, 300)
             })
     }
@@ -1167,7 +1167,7 @@ export class SettingsPage {
                 <div class="text-sm text-wabi-text-primary space-y-2">
                     <p>開啟此功能需下載離線 AI 模型檔至您的裝置中。請選擇適合您的量化版本：</p>
                     <div class="space-y-2 pt-1" id="quant-options">
-                        <label class="flex items-center justify-between p-3 rounded-xl border border-wabi-border hover:bg-wabi-bg/50 cursor-pointer transition-colors">
+                        <label class="flex items-center justify-between p-3 rounded-2xl border border-wabi-border hover:bg-wabi-bg/50 cursor-pointer transition-colors">
                             <div class="flex items-center gap-3">
                                 <input type="radio" name="quant-choice" value="q4_0" ${activeQuant === 'q4_0' ? 'checked' : ''} class="text-wabi-primary focus:ring-wabi-primary">
                                 <div>
@@ -1181,7 +1181,7 @@ export class SettingsPage {
                             </div>
                         </label>
 
-                        <label class="flex items-center justify-between p-3 rounded-xl border border-wabi-border hover:bg-wabi-bg/50 cursor-pointer transition-colors">
+                        <label class="flex items-center justify-between p-3 rounded-2xl border border-wabi-border hover:bg-wabi-bg/50 cursor-pointer transition-colors">
                             <div class="flex items-center gap-3">
                                 <input type="radio" name="quant-choice" value="q8_0" ${activeQuant === 'q8_0' ? 'checked' : ''} class="text-wabi-primary focus:ring-wabi-primary">
                                 <div>
@@ -1195,7 +1195,7 @@ export class SettingsPage {
                             </div>
                         </label>
 
-                        <label class="flex items-center justify-between p-3 rounded-xl border border-wabi-border hover:bg-wabi-bg/50 cursor-pointer transition-colors">
+                        <label class="flex items-center justify-between p-3 rounded-2xl border border-wabi-border hover:bg-wabi-bg/50 cursor-pointer transition-colors">
                             <div class="flex items-center gap-3">
                                 <input type="radio" name="quant-choice" value="fp16" ${activeQuant === 'fp16' ? 'checked' : ''} class="text-wabi-primary focus:ring-wabi-primary">
                                 <div>
@@ -1224,10 +1224,10 @@ export class SettingsPage {
                 </div>
 
                 <div class="flex gap-3 pt-2">
-                    <button id="cancel-ai-download-btn" class="flex-1 py-2.5 rounded-xl border border-wabi-border text-wabi-text-secondary font-bold text-sm hover:bg-wabi-bg transition-colors cursor-pointer">
+                    <button id="cancel-ai-download-btn" class="flex-1 py-2.5 rounded-full border border-wabi-border text-wabi-text-secondary font-bold text-sm hover:bg-wabi-bg transition-colors cursor-pointer">
                         取消
                     </button>
-                    <button id="start-ai-download-btn" class="flex-1 py-2.5 rounded-xl bg-wabi-primary text-wabi-surface font-bold text-sm hover:opacity-90 transition-all cursor-pointer">
+                    <button id="start-ai-download-btn" class="flex-1 py-2.5 rounded-full bg-wabi-primary text-wabi-surface font-bold text-sm hover:opacity-90 transition-all cursor-pointer">
                         <i class="fa-solid fa-download mr-1"></i> 開始下載
                     </button>
                 </div>
@@ -1265,24 +1265,24 @@ export class SettingsPage {
 
             if (modelUpdate) {
                 startBtn.disabled = false
-                startBtn.className = 'flex-1 py-2.5 rounded-xl bg-amber-500 text-white font-bold text-sm hover:bg-amber-600 transition-all cursor-pointer shadow-md'
+                startBtn.className = 'flex-1 py-2.5 rounded-full bg-amber-500 text-white font-bold text-sm hover:bg-amber-600 transition-all cursor-pointer shadow-md'
                 startBtn.innerHTML = '<i class="fa-solid fa-cloud-arrow-down mr-1"></i> 下載更新模型'
                 if (reDownloadContainer) reDownloadContainer.classList.add('hidden')
             } else if (!downloaded) {
                 startBtn.disabled = false
-                startBtn.className = 'flex-1 py-2.5 rounded-xl bg-wabi-primary text-wabi-surface font-bold text-sm hover:opacity-90 transition-all cursor-pointer shadow-md'
+                startBtn.className = 'flex-1 py-2.5 rounded-full bg-wabi-primary text-wabi-surface font-bold text-sm hover:opacity-90 transition-all cursor-pointer shadow-md'
                 startBtn.innerHTML = '<i class="fa-solid fa-download mr-1"></i> 開始下載'
                 if (reDownloadContainer) reDownloadContainer.classList.add('hidden')
             } else if (isActive) {
                 // 已下載 且 目前作用中 (無法重複切換 -> disabled、變淡、打勾標示)
                 startBtn.disabled = true
-                startBtn.className = 'flex-1 py-2.5 rounded-xl bg-wabi-primary/10 text-wabi-primary/50 font-bold text-sm cursor-not-allowed border border-wabi-primary/20 opacity-60 transition-all flex items-center justify-center gap-1.5'
+                startBtn.className = 'flex-1 py-2.5 rounded-full bg-wabi-primary/10 text-wabi-primary/50 font-bold text-sm cursor-not-allowed border border-wabi-primary/20 opacity-60 transition-all flex items-center justify-center gap-1.5'
                 startBtn.innerHTML = '<i class="fa-solid fa-circle-check text-emerald-500 text-base"></i> 目前使用中'
                 if (reDownloadContainer) reDownloadContainer.classList.remove('hidden')
             } else {
                 // 已下載 且 非作用中 (可點擊切換)
                 startBtn.disabled = false
-                startBtn.className = 'flex-1 py-2.5 rounded-xl bg-wabi-primary text-wabi-surface font-bold text-sm hover:opacity-90 transition-all cursor-pointer shadow-md flex items-center justify-center gap-1.5'
+                startBtn.className = 'flex-1 py-2.5 rounded-full bg-wabi-primary text-wabi-surface font-bold text-sm hover:opacity-90 transition-all cursor-pointer shadow-md flex items-center justify-center gap-1.5'
                 startBtn.innerHTML = '<i class="fa-solid fa-right-left mr-1"></i> 切換使用此模型'
                 if (reDownloadContainer) reDownloadContainer.classList.remove('hidden')
             }

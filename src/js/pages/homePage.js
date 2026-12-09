@@ -38,7 +38,7 @@ export class HomePage {
                         ${
                             ledgerCount > 1
                                 ? `
-                        <button id="home-ledger-btn" class="flex items-center gap-2 px-2.5 py-1.5 bg-wabi-primary/5 rounded-lg border border-wabi-border hover:bg-wabi-primary/10 transition-colors md:hidden" title="切換帳本">
+                        <button id="home-ledger-btn" class="flex items-center gap-2 px-2.5 py-1.5 bg-wabi-primary/5 rounded-full border border-wabi-border hover:bg-wabi-primary/10 transition-colors md:hidden" title="切換帳本">
                             <div class="flex items-center justify-center rounded text-white shrink-0 size-6 text-xs" style="background-color: ${getSafeHexColor(activeLedger?.color)}">
                                 <i class="${getSafeIconClass(activeLedger?.icon, 'fa-solid fa-book')} text-[10px]"></i>
                             </div>
@@ -330,7 +330,7 @@ export class HomePage {
             const absTotal = Math.abs(grandTotal)
 
             let html = `
-                <a href="#debts" class="bg-wabi-surface rounded-xl shadow-sm border border-wabi-border p-4 mb-6 flex items-center justify-between hover:border-emerald-500/30 transition-colors block">
+                <a href="#debts" class="bg-wabi-surface rounded-3xl shadow-sm border border-wabi-border p-4 mb-6 flex items-center justify-between hover:border-emerald-500/30 transition-colors block">
                     <div class="flex items-center gap-3">
                         <div class="flex items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 shrink-0 size-10">
                             <i class="fa-solid fa-layer-group text-lg"></i>
@@ -353,7 +353,7 @@ export class HomePage {
             const displayGroups = unsettled.slice(0, 5)
             if (displayGroups.length > 0) {
                 html += `
-                    <div class="bg-wabi-surface rounded-xl shadow-sm border border-wabi-border p-4 mb-6">
+                    <div class="bg-wabi-surface rounded-3xl shadow-sm border border-wabi-border p-4 mb-6">
                         <div class="space-y-2">
                             ${displayGroups.map(g => {
                                 const netSign = g.netAmount >= 0 ? '+' : '-'
@@ -408,7 +408,7 @@ export class HomePage {
             }
 
             container.innerHTML = `
-                <a href="#debts" class="bg-wabi-surface rounded-xl shadow-sm border border-wabi-border p-4 mb-6 flex items-center justify-between hover:border-wabi-primary/30 transition-colors block">
+                <a href="#debts" class="bg-wabi-surface rounded-3xl shadow-sm border border-wabi-border p-4 mb-6 flex items-center justify-between hover:border-wabi-primary/30 transition-colors block">
                     <div class="flex items-center gap-3">
                         <div class="flex items-center justify-center rounded-lg bg-amber-100 text-amber-600 shrink-0 size-10">
                             <i class="fa-solid fa-hand-holding-dollar text-lg"></i>
@@ -479,7 +479,7 @@ export class HomePage {
 
         const renderModalContent = () => {
             modal.innerHTML = `
-                <div class="bg-wabi-bg rounded-lg max-w-xs w-full p-6">
+                <div class="bg-wabi-bg rounded-[32px] max-w-xs w-full p-6">
                     <h3 class="text-lg font-semibold mb-4 text-wabi-primary text-center">選擇月份</h3>
                     <!-- Year Navigation -->
                     <div class="flex items-center justify-between mb-6">
@@ -499,11 +499,11 @@ export class HomePage {
                                 monthNum === selectedMonth
                                     ? 'bg-wabi-accent text-wabi-primary'
                                     : 'bg-wabi-surface text-wabi-text-primary'
-                            return `<button data-month="${monthNum}" class="month-btn p-3 rounded-lg font-medium ${isActive}">${monthNum}月</button>`
+                            return `<button data-month="${monthNum}" class="month-btn p-3 rounded-full font-medium ${isActive}">${monthNum}月</button>`
                         }).join('')}
                     </div>
                     <div class="flex justify-end">
-                        <button id="cancel-month-year" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-lg transition-colors">取消</button>
+                        <button id="cancel-month-year" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-full transition-colors">取消</button>
                     </div>
                 </div>
             `
@@ -578,7 +578,7 @@ export class HomePage {
                     const safeName = escapeHTML(String(name))
 
                     return `
-                   <div class="sortable-item flex items-center justify-between p-3 bg-wabi-bg rounded-lg border border-wabi-border mb-2 transition-all ${opacityClass}" data-id="${safeId}">
+                   <div class="sortable-item flex items-center justify-between p-3 bg-wabi-bg rounded-2xl border border-wabi-border mb-2 transition-all ${opacityClass}" data-id="${safeId}">
                        <div class="flex items-center gap-2">
                            <div class="drag-handle cursor-grab text-wabi-text-secondary px-1 touch-none shrink-0">
                                 <i class="fa-solid fa-grip-vertical"></i>
@@ -595,7 +595,7 @@ export class HomePage {
         }
 
         modal.innerHTML = `
-            <div class="bg-wabi-surface rounded-xl max-w-sm w-full p-6 shadow-xl transform transition-all scale-100 flex flex-col max-h-[80vh]">
+            <div class="bg-wabi-surface rounded-[32px] max-w-sm w-full p-6 shadow-xl transform transition-all scale-100 flex flex-col max-h-[80vh]">
                 <div class="flex items-center justify-between mb-4">
                     <h3 class="text-xl font-bold text-wabi-text-primary">調整顯示與順序</h3>
                     <button id="close-widget-modal" class="text-wabi-text-secondary hover:text-wabi-text-primary">

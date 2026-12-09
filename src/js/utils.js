@@ -219,7 +219,7 @@ export function customConfirm(message, title = '提示') {
         modal.className =
             'fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-fade-in'
         modal.innerHTML = `
-            <div class="bg-wabi-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-xl transform transition-all animate-modal-pop">
+            <div class="bg-wabi-surface rounded-[32px] w-full max-w-sm overflow-hidden shadow-xl transform transition-all animate-modal-pop">
                 <div class="p-6">
                     <h3 class="text-lg font-bold text-wabi-text-primary mb-2">${escapeHTML(title)}</h3>
                     <p class="text-wabi-text-secondary text-sm whitespace-pre-line">${escapeHTML(message)}</p>
@@ -250,7 +250,7 @@ export function customAlert(message, title = '提示') {
         modal.className =
             'fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-fade-in'
         modal.innerHTML = `
-            <div class="bg-wabi-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-xl transform transition-all animate-modal-pop">
+            <div class="bg-wabi-surface rounded-[32px] w-full max-w-sm overflow-hidden shadow-xl transform transition-all animate-modal-pop">
                 <div class="p-6">
                     <h3 class="text-lg font-bold text-wabi-text-primary mb-2">${escapeHTML(title)}</h3>
                     <p class="text-wabi-text-secondary text-sm whitespace-pre-line">${escapeHTML(message)}</p>
@@ -305,17 +305,17 @@ export function showInputModal(
     modal.className =
         'fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center p-4 backdrop-blur-[2px]'
     modal.innerHTML = `
-        <div class="bg-wabi-bg rounded-lg max-w-sm w-full p-6 shadow-xl border border-wabi-border/30">
+        <div class="bg-wabi-bg rounded-[32px] max-w-sm w-full p-6 shadow-xl border border-wabi-border/30">
             <h3 class="text-lg font-bold text-wabi-primary mb-2">${escapeHTML(title)}</h3>
             <p class="text-sm text-wabi-text-secondary mb-4">${escapeHTML(message)}</p>
             <div class="mb-6">
                 <input type="text" id="${escapeHTML(inputId)}" data-input-modal="field" value="${escapeHTML(safeDefault)}" class="w-full bg-wabi-surface border border-wabi-border text-wabi-text-primary text-base rounded-lg focus:ring-2 focus:ring-wabi-primary focus:border-wabi-primary p-3 outline-none" placeholder="${escapeHTML(placeholder)}">
             </div>
             <div class="flex space-x-3">
-                <button id="${escapeHTML(okId)}" data-input-modal="ok" class="flex-1 bg-wabi-primary hover:bg-wabi-primary-hover text-wabi-surface font-bold py-3 rounded-lg transition-colors shadow-sm">
+                <button id="${escapeHTML(okId)}" data-input-modal="ok" class="flex-1 bg-wabi-primary hover:bg-wabi-primary-hover text-wabi-surface font-bold py-3 rounded-full transition-colors shadow-sm">
                     確定
                 </button>
-                <button id="${escapeHTML(cancelId)}" data-input-modal="cancel" class="px-6 bg-wabi-surface border border-wabi-border hover:bg-wabi-bg text-wabi-text-primary py-3 rounded-lg transition-colors">
+                <button id="${escapeHTML(cancelId)}" data-input-modal="cancel" class="px-6 bg-wabi-surface border border-wabi-border hover:bg-wabi-bg text-wabi-text-primary py-3 rounded-full transition-colors">
                     取消
                 </button>
             </div>
@@ -372,7 +372,7 @@ export function showProgressModal(title = '處理中', initialMessage = '正在�
     modal.className =
         'fixed inset-0 bg-black/50 z-50 flex items-center justify-center p-4 animate-fade-in'
     modal.innerHTML = `
-        <div class="bg-wabi-surface rounded-2xl w-full max-w-sm overflow-hidden shadow-xl transform transition-all animate-modal-pop p-6">
+        <div class="bg-wabi-surface rounded-[32px] w-full max-w-sm overflow-hidden shadow-xl transform transition-all animate-modal-pop p-6">
             <div class="flex items-center space-x-3 mb-4">
                 <div class="w-10 h-10 rounded-full bg-wabi-primary/10 text-wabi-primary flex items-center justify-center flex-shrink-0">
                     <i class="fa-solid fa-spinner fa-spin text-lg"></i>

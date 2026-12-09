@@ -31,7 +31,7 @@
     /* 非顏色 token（主題 JSON 目前只能覆寫顏色） */
     --ios-radius-sm: 10px;
     --ios-radius-card: 14px;
-    --ios-radius-lg: 20px;
+    --ios-radius-lg: 26px; /* iOS 26：清單群組／卡片 */
     --ios-min-tap: 44px;
     --ios-ease-spring: cubic-bezier(0.32, 0.72, 0, 1);
     /* 進場：帶極小回彈的彈簧（近似 iOS 預設 spring，damping ≈ 0.85） */
@@ -1192,13 +1192,13 @@ body.has-offline-banner #toast {
     display: flex;
     height: 36px;
     padding: 2px;
-    border-radius: 10px;
+    border-radius: 999px;
     background-color: rgb(var(--theme-text-secondary) / 0.14);
 }
 
 .ios-segmented > button {
     flex: 1;
-    border-radius: 8px;
+    border-radius: 999px;
     font-size: 14px;
     font-weight: 500;
     color: rgb(var(--theme-text-primary));

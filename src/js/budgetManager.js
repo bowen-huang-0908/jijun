@@ -532,7 +532,7 @@ export class BudgetManager {
             <div class="text-center py-8">
               <div class="text-4xl mb-3 text-wabi-accent"><i class="fa-solid fa-wallet" aria-hidden="true"></i></div>
               <p class="text-wabi-text-secondary mb-4">設定每月預算來追蹤支出</p>
-              <button id="set-budget-btn" class="bg-wabi-accent hover:bg-wabi-accent/90 text-wabi-primary font-bold px-6 py-2 rounded-lg transition-colors">
+              <button id="set-budget-btn" class="bg-wabi-accent hover:bg-wabi-accent/90 text-wabi-primary font-bold px-6 py-2 rounded-full transition-colors">
                 設定預算
               </button>
             </div>
@@ -573,17 +573,17 @@ export class BudgetManager {
         }
 
         modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-xs w-full p-6" role="dialog" aria-modal="true" aria-labelledby="budget-month-picker-title">
+      <div class="bg-wabi-bg rounded-[32px] max-w-xs w-full p-6" role="dialog" aria-modal="true" aria-labelledby="budget-month-picker-title">
         <h3 id="budget-month-picker-title" class="text-lg font-semibold mb-4 text-wabi-primary">選擇月份</h3>
         <p class="text-xs text-wabi-text-secondary mb-3">選擇要查看的月份，可預覽未來月份的預算</p>
-        <select id="budget-month-select" class="w-full p-3 bg-transparent border border-wabi-border rounded-lg focus:ring-2 focus:ring-wabi-accent focus:border-transparent text-wabi-text-primary mb-5 wabi-scrollbar">
+        <select id="budget-month-select" class="w-full p-3 bg-transparent border border-wabi-border rounded-2xl focus:ring-2 focus:ring-wabi-accent focus:border-transparent text-wabi-text-primary mb-5 wabi-scrollbar">
           ${options.join('')}
         </select>
         <div class="flex space-x-3">
-          <button id="confirm-budget-month-btn" class="flex-1 bg-wabi-accent hover:bg-wabi-accent/90 text-wabi-primary font-bold py-2.5 rounded-lg transition-colors">
+          <button id="confirm-budget-month-btn" class="flex-1 bg-wabi-accent hover:bg-wabi-accent/90 text-wabi-primary font-bold py-2.5 rounded-full transition-colors">
             確定
           </button>
-          <button id="cancel-budget-month-btn" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-2.5 rounded-lg transition-colors">
+          <button id="cancel-budget-month-btn" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-2.5 rounded-full transition-colors">
             取消
           </button>
         </div>
@@ -650,7 +650,7 @@ export class BudgetManager {
         }
 
         modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-md w-full p-6 max-h-[90vh] overflow-y-auto wabi-scrollbar">
+      <div class="bg-wabi-bg rounded-[32px] max-w-md w-full p-6 max-h-[90vh] overflow-y-auto wabi-scrollbar">
         <h3 class="text-lg font-semibold mb-4 text-wabi-primary">設定每月預算</h3>
         
         <div class="mb-5">
@@ -658,7 +658,7 @@ export class BudgetManager {
           <input type="number" id="budget-input" step="100" min="0" 
                  value="${this.currentBudget}" 
                  placeholder="輸入每月預算..."
-                 class="w-full p-3 bg-transparent border border-wabi-border rounded-lg focus:ring-2 focus:ring-wabi-accent focus:border-transparent text-wabi-text-primary">
+                 class="w-full p-3 bg-transparent border border-wabi-border rounded-2xl focus:ring-2 focus:ring-wabi-accent focus:border-transparent text-wabi-text-primary">
           <p class="text-xs text-wabi-text-secondary mt-1">建議設定合理的月支出預算，幫助您控制開銷</p>
           <p id="budget-warning-msg" class="text-xs text-wabi-expense mt-2 hidden"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>分類預算總和已超過全局預算！</p>
         </div>
@@ -690,10 +690,10 @@ export class BudgetManager {
         </div>
         
         <div class="flex space-x-3 mt-6">
-          <button id="save-budget-btn" class="flex-1 bg-wabi-accent hover:bg-wabi-accent/90 text-wabi-primary font-bold py-3 rounded-lg transition-colors">
+          <button id="save-budget-btn" class="flex-1 bg-wabi-accent hover:bg-wabi-accent/90 text-wabi-primary font-bold py-3 rounded-full transition-colors">
             儲存
           </button>
-          <button id="cancel-budget-btn" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-lg transition-colors">
+          <button id="cancel-budget-btn" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-full transition-colors">
             取消
           </button>
         </div>
