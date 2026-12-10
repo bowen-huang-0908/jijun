@@ -103,8 +103,8 @@ export class HomePage {
                 <!-- Recent Transactions -->
                 <div class="mb-12">
                     <div class="flex justify-between items-end">
-                        <h3 class="ios-section-header !text-[20px] !leading-[25px] !font-bold !text-wabi-text-primary">最近紀錄</h3>
-                        <a href="#records" class="text-[15px] text-wabi-primary px-4 pb-1.5">查看全部</a>
+                        <h3 class="ios-section-header !text-[20px] !leading-[25px] !font-bold !text-wabi-text-primary">今日紀錄</h3>
+                        <span id="home-today-total" class="ios-tabular text-[17px] text-wabi-text-secondary px-4 pb-1.5"></span>
                     </div>
                     <div id="recent-records-container" class="ios-group"></div>
                 </div>
@@ -211,7 +211,24 @@ export class HomePage {
         ])
         if (token !== this._loadToken) return
         this.renderBackupReminder(allRecords.length > 0)
-        const recentRecords = allRecords.slice(0, 5)
+        // 首頁只顯示「今日紀錄」，並在標題右側顯示今日支出總額
+        const todayStr = formatDateToString(new Date())
+        const recentRecords = allRecords.filter(r => r.date === todayStr)
+        const NON_SPENDING = new Set([
+            'transfer',
+            'balance_adjustment',
+            'debt_collection',
+            'debt_repayment',
+        ])
+        const todayExpense = recentRecords
+            .filter(
+                r =>
+                    r.type === 'expense' &&
+                    !NON_SPENDING.has(r.category) &&
+                    !r.description?.startsWith('[卡費扣繳]') &&
+                    !r.description?.startsWith('[自動扣款]')
+            )
+            .reduce((sum, r) => sum + (Number(r.amount) || 0), 0)
 
         const balanceCardTitle = document.querySelector(
             '.page.active .bg-wabi-surface p:first-child'
@@ -233,11 +250,14 @@ export class HomePage {
             stats.totalExpense
         )
 
+        const todayTotalEl = document.getElementById('home-today-total')
+        if (todayTotalEl) todayTotalEl.textContent = formatCurrency(todayExpense)
+
         const container = document.getElementById('recent-records-container')
         if (!container) return
 
         if (recentRecords.length === 0) {
-            container.innerHTML = `<p class="text-center text-wabi-text-secondary py-6">還沒有任何紀錄喔！</p>`
+            container.innerHTML = `<p class="text-center text-wabi-text-secondary py-6">今天還沒有紀錄</p>`
         } else {
             container.innerHTML = recentRecords
                 .map(record => {

@@ -272,6 +272,11 @@ describe('DebtManager - #SEC05 群組詳情彈窗髒 color', () => {
 
 // ==================== 5. HomePage 最近紀錄 + 帳本切換器 ====================
 
+const todayStr = () => {
+    const d = new Date()
+    return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`
+}
+
 describe('HomePage - #SEC05 最近紀錄與帳本切換器髒 color', () => {
     let app, homePage, container
 
@@ -294,7 +299,7 @@ describe('HomePage - #SEC05 最近紀錄與帳本切換器髒 color', () => {
                         type: 'expense',
                         category: 'evilcat',
                         amount: 100,
-                        date: '2026-10-01',
+                        date: todayStr(),
                         description: '午餐',
                     },
                 ]),
