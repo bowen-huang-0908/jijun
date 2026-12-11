@@ -1577,7 +1577,7 @@ export class AddPage {
             if (!saveBtn || !calculatorModeEnabled) return
             if (calcOp !== null) {
                 // 計算中：變成等號樣式
-                saveBtn.innerHTML = '<span class="font-bold text-2xl">＝</span>'
+                saveBtn.innerHTML = '<span class="keypad-eq">=</span>'
                 saveBtn.classList.remove('bg-wabi-accent', 'text-wabi-primary')
                 saveBtn.classList.add('bg-amber-500', 'text-white')
             } else {
@@ -2818,7 +2818,11 @@ export class AddPage {
         let content = key
         if (key === 'ac') content = 'AC'
         if (key === 'backspace')
-            content = '<i class="fa-solid fa-delete-left"></i>'
+            // iPhone 計算機的細線刪除鍵（delete.left）
+            content =
+                '<svg class="keypad-glyph-del" viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 2h14.3A2.5 2.5 0 0 1 26 4.5v13a2.5 2.5 0 0 1-2.5 2.5H9.2a2 2 0 0 1-1.5-.7L2 11l5.7-8.3A2 2 0 0 1 9.2 2z"/><path d="m13 7.5 7 7m0-7-7 7"/></svg>'
+        // 運算符號：用正式的減號（−）而非連字號
+        if (key === '-') content = '−'
         if (key === 'again') content = '<span class="font-bold">再記</span>'
         if (key === 'save') {
             // 計算機模式：save 按鈕會根據 calcOp 狀態切換顯示「儲存」或「＝」
@@ -2854,7 +2858,7 @@ export class AddPage {
         if (key === '') return `<div class="${specialClasses}"></div>`
 
         return `
-            <button data-key="${key}" class="keypad-btn text-xl py-2 text-center rounded-none transition-colors touch-manipulation duration-200 ease-in-out ${specialClasses} hover:bg-black/5">
+            <button data-key="${key}" ${key === 'backspace' ? 'aria-label="刪除" ' : ''}class="keypad-btn text-xl py-2 text-center rounded-none transition-colors touch-manipulation duration-200 ease-in-out ${specialClasses} hover:bg-black/5">
                 ${content}
             </button>
         `

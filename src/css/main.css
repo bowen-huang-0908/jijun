@@ -1853,20 +1853,46 @@ body.is-typing-item #bottom-nav {
 
 /* 數字鍵：iPhone 計算機的膠囊按鍵 */
 #keypad-grid {
-    gap: 7px;
-    padding: 2px 12px 8px;
+    gap: 8px;
+    padding: 4px 12px 8px;
 }
+/* 字型比照 iPhone 計算機：SF Pro Display、細字重、大字級、等寬數字 */
 #keypad-grid .keypad-btn {
-    min-height: 46px;
+    min-height: 50px;
     border-radius: 999px;
-    font-size: 26px;
+    font-family:
+        -apple-system, 'SF Pro Display', BlinkMacSystemFont, 'Helvetica Neue',
+        sans-serif;
+    font-size: 30px;
+    font-weight: 400;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.01em;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0;
     box-shadow: none;
 }
-#keypad-grid .keypad-btn.keypad-fn {
-    font-size: 20px;
+/* AC：計算機的功能鍵字級 */
+#keypad-grid .keypad-btn[data-key='ac'] {
+    font-size: 24px;
 }
+/* 刪除鍵：細線圖示 */
+#keypad-grid .keypad-glyph-del {
+    width: 28px;
+    height: 22px;
+}
+/* 運算符號：大而細 */
 #keypad-grid .keypad-btn.keypad-op {
-    font-size: 28px;
+    font-size: 36px;
+    font-weight: 300;
+}
+/* 「再記」「儲存」「更新」：中文標籤用較粗字重、較小字級 */
+#keypad-grid .keypad-btn[data-key='save'],
+#keypad-grid .keypad-btn.keypad-again {
+    font-size: 18px;
+    letter-spacing: 0.02em;
 }
 .dark #keypad-grid .keypad-btn {
     box-shadow: none;
@@ -1923,4 +1949,11 @@ body.is-typing-item #bottom-nav {
 }
 #plugin-home-widgets .plugin-widget .size-10.rounded-lg {
     border-radius: 11px;
+}
+
+/* 計算中儲存鍵顯示「=」：與運算符號一致的大而細 */
+#keypad-grid .keypad-btn .keypad-eq {
+    font-size: 36px;
+    font-weight: 300;
+    line-height: 1;
 }
