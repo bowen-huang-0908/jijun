@@ -1896,3 +1896,31 @@ body.is-typing-item #bottom-nav {
     border-radius: 11px;
     font-size: 18px;
 }
+
+/* 首頁小工具卡片（外掛渲染的根卡片）：與其他卡片一致的 iOS 26 白底圓角，
+   文字改用主題色，深色模式也看得清楚。用 CSS 覆寫，已安裝的外掛副本也適用。 */
+#plugin-home-widgets .plugin-widget > div {
+    border-radius: var(--ios-radius-lg) !important;
+    background-color: rgb(var(--theme-surface)) !important;
+    border-width: 0 !important;
+    box-shadow: none !important;
+}
+#plugin-home-widgets .plugin-widget > div:active {
+    background-color: rgb(var(--theme-text-primary) / 0.05) !important;
+}
+#plugin-home-widgets .plugin-widget .text-indigo-900,
+#plugin-home-widgets .plugin-widget .text-gray-900,
+#plugin-home-widgets .plugin-widget .text-gray-800 {
+    color: rgb(var(--theme-text-primary)) !important;
+}
+#plugin-home-widgets .plugin-widget .text-indigo-700,
+#plugin-home-widgets .plugin-widget .text-gray-600,
+#plugin-home-widgets .plugin-widget .text-gray-500 {
+    color: rgb(var(--theme-text-secondary)) !important;
+}
+#plugin-home-widgets .plugin-widget .fa-chevron-right {
+    color: rgb(var(--theme-text-secondary) / 0.6) !important;
+}
+#plugin-home-widgets .plugin-widget .size-10.rounded-lg {
+    border-radius: 11px;
+}

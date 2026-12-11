@@ -91,6 +91,15 @@ export class HomePage {
                 <!-- Group Balance Widget -->
                 <div id="group-balance-container"></div>
 
+                <!-- Recent Transactions -->
+                <div class="mb-6">
+                    <div class="flex justify-between items-end">
+                        <h3 class="ios-section-header !text-[20px] !leading-[25px] !font-bold !text-wabi-text-primary">今日紀錄</h3>
+                        <span id="home-today-total" class="ios-tabular text-[17px] text-wabi-text-secondary px-4 pb-1.5"></span>
+                    </div>
+                    <div id="recent-records-container" class="ios-group"></div>
+                </div>
+
                 <!-- Plugin Widgets -->
                 <div class="flex items-end justify-between mt-6">
                      <h3 class="ios-section-header">小工具</h3>
@@ -98,16 +107,7 @@ export class HomePage {
                         調整順序
                      </button>
                 </div>
-                <div id="plugin-home-widgets" class="mb-6"></div>
-
-                <!-- Recent Transactions -->
-                <div class="mb-12">
-                    <div class="flex justify-between items-end">
-                        <h3 class="ios-section-header !text-[20px] !leading-[25px] !font-bold !text-wabi-text-primary">今日紀錄</h3>
-                        <span id="home-today-total" class="ios-tabular text-[17px] text-wabi-text-secondary px-4 pb-1.5"></span>
-                    </div>
-                    <div id="recent-records-container" class="ios-group"></div>
-                </div>
+                <div id="plugin-home-widgets" class="mb-12"></div>
 
                 <!-- Footer (Privacy Policy Link for Google OAuth review) -->
                 <div class="pt-8 border-t border-wabi-border/50 text-center text-xs text-wabi-text-secondary opacity-60">
