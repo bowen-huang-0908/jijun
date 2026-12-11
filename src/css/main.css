@@ -1863,7 +1863,7 @@ body.is-typing-item #bottom-nav {
     font-family:
         -apple-system, 'SF Pro Display', BlinkMacSystemFont, 'Helvetica Neue',
         sans-serif;
-    font-size: 30px;
+    font-size: 26px;
     font-weight: 400;
     line-height: 1;
     font-variant-numeric: tabular-nums;
@@ -1876,7 +1876,7 @@ body.is-typing-item #bottom-nav {
 }
 /* AC：計算機的功能鍵字級 */
 #keypad-grid .keypad-btn[data-key='ac'] {
-    font-size: 24px;
+    font-size: 21px;
 }
 /* 刪除鍵：細線圖示 */
 #keypad-grid .keypad-glyph-del {
@@ -1885,14 +1885,15 @@ body.is-typing-item #bottom-nav {
 }
 /* 運算符號：大而細 */
 #keypad-grid .keypad-btn.keypad-op {
-    font-size: 36px;
+    font-size: 30px;
     font-weight: 300;
 }
 /* 「再記」「儲存」「更新」：中文標籤用較粗字重、較小字級 */
 #keypad-grid .keypad-btn[data-key='save'],
 #keypad-grid .keypad-btn.keypad-again {
     font-size: 18px;
-    letter-spacing: 0.02em;
+    font-weight: 400;
+    letter-spacing: 0.04em;
 }
 .dark #keypad-grid .keypad-btn {
     box-shadow: none;
@@ -1953,7 +1954,7 @@ body.is-typing-item #bottom-nav {
 
 /* 計算中儲存鍵顯示「=」：與運算符號一致的大而細 */
 #keypad-grid .keypad-btn .keypad-eq {
-    font-size: 36px;
+    font-size: 30px;
     font-weight: 300;
     line-height: 1;
 }

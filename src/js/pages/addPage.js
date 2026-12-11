@@ -1582,7 +1582,7 @@ export class AddPage {
                 saveBtn.classList.add('bg-amber-500', 'text-white')
             } else {
                 // 正常狀態：新增顯示「儲存」、編輯顯示「更新」
-                saveBtn.innerHTML = `<span class="font-bold">${isEditMode ? '更新' : '儲存'}</span>`
+                saveBtn.innerHTML = `<span>${isEditMode ? '更新' : '儲存'}</span>`
                 saveBtn.classList.remove('bg-amber-500', 'text-white')
                 saveBtn.classList.add('bg-wabi-accent', 'text-wabi-primary')
             }
@@ -2823,12 +2823,12 @@ export class AddPage {
                 '<svg class="keypad-glyph-del" viewBox="0 0 28 22" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9.2 2h14.3A2.5 2.5 0 0 1 26 4.5v13a2.5 2.5 0 0 1-2.5 2.5H9.2a2 2 0 0 1-1.5-.7L2 11l5.7-8.3A2 2 0 0 1 9.2 2z"/><path d="m13 7.5 7 7m0-7-7 7"/></svg>'
         // 運算符號：用正式的減號（−）而非連字號
         if (key === '-') content = '−'
-        if (key === 'again') content = '<span class="font-bold">再記</span>'
+        if (key === 'again') content = '<span>再記</span>'
         if (key === 'save') {
             // 計算機模式：save 按鈕會根據 calcOp 狀態切換顯示「儲存」或「＝」
             content = isEditMode
-                ? '<span class="font-bold">更新</span>'
-                : '<span class="font-bold">儲存</span>'
+                ? '<span>更新</span>'
+                : '<span>儲存</span>'
         }
 
         let specialClasses
