@@ -65,6 +65,7 @@ export class CategoryManager {
 
             if (saved && saved.value) {
                 this.customCategories = saved.value
+                await this._migrateImportedCategoryColors()
             }
 
             const order =
@@ -136,6 +137,23 @@ export class CategoryManager {
             console.error('儲存自定義分類失敗:', error)
             return false
         }
+    }
+
+    /**
+     * 一次性：記帳城市匯入時建立的「3C」分類由青色改為深藍。
+     * 只改 name='3C' 且仍是匯入預設色 bg-cyan-500 的自訂分類；使用者自行改過顏色則不動。
+     */
+    async _migrateImportedCategoryColors() {
+        const list = this.customCategories?.expense
+        if (!Array.isArray(list)) return
+        let changed = false
+        for (const cat of list) {
+            if (cat?.name === '3C' && cat.color === 'bg-cyan-500') {
+                cat.color = 'bg-blue-700'
+                changed = true
+            }
+        }
+        if (changed) await this.saveCustomCategories()
     }
 
     getAllCategories(type, includeHidden = false) {

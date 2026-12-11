@@ -383,7 +383,7 @@ export class AddPage {
                             <div class="flex items-center justify-between py-4">
                                 <div id="add-selected-category" class="flex items-center gap-4">
                                     <div class="flex items-center justify-center rounded-full bg-wabi-text-secondary/10 shrink-0 size-12">
-                                        <i class="fa-solid fa-question text-3xl text-wabi-text-secondary"></i>
+                                        <i class="fa-solid fa-question text-2xl text-wabi-text-secondary"></i>
                                     </div>
                                     <p class="text-lg font-medium">選擇分類</p>
                                 </div>
@@ -392,7 +392,7 @@ export class AddPage {
                                         <button id="add-currency-btn" type="button" class="add-currency-btn" aria-label="選擇幣別">
                                             <span id="add-currency-code">TWD</span><i class="fa-solid fa-chevron-down" aria-hidden="true"></i>
                                         </button>
-                                        <div id="add-amount-display" class="ios-tabular text-wabi-expense tracking-tight text-5xl font-semibold">$0</div>
+                                        <div id="add-amount-display" class="ios-tabular text-wabi-text-secondary tracking-tight text-5xl font-semibold">$0</div>
                                     </div>
                                     <div id="add-fx-info" class="add-fx-info hidden">
                                         <span id="add-fx-twd" class="add-fx-twd"></span>
@@ -1748,13 +1748,7 @@ export class AddPage {
             incomeBtn.classList.toggle('is-selected', currentType !== 'expense')
             expenseBtn.setAttribute('aria-selected', String(currentType === 'expense'))
             incomeBtn.setAttribute('aria-selected', String(currentType !== 'expense'))
-            if (currentType === 'expense') {
-                amountDisplay.classList.remove('text-wabi-income')
-                amountDisplay.classList.add('text-wabi-expense')
-            } else {
-                amountDisplay.classList.remove('text-wabi-expense')
-                amountDisplay.classList.add('text-wabi-income')
-            }
+            // 金額一律灰色（收支由上方分段控制表示）
             // 切換收支：目前分類不屬於這個類型時，換成該類型的預設（避免收入記成「飲食」）
             if (
                 !isEditMode &&
@@ -1837,12 +1831,12 @@ export class AddPage {
                 const colorClass = safeBg.className
                 selectedCategoryUI.innerHTML = `
                     <div class="flex items-center justify-center rounded-full ${colorClass} text-white shrink-0 size-12" ${colorStyle}>
-                        <i class="${getSafeIconClass(category.icon, 'fa-solid fa-question')} text-3xl"></i>
+                        <i class="${getSafeIconClass(category.icon, 'fa-solid fa-question')} text-2xl"></i>
                     </div>
                     <p class="text-lg font-medium flex-1 truncate">${escapeHTML(category.name)}</p>
                 `
             } else {
-                selectedCategoryUI.innerHTML = `<div class="flex items-center justify-center rounded-full bg-wabi-text-secondary/10 shrink-0 size-12"><i class="fa-solid fa-question text-3xl text-wabi-text-secondary"></i></div><p class="text-lg font-medium">選擇分類</p>`
+                selectedCategoryUI.innerHTML = `<div class="flex items-center justify-center rounded-full bg-wabi-text-secondary/10 shrink-0 size-12"><i class="fa-solid fa-question text-2xl text-wabi-text-secondary"></i></div><p class="text-lg font-medium">選擇分類</p>`
             }
 
             // 提示：還款 / 欠款回收 類別較為特殊

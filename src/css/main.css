@@ -127,14 +127,12 @@ select option {
 }
 
 /* Add Record Page - Category button active state */
-.category-button.active {
-    border-color: rgb(var(--theme-expense)); /* wabi-expense */
-    background-color: rgb(var(--theme-expense) / 0.1);
-}
-
+/* 選取的分類：iOS 風格白底圓角卡片（不用彩色框） */
+.category-button.active,
 .category-button.active-income {
-    border-color: rgb(var(--theme-income)); /* wabi-income */
-    background-color: rgb(var(--theme-income) / 0.1);
+    border-color: transparent;
+    background-color: rgb(var(--theme-surface));
+    box-shadow: 0 1px 3px rgb(0 0 0 / 0.08);
 }
 
 /* Toast animation */

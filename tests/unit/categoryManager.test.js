@@ -575,3 +575,29 @@ describe('CategoryManager', () => {
         })
     })
 })
+
+describe('CategoryManager — 匯入的 3C 分類改深藍（一次性）', () => {
+    it('匯入預設色 bg-cyan-500 的 3C 改為 bg-blue-700 並儲存；使用者改過的顏色不動', async () => {
+        const ds = createMockDataService()
+        await ds.saveCategorySetting('custom_categories', {
+            expense: [
+                { id: 'custom_a', name: '3C', icon: 'x', color: 'bg-cyan-500', isCustom: true },
+                { id: 'custom_b', name: '購物', icon: 'x', color: 'bg-cyan-500', isCustom: true },
+            ],
+            income: [],
+        })
+        const cm = new CategoryManager(ds)
+        await cm.init()
+        expect(cm.customCategories.expense.map(c => c.color)).toEqual(['bg-blue-700', 'bg-cyan-500'])
+        const saved = await ds.getCategorySetting('custom_categories')
+        expect(saved.value.expense[0].color).toBe('bg-blue-700')
+
+        // 使用者自訂成其他顏色：不再覆蓋
+        saved.value.expense[0].color = 'bg-red-500'
+        ds.saveCategorySetting.mockClear()
+        const cm2 = new CategoryManager(ds)
+        await cm2.init()
+        expect(cm2.customCategories.expense[0].color).toBe('bg-red-500')
+        expect(ds.saveCategorySetting).not.toHaveBeenCalled()
+    })
+})

@@ -7,18 +7,18 @@ export const CATEGORIES = {
             icon: 'fas fa-utensils',
             color: 'bg-red-500',
         },
-        { id: 'life', name: '日常', icon: 'fas fa-home', color: 'bg-blue-500' },
+        { id: 'life', name: '日常', icon: 'fas fa-home', color: 'bg-lime-500' },
         {
             id: 'traffic',
             name: '交通',
             icon: 'fas fa-car',
-            color: 'bg-green-500',
+            color: 'bg-sky-400',
         },
         {
             id: 'fun',
             name: '娛樂',
             icon: 'fas fa-gamepad',
-            color: 'bg-purple-500',
+            color: 'bg-orange-400',
         },
         {
             id: 'medi',
