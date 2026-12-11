@@ -36,7 +36,7 @@ export const CATEGORIES = {
             id: 'debt_repayment',
             name: '還款',
             icon: 'fas fa-hand-holding-usd',
-            color: 'bg-orange-500',
+            color: 'bg-teal-500',
         },
         {
             id: 'another',

@@ -403,7 +403,7 @@ export class AddPage {
                         </div>
 
                         <!-- Categories -->
-                        <div id="add-category-grid" class="px-4 mt-2 grid grid-cols-4 gap-4"></div>
+                        <div id="add-category-grid" class="px-3 mt-1 grid grid-cols-5 gap-x-1 gap-y-1"></div>
                         <div id="add-debt-category-hint" class="hidden mx-4 mt-3 p-3 rounded-lg bg-wabi-primary/5 border border-wabi-primary/20 text-wabi-text-secondary text-xs leading-relaxed">
                           <i class="fa-solid fa-circle-info mr-1 text-wabi-primary"></i>
                           此類別較為特殊：<b>不會計入</b>收支統計，但會<b>影響</b>多帳戶模式下所選帳戶的餘額。
@@ -1773,7 +1773,7 @@ export class AddPage {
             categories.forEach(cat => {
                 const btn = document.createElement('button')
                 btn.className =
-                    'category-button flex flex-col items-center gap-1 p-2 rounded-lg border-2 border-transparent'
+                    'category-button flex flex-col items-center gap-1 px-1 py-1.5 rounded-lg border-2 border-transparent'
                 btn.dataset.categoryId = cat.id
                 if (cat.id === selectedCategory) {
                     btn.classList.add(
@@ -1810,7 +1810,7 @@ export class AddPage {
             })
             const manageBtn = document.createElement('button')
             manageBtn.className =
-                'flex flex-col items-center gap-1 p-2 rounded-lg border-2 border-dashed border-wabi-border hover:border-wabi-primary'
+                'flex flex-col items-center gap-1 px-1 py-1.5 rounded-[22px] border-2 border-dashed border-wabi-border hover:border-wabi-primary'
             manageBtn.innerHTML = `<div class="flex size-12 items-center justify-center rounded-full bg-wabi-text-secondary/10"><i class="fa-solid fa-gear text-2xl text-wabi-text-secondary"></i></div><p class="text-xs text-center text-wabi-text-secondary">管理</p>`
             manageBtn.addEventListener('click', () =>
                 this.app.categoryManager.showManageCategoriesModal(
