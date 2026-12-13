@@ -1608,18 +1608,18 @@ body.is-typing-item #bottom-nav {
     from { opacity: 0; }
 }
 
-/* 開啟：由畫面下緣往上滑入（與系統鍵盤同方向、同曲線） */
+/* 開啟：只有卡片從下方短距離往上浮入（背景頁面不動；同系統鍵盤曲線） */
 @keyframes item-editor-pop {
-    from { transform: translateY(calc(100% + 40px)); }
+    from { opacity: 0; transform: translateY(56px); }
 }
 
 @keyframes item-editor-fade-out {
     to { opacity: 0; }
 }
 
-/* 收合：往下滑出，跟鍵盤一起收 */
+/* 收合：往下沉並淡出，跟鍵盤一起收 */
 @keyframes item-editor-drop {
-    to { opacity: 0; transform: translateY(calc(100% + 40px)); }
+    to { opacity: 0; transform: translateY(56px); }
 }
 
 /* ---------- 新增頁：幣別按鈕與換算資訊（currencyService.js） ---------- */

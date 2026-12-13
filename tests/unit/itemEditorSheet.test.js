@@ -31,8 +31,9 @@ describe('computeCardTop', () => {
     it('iOS 捲動了可見區域 → 計入 offsetTop', () => {
         expect(computeCardTop({ offsetTop: 100, height: 500 }, 900, 150)).toBe(440)
     })
-    it('鍵盤未開 → 貼在畫面底部（鍵盤升起時由下往上推）', () => {
-        expect(computeCardTop({ offsetTop: 0, height: 900 }, 900, 150)).toBe(740)
+    it('鍵盤未開 → 放在預估鍵盤頂端上方（輸入框不會被鍵盤蓋住，iOS 不推動背景頁）', () => {
+        // 900 * (1 - 0.42) - 150 - 10 = 362
+        expect(computeCardTop({ offsetTop: 0, height: 900 }, 900, 150)).toBe(362)
     })
 })
 

@@ -37,17 +37,25 @@ export function pickRecentItems(records, { category = null, type, limit = 8 } = 
     return [...same, ...other].slice(0, limit)
 }
 
+/** 鍵盤升起前預估的鍵盤高度比例（iPhone 直式注音／英文鍵盤＋輸入輔助列約 0.42–0.46） */
+export const ESTIMATED_KEYBOARD_RATIO = 0.42
+
 /**
- * 計算卡片的 top（版面座標）：鍵盤開啟時貼在鍵盤上方；鍵盤還沒升起時貼在畫面底部，
- * 這樣鍵盤升起時卡片會跟著由下往上推（同鍵盤動畫方向），而不是從上方往下掉。
+ * 計算卡片的 top（版面座標）。
+ * - 鍵盤已開：貼在鍵盤正上方。
+ * - 鍵盤未開：放在「預估鍵盤頂端」上方。輸入框一開始就在鍵盤會出現的位置之上，
+ *   iOS 就不會為了讓輸入框可見而把整個背景頁面往上推；鍵盤實際升起後只微調卡片。
  * @param {{offsetTop:number,height:number}} viewport
  * @param {number} baseHeight 鍵盤出現前的可見高度
  * @param {number} cardHeight
  * @param {number} [gap]
  */
 export function computeCardTop(viewport, baseHeight, cardHeight, gap = 10) {
-    // 鍵盤開或關都貼在可見區域底部（鍵盤開時可見區域的底部就是鍵盤頂端）
-    return Math.round(viewport.offsetTop + viewport.height - cardHeight - gap)
+    const keyboardOpen = baseHeight - viewport.height > 120
+    const bottom = keyboardOpen
+        ? viewport.offsetTop + viewport.height
+        : viewport.offsetTop + viewport.height * (1 - ESTIMATED_KEYBOARD_RATIO)
+    return Math.round(bottom - cardHeight - gap)
 }
 
 /**
@@ -148,7 +156,8 @@ export function openItemEditor({ value = '', onSave, loadSuggestions, onClose, v
     // 首次定位後才開啟位置過渡：之後鍵盤升起時卡片平滑滑到鍵盤上方，而不是瞬間跳過去
     if (!reduceMotion) requestAnimationFrame(() => card.classList.add('is-tracking'))
     // 同步 focus（仍在使用者點擊事件中）→ iOS 跳出鍵盤
-    input.focus()
+    // preventScroll：不讓瀏覽器為了顯示輸入框而捲動背景頁面
+    input.focus({ preventScroll: true })
     try { input.setSelectionRange(input.value.length, input.value.length) } catch { /* ignore */ }
 
     if (loadSuggestions) {
