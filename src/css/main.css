@@ -1506,7 +1506,7 @@ body.is-typing-item #bottom-nav {
     border-radius: 26px;
     background-color: rgb(var(--theme-surface));
     box-shadow: 0 12px 40px rgb(0 0 0 / 0.22);
-    animation: item-editor-pop 0.38s cubic-bezier(0.32, 0.72, 0, 1);
+    animation: item-editor-pop 0.42s cubic-bezier(0.32, 0.72, 0, 1);
     will-change: transform, top;
 }
 
@@ -1523,7 +1523,7 @@ body.is-typing-item #bottom-nav {
     animation: item-editor-fade-out 0.2s ease-in forwards;
 }
 .item-editor.is-closing .item-editor__card {
-    animation: item-editor-drop 0.2s ease-in forwards;
+    animation: item-editor-drop 0.2s cubic-bezier(0.4, 0, 1, 1) forwards;
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -1608,16 +1608,18 @@ body.is-typing-item #bottom-nav {
     from { opacity: 0; }
 }
 
+/* 開啟：由畫面下緣往上滑入（與系統鍵盤同方向、同曲線） */
 @keyframes item-editor-pop {
-    from { opacity: 0; transform: translateY(24px) scale(0.97); }
+    from { transform: translateY(calc(100% + 40px)); }
 }
 
 @keyframes item-editor-fade-out {
     to { opacity: 0; }
 }
 
+/* 收合：往下滑出，跟鍵盤一起收 */
 @keyframes item-editor-drop {
-    to { opacity: 0; transform: translateY(16px) scale(0.98); }
+    to { opacity: 0; transform: translateY(calc(100% + 40px)); }
 }
 
 /* ---------- 新增頁：幣別按鈕與換算資訊（currencyService.js） ---------- */

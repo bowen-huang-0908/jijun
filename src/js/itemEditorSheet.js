@@ -38,18 +38,16 @@ export function pickRecentItems(records, { category = null, type, limit = 8 } = 
 }
 
 /**
- * 計算卡片的 top（版面座標）：鍵盤開啟時貼在鍵盤上方，否則放在畫面上方 28% 處。
+ * 計算卡片的 top（版面座標）：鍵盤開啟時貼在鍵盤上方；鍵盤還沒升起時貼在畫面底部，
+ * 這樣鍵盤升起時卡片會跟著由下往上推（同鍵盤動畫方向），而不是從上方往下掉。
  * @param {{offsetTop:number,height:number}} viewport
  * @param {number} baseHeight 鍵盤出現前的可見高度
  * @param {number} cardHeight
  * @param {number} [gap]
  */
 export function computeCardTop(viewport, baseHeight, cardHeight, gap = 10) {
-    const keyboardOpen = baseHeight - viewport.height > 120
-    if (keyboardOpen) {
-        return Math.round(viewport.offsetTop + viewport.height - cardHeight - gap)
-    }
-    return Math.round(viewport.offsetTop + viewport.height * 0.28)
+    // 鍵盤開或關都貼在可見區域底部（鍵盤開時可見區域的底部就是鍵盤頂端）
+    return Math.round(viewport.offsetTop + viewport.height - cardHeight - gap)
 }
 
 /**
