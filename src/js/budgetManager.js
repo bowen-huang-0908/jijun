@@ -478,22 +478,12 @@ export class BudgetManager {
               <div class="budget-info">
                   <div class="text-wabi-text-secondary text-sm">${isOverBudget ? '超出預算' : '剩餘預算'}</div>
                   <div class="font-bold text-3xl ${isOverBudget ? 'text-wabi-expense' : 'text-wabi-primary'}">
-                    ${isOverBudget ? '-' : ''}${formatCurrency(Math.abs(status.remaining))}
+                    ${formatCurrency(isOverBudget ? status.spent - status.budget : status.remaining)}
                   </div>
                   <div class="text-xs text-wabi mt-1">${formatCurrency(status.spent)} / ${formatCurrency(status.budget)}</div>
                   ${previewHint}
               </div>
             </div>
-            ${
-                isOverBudget
-                    ? `
-              <div class="mt-3 p-2 bg-wabi-expense/10 border border-wabi-expense/20 rounded text-center">
-                <span class="text-wabi-expense text-sm"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>已超出全局預算 ${formatCurrency(status.spent - status.budget)}</span>
-              </div>
-            `
-                    : ''
-            }
-            
             ${
                 status.categoryStatuses && status.categoryStatuses.length > 0
                     ? `

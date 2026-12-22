@@ -221,8 +221,7 @@ select option {
     position: absolute;
     left: 0;
     right: 0;
-    bottom: 0;
-    height: 100%;
+    bottom: 0; /* 不設 height：超支時 top 為負值，仍要填滿到底部 */
     background-color: var(--budget-fill);
     transition: top 0.8s cubic-bezier(0.25, 0.46, 0.45, 0.94);
 }
