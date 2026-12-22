@@ -212,6 +212,11 @@ select option {
     text-align: center;
 }
 
+/* 超支：水位改淡紅色 */
+.budget-wave-container.is-over {
+    --budget-fill: color-mix(in srgb, rgb(var(--theme-expense)) 16%, rgb(var(--theme-bg)));
+}
+
 .budget-info {
     position: relative;
     z-index: 10;

@@ -473,7 +473,7 @@ export class BudgetManager {
           ${
               status.budget > 0
                   ? `
-            <div class="budget-wave-container">
+            <div class="budget-wave-container${isOverBudget ? ' is-over' : ''}">
               <div class="budget-wave" style="top: ${waterLevel}%;"></div>
               <div class="budget-info">
                   <div class="text-wabi-text-secondary text-sm">${isOverBudget ? '超出預算' : '剩餘預算'}</div>
