@@ -3369,11 +3369,11 @@ export class AddPage {
         const modal = document.createElement('div')
         modal.id = 'account-selection-modal'
         modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
+            'app-sheet fixed inset-0 bg-black/40 z-50 flex items-end justify-center animate-fade-in'
 
         // 帳戶清單區塊（內含釘選排序，重繪時只換這個區塊，避免整個 modal 重建）
         const listContainer = document.createElement('div')
-        listContainer.className = 'space-y-2 max-h-60 overflow-y-auto'
+        listContainer.className = 'ios-group'
 
         const closeModal = () => modal.remove()
         modal.addEventListener('click', e => {
@@ -3398,15 +3398,16 @@ export class AddPage {
                     const isPinned = pinnedIds.includes(account.id)
                     const pinIcon = isPinned
                         ? 'fa-solid fa-thumbtack text-wabi-accent'
-                        : 'fa-solid fa-thumbtack text-wabi-text-secondary/30 hover:text-wabi-text-secondary'
+                        : 'fa-solid fa-thumbtack text-wabi-text-secondary opacity-40'
                     return `
-            <button data-id="${account.id}" class="account-select-item w-full flex items-center gap-3 p-4 rounded-lg text-left ${account.id === currentAccountId ? 'bg-wabi-accent/20' : 'hover:bg-wabi-surface'}">
-                <div class="relative flex items-center justify-center rounded-lg ${colorClass} text-white shrink-0 size-10" ${colorStyle}>
-                    <i class="${getSafeIconClass(account.icon, 'fa-solid fa-wallet')} text-xl"></i>
-                    ${account.type === 'credit_card' ? '<span class="absolute -top-1 -right-1 bg-wabi-expense text-wabi-surface text-xs px-1 rounded-full" title="信用卡"><i class="fa-solid fa-credit-card"></i></span>' : ''}
-                </div>
-                <span class="font-medium text-wabi-text-primary flex-1 truncate">${escapeHTML(account.name)}</span>
-                <i class="pin-toggle-btn ${pinIcon} shrink-0" data-id="${account.id}" title="釘選/取消釘選" aria-label="釘選/取消釘選"></i>
+            <button type="button" data-id="${account.id}" class="account-select-item ios-row app-sheet__option" ${account.id === currentAccountId ? 'aria-current="true"' : ''}>
+                <span class="ios-row-icon relative ${colorClass}" ${colorStyle}>
+                    <i class="${getSafeIconClass(account.icon, 'fa-solid fa-wallet')}" aria-hidden="true"></i>
+                    ${account.type === 'credit_card' ? '<span class="app-sheet__badge" title="信用卡"><i class="fa-solid fa-credit-card"></i></span>' : ''}
+                </span>
+                <span class="app-sheet__label truncate">${escapeHTML(account.name)}</span>
+                ${account.id === currentAccountId ? '<i class="fa-solid fa-check text-wabi-accent" aria-hidden="true"></i>' : ''}
+                <i class="pin-toggle-btn app-sheet__pin ${pinIcon}" data-id="${account.id}" title="釘選/取消釘選" aria-label="釘選/取消釘選"></i>
             </button>
         `
                 })
@@ -3442,10 +3443,15 @@ export class AddPage {
         }
 
         modal.innerHTML = `
-            <div class="bg-wabi-bg rounded-lg max-w-sm w-full p-6 space-y-4">
-                <h3 class="text-lg font-bold text-wabi-primary">選擇帳戶</h3>
-                <div id="account-select-list" class="space-y-2 max-h-60 overflow-y-auto"></div>
-                <button id="cancel-account-select-btn" class="w-full py-3 bg-wabi-surface border border-wabi-border text-wabi-text-primary rounded-lg">取消</button>
+            <div class="app-sheet__panel animate-slide-up" role="dialog" aria-modal="true" aria-labelledby="account-select-title">
+                <div class="app-sheet__header">
+                    <button type="button" id="cancel-account-select-btn" class="app-sheet__btn" aria-label="取消"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+                    <h3 id="account-select-title" class="app-sheet__title">選擇帳戶</h3>
+                    <span class="app-sheet__btn invisible" aria-hidden="true"></span>
+                </div>
+                <div class="app-sheet__body">
+                    <div id="account-select-list"></div>
+                </div>
             </div>
         `
         document.body.appendChild(modal)

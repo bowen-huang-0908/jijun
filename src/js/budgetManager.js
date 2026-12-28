@@ -6,6 +6,7 @@ import {
     showToast,
     escapeHTML,
     getSafeIconClass,
+    getSafeBgColorStyle,
     safeJsonParse,
 } from './utils.js'
 import Sortable from 'sortablejs'
@@ -624,7 +625,7 @@ export class BudgetManager {
         const modal = document.createElement('div')
         modal.id = 'budget-modal'
         modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
+            'app-sheet fixed inset-0 bg-black/40 z-50 flex items-end justify-center animate-fade-in'
 
         let categoryOptions =
             '<option value="" disabled selected>選擇分類...</option>'
@@ -640,52 +641,40 @@ export class BudgetManager {
         }
 
         modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-[32px] max-w-md w-full p-6 max-h-[90vh] overflow-y-auto wabi-scrollbar">
-        <h3 class="text-lg font-semibold mb-4 text-wabi-primary">設定每月預算</h3>
-        
-        <div class="mb-5">
-          <label class="block text-sm font-medium text-wabi-text-primary mb-2">全局預算金額</label>
-          <input type="number" id="budget-input" step="100" min="0" 
-                 value="${this.currentBudget}" 
-                 placeholder="輸入每月預算..."
-                 class="w-full p-3 bg-transparent border border-wabi-border rounded-2xl focus:ring-2 focus:ring-wabi-accent focus:border-transparent text-wabi-text-primary">
-          <p class="text-xs text-wabi-text-secondary mt-1">建議設定合理的月支出預算，幫助您控制開銷</p>
-          <p id="budget-warning-msg" class="text-xs text-wabi-expense mt-2 hidden"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>分類預算總和已超過全局預算！</p>
+      <div class="app-sheet__panel animate-slide-up" role="dialog" aria-modal="true" aria-labelledby="budget-modal-title">
+        <div class="app-sheet__header">
+          <button type="button" id="cancel-budget-btn" class="app-sheet__btn" aria-label="取消"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+          <h3 id="budget-modal-title" class="app-sheet__title">每月預算</h3>
+          <button type="button" id="save-budget-btn" class="app-sheet__btn app-sheet__btn--primary" aria-label="儲存"><i class="fa-solid fa-check" aria-hidden="true"></i></button>
         </div>
 
-        <div class="mb-6 pt-4 border-t border-wabi-border">
-          <div class="flex justify-between items-center mb-2">
-            <label class="block text-sm font-medium text-wabi-text-primary">分類預算 (選填)</label>
-            <button id="add-category-budget-btn" class="text-xs text-wabi-accent hover:underline flex items-center gap-1">
-              <i class="fas fa-plus"></i> 新增分類預算
-            </button>
-          </div>
-          
-          <div id="category-budgets-list" class="space-y-3 mb-3">
-            <!-- 分類預算列表會動態生成於此 -->
-          </div>
-        </div>
+        <div class="app-sheet__body">
+          <section>
+            <div class="ios-group">
+              <label class="ios-row">
+                <span class="app-sheet__label">每月總預算</span>
+                <input type="number" inputmode="decimal" id="budget-input" step="100" min="0"
+                       value="${this.currentBudget}" placeholder="0" class="app-sheet__amount">
+              </label>
+            </div>
+            <p id="budget-warning-msg" class="app-sheet__footnote text-wabi-expense hidden"><i class="fa-solid fa-triangle-exclamation mr-1" aria-hidden="true"></i>分類預算總和已超過每月總預算！</p>
+          </section>
 
-        <div class="mb-6 pt-4 border-t border-wabi-border">
-          <div class="flex justify-between items-center mb-2">
-            <label class="block text-sm font-medium text-wabi-text-primary">
-              <i class="fas fa-eye-slash text-xs"></i> 預算排除類別
-            </label>
-            <span class="text-[0.65rem] text-wabi-text-secondary">不計入全局預算</span>
-          </div>
-          <p class="text-xs text-wabi-text-secondary mb-3">勾選要從全局預算統計中排除的支出分類</p>
-          <div id="exclude-categories-list" class="space-y-2">
-            <!-- 排除類別列表會動態生成於此 -->
-          </div>
-        </div>
-        
-        <div class="flex space-x-3 mt-6">
-          <button id="save-budget-btn" class="flex-1 bg-wabi-accent hover:bg-wabi-accent/90 text-wabi-primary font-bold py-3 rounded-full transition-colors">
-            儲存
-          </button>
-          <button id="cancel-budget-btn" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-full transition-colors">
-            取消
-          </button>
+          <section>
+            <h4 class="ios-section-header">分類預算（選填）</h4>
+            <div class="ios-group">
+              <div id="category-budgets-list"></div>
+              <button type="button" id="add-category-budget-btn" class="ios-row app-sheet__add-row">
+                <i class="fa-solid fa-plus" aria-hidden="true"></i>新增分類預算
+              </button>
+            </div>
+          </section>
+
+          <section>
+            <h4 class="ios-section-header">不計入總預算的分類</h4>
+            <div id="exclude-categories-list" class="ios-group"></div>
+            <p class="app-sheet__footnote">打勾的分類，支出不會算進每月總預算。</p>
+          </section>
         </div>
       </div>
     `
@@ -716,17 +705,18 @@ export class BudgetManager {
                     window.app.categoryManager.getAllCategories('expense')
                 if (expenseCategories.length === 0) {
                     excludeCategoriesList.innerHTML =
-                        '<div class="text-center text-sm text-wabi-text-secondary py-2">無可用支出分類</div>'
+                        '<div class="app-sheet__empty">無可用支出分類</div>'
                     return
                 }
                 expenseCategories.forEach(cat => {
                     const isChecked = workingExcludedCategories.includes(cat.id)
                     const item = document.createElement('label')
-                    item.className = `flex items-center gap-2 p-2 rounded border cursor-pointer transition-colors ${isChecked ? 'bg-wabi-surface border-wabi-border' : 'border-wabi-border/30 hover:bg-wabi-surface'}`
+                    item.className = 'ios-row app-sheet__option'
                     item.innerHTML = `
-            <input type="checkbox" value="${escapeHTML(String(cat.id))}" ${isChecked ? 'checked' : ''} class="exclude-cat-checkbox accent-wabi-accent w-4 h-4 cursor-pointer">
-            <div class="flex-shrink-0 w-5 text-center"><i class="${getSafeIconClass(cat.icon, 'fa-solid fa-circle-question')} text-wabi-text-secondary"></i></div>
-            <span class="text-sm text-wabi-text-primary truncate">${escapeHTML(cat.name)}</span>
+            ${this._categoryIconHtml(cat)}
+            <span class="app-sheet__label truncate">${escapeHTML(cat.name)}</span>
+            <input type="checkbox" value="${escapeHTML(String(cat.id))}" ${isChecked ? 'checked' : ''} class="exclude-cat-checkbox">
+            <i class="fa-solid fa-check app-sheet__check" aria-hidden="true"></i>
           `
                     excludeCategoriesList.appendChild(item)
                 })
@@ -754,7 +744,7 @@ export class BudgetManager {
                     })
             } else {
                 excludeCategoriesList.innerHTML =
-                    '<div class="text-center text-sm text-wabi-text-secondary py-2">無法載入分類資料</div>'
+                    '<div class="app-sheet__empty">無法載入分類資料</div>'
             }
         }
 
@@ -766,8 +756,7 @@ export class BudgetManager {
             }
 
             if (Object.keys(workingCategoryBudgets).length === 0) {
-                categoryBudgetsList.innerHTML =
-                    '<div class="text-center text-sm text-wabi-text-secondary py-2">無設定分類預算</div>'
+                categoryBudgetsList.innerHTML = ''
                 if (this._budgetSortable) {
                     this._budgetSortable.destroy()
                     this._budgetSortable = null
@@ -796,36 +785,13 @@ export class BudgetManager {
                 // Update or add items
                 workingCategoryBudgetOrder.forEach(catId => {
                     if (workingCategoryBudgets[catId] === undefined) return
-                    let catName = catId
-                    let catIcon = ''
-                    if (window.app && window.app.categoryManager) {
-                        const cat = window.app.categoryManager.getCategoryById('expense', catId)
-                        if (cat) { catName = cat.name; catIcon = getSafeIconClass(cat.icon, 'fa-solid fa-circle-question') }
-                    }
-
                     let row = findBudgetRow(catId)
                     if (row) {
                         row.querySelector('.cat-budget-amt').value = workingCategoryBudgets[catId]
                         return
                     }
 
-                    const safeCatId = escapeHTML(String(catId))
-                    row = document.createElement('div')
-                    row.className = 'flex items-center gap-2 bg-wabi-surface p-2 rounded border border-wabi-border cat-budget-item-row'
-                    row.dataset.id = catId
-                    row.innerHTML = `
-          <div class="cursor-grab text-wabi-text-secondary w-6 flex items-center justify-center hover:text-wabi-primary sort-handle">
-            <i class="fas fa-grip-vertical"></i>
-          </div>
-          <div class="flex-shrink-0 w-6 text-center"><i class="${catIcon} text-wabi-text-secondary"></i></div>
-          <div class="flex-1 text-sm truncate w-16 text-wabi-text-primary">${escapeHTML(catName)}</div>
-          <div class="flex-col w-28">
-            <input type="number" data-id="${safeCatId}" value="${workingCategoryBudgets[catId]}" min="0" step="100" class="cat-budget-amt w-full bg-transparent border-b border-wabi-border focus:border-wabi-accent outline-none text-right px-1 py-1 text-sm text-wabi-text-primary">
-          </div>
-          <button class="remove-cat-budget text-wabi-border hover:text-wabi-expense p-1 rounded transition-colors" data-id="${safeCatId}">
-            <i class="fas fa-times"></i>
-          </button>
-        `
+                    row = this._createCategoryBudgetRow(catId, workingCategoryBudgets[catId])
                     // Find insertion index to respect custom order
                     const existing = Array.from(categoryBudgetsList.querySelectorAll('.cat-budget-item-row'))
                     let inserted = false
@@ -879,38 +845,10 @@ export class BudgetManager {
             })
 
             itemsToRender.forEach(catId => {
-                const amount = workingCategoryBudgets[catId]
-                let catName = catId
-                let catIcon = ''
-                if (window.app && window.app.categoryManager) {
-                    const cat = window.app.categoryManager.getCategoryById(
-                        'expense',
-                        catId
-                    )
-                    if (cat) {
-                        catName = cat.name
-                        catIcon = getSafeIconClass(cat.icon, 'fa-solid fa-circle-question')
-                    }
-                }
-
-                const safeCatId = escapeHTML(String(catId))
-                const item = document.createElement('div')
-                item.className =
-                    'flex items-center gap-2 bg-wabi-surface p-2 rounded border border-wabi-border cat-budget-item-row'
-                item.dataset.id = catId
-                item.innerHTML = `
-          <div class="cursor-grab text-wabi-text-secondary w-6 flex items-center justify-center hover:text-wabi-primary sort-handle">
-            <i class="fas fa-grip-vertical"></i>
-          </div>
-          <div class="flex-shrink-0 w-6 text-center"><i class="${catIcon} text-wabi-text-secondary"></i></div>
-          <div class="flex-1 text-sm truncate w-16 text-wabi-text-primary">${escapeHTML(catName)}</div>
-          <div class="flex-col w-28">
-            <input type="number" data-id="${safeCatId}" value="${amount}" min="0" step="100" class="cat-budget-amt w-full bg-transparent border-b border-wabi-border focus:border-wabi-accent outline-none text-right px-1 py-1 text-sm text-wabi-text-primary">
-          </div>
-          <button class="remove-cat-budget text-wabi-border hover:text-wabi-expense p-1 rounded transition-colors" data-id="${safeCatId}">
-            <i class="fas fa-times"></i>
-          </button>
-        `
+                const item = this._createCategoryBudgetRow(
+                    catId,
+                    workingCategoryBudgets[catId]
+                )
                 categoryBudgetsList.appendChild(item)
             })
 
@@ -986,17 +924,16 @@ export class BudgetManager {
             .querySelector('#add-category-budget-btn')
             .addEventListener('click', () => {
                 const addRow = document.createElement('div')
-                addRow.className =
-                    'flex items-center gap-2 bg-wabi-surface p-2 rounded border border-wabi-border border-dashed'
+                addRow.className = 'ios-row'
                 addRow.innerHTML = `
-        <select class="flex-1 bg-transparent text-sm p-1 border-b border-wabi-border focus:border-wabi-accent outline-none text-wabi-text-primary cursor-pointer wabi-scrollbar">
+        <select class="app-sheet__select" aria-label="選擇分類">
           ${categoryOptions}
         </select>
-        <button class="confirm-add-cat text-wabi-primary hover:text-wabi-accent p-1 transition-colors">
-          <i class="fas fa-check"></i>
+        <button type="button" class="cancel-add-cat app-sheet__icon-btn" aria-label="取消">
+          <i class="fa-solid fa-xmark" aria-hidden="true"></i>
         </button>
-        <button class="cancel-add-cat text-wabi-border hover:text-wabi-expense p-1 transition-colors">
-          <i class="fas fa-times"></i>
+        <button type="button" class="confirm-add-cat app-sheet__icon-btn text-wabi-accent" aria-label="加入">
+          <i class="fa-solid fa-check" aria-hidden="true"></i>
         </button>
       `
                 categoryBudgetsList.appendChild(addRow)
@@ -1067,7 +1004,7 @@ export class BudgetManager {
 
                     if (totalCategoryBudget > amount && amount > 0) {
                         showToast(
-                            '注意：分類預算總和已超過全局預算！',
+                            '注意：分類預算總和已超過每月總預算！',
                             'warning'
                         )
                     } else {
@@ -1103,12 +1040,32 @@ export class BudgetManager {
                 this.closeBudgetModal()
             }
         })
+    }
 
-        // 自動聚焦輸入框
-        setTimeout(() => {
-            const inputEl = modal.querySelector('#budget-input')
-            if (inputEl) inputEl.focus()
-        }, 100)
+    /** 分類圖示方塊（與明細、首頁的列一致） */
+    _categoryIconHtml(cat) {
+        const { style, className } = getSafeBgColorStyle(cat?.color || 'bg-gray-400')
+        return `<span class="ios-row-icon ${className}" ${style ? `style="${style}"` : ''}><i class="${getSafeIconClass(cat?.icon, 'fa-solid fa-circle-question')}" aria-hidden="true"></i></span>`
+    }
+
+    /** 預算設定面板的一列分類預算 */
+    _createCategoryBudgetRow(catId, amount) {
+        const cat = window.app?.categoryManager?.getCategoryById('expense', catId)
+        const name = escapeHTML(cat?.name || String(catId))
+        const safeCatId = escapeHTML(String(catId))
+        const row = document.createElement('div')
+        row.className = 'ios-row cat-budget-item-row'
+        row.dataset.id = catId
+        row.innerHTML = `
+          ${this._categoryIconHtml(cat)}
+          <span class="app-sheet__label truncate">${name}</span>
+          <input type="number" inputmode="decimal" data-id="${safeCatId}" value="${amount}" min="0" step="100" class="cat-budget-amt app-sheet__amount" aria-label="${name}預算">
+          <button type="button" class="remove-cat-budget app-sheet__icon-btn" data-id="${safeCatId}" aria-label="移除${name}預算">
+            <i class="fa-solid fa-circle-minus text-wabi-expense" aria-hidden="true"></i>
+          </button>
+          <span class="sort-handle app-sheet__handle" aria-hidden="true"><i class="fa-solid fa-bars"></i></span>
+        `
+        return row
     }
 
     checkBudgetWarning(budgetAmount, categoryBudgets) {

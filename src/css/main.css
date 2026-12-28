@@ -1668,6 +1668,188 @@ body.is-typing-item #bottom-nav {
     color: rgb(var(--theme-text-secondary) / 0.8);
 }
 
+/* ---------- 底部面板（選擇帳戶、每月預算） ---------- */
+.app-sheet__panel {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 32rem;
+    max-height: 88vh;
+    border-radius: 38px 38px 0 0;
+    background-color: rgb(var(--theme-bg));
+    overflow: hidden;
+}
+@media (min-width: 768px) {
+    .app-sheet {
+        align-items: center;
+    }
+    .app-sheet__panel {
+        max-width: 26rem;
+        border-radius: 32px;
+    }
+}
+.app-sheet__header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-shrink: 0;
+    padding: 16px 16px 12px;
+}
+.app-sheet__title {
+    font-size: 17px;
+    font-weight: 600;
+    color: rgb(var(--theme-text-primary));
+}
+.app-sheet__btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    font-size: 18px;
+    background-color: rgb(var(--theme-surface));
+    color: rgb(var(--theme-text-primary));
+}
+.app-sheet__btn--primary {
+    background-color: rgb(var(--theme-accent));
+    color: #fff;
+}
+.app-sheet__btn:active {
+    opacity: 0.6;
+}
+.app-sheet__body {
+    flex: 1;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    padding: 4px 16px calc(24px + env(safe-area-inset-bottom, 0px));
+}
+.app-sheet__body > section + section {
+    margin-top: 28px;
+}
+.app-sheet .ios-group {
+    --ios-separator-inset: 64px;
+}
+.app-sheet .ios-row {
+    width: 100%;
+    min-height: 52px;
+    padding: 8px 16px;
+    text-align: left;
+    font-size: 17px;
+    color: rgb(var(--theme-text-primary));
+}
+.app-sheet__label {
+    flex: 1;
+    min-width: 0;
+}
+.app-sheet__option {
+    cursor: pointer;
+}
+.app-sheet__option:active,
+.app-sheet__add-row:active {
+    background-color: rgb(var(--theme-text-primary) / 0.06);
+}
+.app-sheet__option > input[type='checkbox'] {
+    position: absolute;
+    opacity: 0;
+    pointer-events: none;
+}
+.app-sheet__option:focus-within {
+    background-color: rgb(var(--theme-text-primary) / 0.04);
+}
+.app-sheet__check {
+    color: rgb(var(--theme-accent));
+    visibility: hidden;
+}
+.app-sheet__option > input:checked + .app-sheet__check {
+    visibility: visible;
+}
+.app-sheet .ios-row.app-sheet__add-row {
+    color: rgb(var(--theme-accent));
+}
+#category-budgets-list:not(:empty) + .app-sheet__add-row {
+    border-top: 0.5px solid rgb(var(--theme-text-primary) / 0.15);
+}
+.app-sheet input.app-sheet__amount,
+.app-sheet select.app-sheet__select {
+    border: 0;
+    background-color: transparent;
+    box-shadow: none;
+    outline: none;
+    font-size: 17px;
+    color: rgb(var(--theme-text-primary));
+}
+.app-sheet input.app-sheet__amount {
+    width: 7.5rem;
+    padding: 4px 0;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+    -moz-appearance: textfield;
+}
+.app-sheet__amount::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+}
+.app-sheet input.app-sheet__amount:focus {
+    color: rgb(var(--theme-accent));
+}
+.app-sheet select.app-sheet__select {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 28px 4px 0;
+}
+.app-sheet__icon-btn {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 28px;
+    height: 36px;
+    font-size: 18px;
+}
+.app-sheet__handle {
+    flex-shrink: 0;
+    padding: 8px 0;
+    cursor: grab;
+    touch-action: none;
+    color: rgb(var(--theme-text-secondary) / 0.5);
+}
+.app-sheet__pin {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    margin: -4px -12px -4px -4px;
+    font-size: 16px;
+}
+.app-sheet__badge {
+    position: absolute;
+    top: -4px;
+    right: -6px;
+    padding: 2px 4px;
+    border-radius: 999px;
+    font-size: 8px;
+    line-height: 1;
+    background-color: rgb(var(--theme-expense));
+    color: #fff;
+}
+.app-sheet__footnote {
+    padding: 6px 16px 0;
+    font-size: 13px;
+    line-height: 18px;
+}
+.app-sheet__footnote:not(.text-wabi-expense) {
+    color: rgb(var(--theme-text-secondary));
+}
+.app-sheet__empty {
+    padding: 16px;
+    text-align: center;
+    font-size: 15px;
+    color: rgb(var(--theme-text-secondary));
+}
+
 /* ---------- 幣別清單 sheet（currencyPicker.js） ---------- */
 .currency-picker {
     position: fixed;
