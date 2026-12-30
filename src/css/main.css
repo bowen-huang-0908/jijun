@@ -1854,7 +1854,7 @@ body.is-typing-item #bottom-nav {
 .app-sheet .app-sheet__fields {
     --ios-separator-inset: 16px;
 }
-.app-sheet__fields > .ios-row > span {
+.app-sheet__fields > .ios-row > span:first-child {
     flex-shrink: 0;
 }
 .app-sheet .app-sheet__fields .app-sheet__field {
@@ -1927,6 +1927,10 @@ body.is-typing-item #bottom-nav {
 .subscription-row__name,
 .subscription-row__due {
     display: block;
+}
+.subscription-row__amount {
+    flex-shrink: 0;
+    text-align: right;
 }
 .subscription-row__due {
     font-size: 13px;

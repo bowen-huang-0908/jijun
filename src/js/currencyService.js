@@ -53,6 +53,11 @@ export const RATE_SOURCES = [
     'https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@latest/v1/currencies/twd.json',
     'https://latest.currency-api.pages.dev/v1/currencies/twd.json',
 ]
+/** 指定日期（YYYY-MM-DD）的匯率來源 */
+export const historicalRateSources = (date) => [
+    `https://cdn.jsdelivr.net/npm/@fawazahmed0/currency-api@${date}/v1/currencies/twd.json`,
+    `https://${date}.currency-api.pages.dev/v1/currencies/twd.json`,
+]
 export const RATES_CACHE_KEY = 'fx_rates_twd_v1'
 export const RECENT_KEY = 'fx_recent_currencies'
 const DEFAULT_MAX_AGE_MS = 6 * 60 * 60 * 1000
@@ -105,10 +110,10 @@ function saveCachedRates(data) {
     }
 }
 
-/** 依序嘗試各來源，成功即寫入快取 */
-export async function fetchLatestRates({ fetchImpl = globalThis.fetch, timeoutMs = 8000, now = Date.now } = {}) {
+/** 依序嘗試各來源，回傳第一個成功的結果 */
+async function fetchRatesFrom(urls, { fetchImpl = globalThis.fetch, timeoutMs = 8000 } = {}) {
     let lastError = null
-    for (const url of RATE_SOURCES) {
+    for (const url of urls) {
         const ctrl = typeof AbortController !== 'undefined' ? new AbortController() : null
         const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null
         try {
@@ -116,9 +121,7 @@ export async function fetchLatestRates({ fetchImpl = globalThis.fetch, timeoutMs
             if (!res.ok) throw new Error(`HTTP ${res.status}`)
             const parsed = parseRatesPayload(await res.json())
             if (!parsed) throw new Error('匯率資料格式不符')
-            const data = { ...parsed, fetchedAt: now() }
-            saveCachedRates(data)
-            return data
+            return parsed
         } catch (e) {
             lastError = e
         } finally {
@@ -126,6 +129,14 @@ export async function fetchLatestRates({ fetchImpl = globalThis.fetch, timeoutMs
         }
     }
     throw lastError || new Error('無法取得匯率')
+}
+
+/** 抓最新匯率，成功即寫入快取 */
+export async function fetchLatestRates({ fetchImpl, timeoutMs, now = Date.now } = {}) {
+    const parsed = await fetchRatesFrom(RATE_SOURCES, { fetchImpl, timeoutMs })
+    const data = { ...parsed, fetchedAt: now() }
+    saveCachedRates(data)
+    return data
 }
 
 /**
@@ -139,6 +150,36 @@ export async function ensureRates({ force = false, maxAgeMs = DEFAULT_MAX_AGE_MS
         return await fetchLatestRates({ fetchImpl, now })
     } catch {
         return cached ? { ...cached, stale: true } : null
+    }
+}
+
+/**
+ * 自動入帳用：建立「某日某幣別匯率」的查詢函式，同一次處理內共用結果。
+ * 過去日期查當日匯率，今天查最新匯率；查不到改用最新（或快取）匯率。
+ * 歷史匯率失敗一次後就不再嘗試，避免離線時每一期都等逾時。
+ * @returns {(currency:string, date:string) => Promise<{rate:number, date:string}|null>}
+ */
+export function createRateResolver({ today, fetchImpl } = {}) {
+    const byDate = new Map()
+    let latest = null
+    let historicalAvailable = true
+    const getLatest = () => (latest ??= ensureRates({ fetchImpl }))
+
+    return async (currency, date) => {
+        let data = null
+        if (date < today && historicalAvailable) {
+            if (!byDate.has(date)) {
+                try {
+                    byDate.set(date, await fetchRatesFrom(historicalRateSources(date), { fetchImpl }))
+                } catch {
+                    historicalAvailable = false
+                }
+            }
+            data = byDate.get(date)
+        }
+        if (!data?.rates?.[currency]) data = await getLatest()
+        const rate = data?.rates?.[currency]
+        return rate ? { rate, date: data.date } : null
     }
 }
 

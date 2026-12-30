@@ -14,12 +14,36 @@ import {
     showToast,
 } from '../utils.js'
 
+import {
+    BASE_CURRENCY,
+    buildFxFields,
+    convertToTwd,
+    ensureRates,
+    formatForeignAmount,
+    formatRate,
+    formatRateDate,
+    getCachedRates,
+    getCurrencyName,
+    pushRecentCurrency,
+} from '../currencyService.js'
+import { openCurrencyPicker } from '../currencyPicker.js'
+
 const FREQUENCY_LABELS = { monthly: '每月', yearly: '每年' }
+
+const isForeign = sub =>
+    !!sub?.originalCurrency && sub.originalCurrency !== BASE_CURRENCY
+
+/** 訂閱每期的台幣金額；外幣以手邊最新匯率估算 */
+export function getTwdAmount(sub) {
+    if (!isForeign(sub)) return Number(sub.amount) || 0
+    const rate = getCachedRates()?.rates?.[sub.originalCurrency]
+    return rate ? convertToTwd(sub.originalAmount, rate) : Number(sub.amount) || 0
+}
 
 /** 訂閱換算成每月平均金額 */
 export function getMonthlyCost(sub) {
     const interval = Number(sub.interval) || 1
-    const amount = Number(sub.amount) || 0
+    const amount = getTwdAmount(sub)
     return sub.frequency === 'yearly'
         ? amount / (12 * interval)
         : amount / interval
@@ -89,7 +113,7 @@ export class SubscriptionsPage {
                             ${subs.map(sub => this._rowHtml(sub, today)).join('')}
                         </div>`
                 }
-                <p class="ios-section-footer">到扣款日後，下次打開 App 就會自動記帳，日期仍記在扣款日當天。</p>
+                <p class="ios-section-footer">到扣款日後，下次打開 App 就會自動記帳，日期仍記在扣款日當天。${subs.some(isForeign) ? '外幣以扣款日匯率換算，這裡顯示的是估計金額。' : ''}</p>
             </div>
         `
 
@@ -126,7 +150,10 @@ export class SubscriptionsPage {
                     <span class="subscription-row__name truncate">${escapeHTML(sub.description)}</span>
                     <span class="subscription-row__due">${frequency} · 下次 ${escapeHTML(formatDueDate(sub.nextDueDate, today))}</span>
                 </span>
-                <span class="ios-tabular">${formatCurrency(sub.amount)}</span>
+                <span class="subscription-row__amount ios-tabular">
+                    <span>${formatCurrency(getTwdAmount(sub))}</span>
+                    ${isForeign(sub) ? `<span class="subscription-row__due">${escapeHTML(sub.originalCurrency)} ${formatForeignAmount(sub.originalAmount)}</span>` : ''}
+                </span>
                 <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
             </button>`
     }
@@ -172,11 +199,17 @@ export class SubscriptionsPage {
                                 <span>名稱</span>
                                 <input type="text" id="subscription-name" class="app-sheet__field" placeholder="例如 Netflix" autocomplete="off" value="${escapeHTML(sub?.description ?? '')}">
                             </label>
+                            <button type="button" id="subscription-currency" class="ios-row">
+                                <span>幣別</span>
+                                <span class="app-sheet__field"></span>
+                                <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
+                            </button>
                             <label class="ios-row">
                                 <span>金額</span>
-                                <input type="number" inputmode="decimal" min="0" step="any" id="subscription-amount" class="app-sheet__field" placeholder="0" value="${escapeHTML(String(sub?.amount ?? ''))}">
+                                <input type="number" inputmode="decimal" min="0" step="any" id="subscription-amount" class="app-sheet__field" placeholder="0" value="${escapeHTML(String((isForeign(sub) ? sub.originalAmount : sub?.amount) ?? ''))}">
                             </label>
                         </div>
+                        <p id="subscription-fx-hint" class="app-sheet__footnote hidden" aria-live="polite"></p>
                     </section>
                     <section>
                         <div class="ios-group app-sheet__fields">
@@ -225,6 +258,58 @@ export class SubscriptionsPage {
         const field = name => modal.querySelector(`#subscription-${name}`)
         const close = () => closeModalWithAnimation(modal)
 
+        // 幣別與匯率：先用上次存下的匯率，抓到最新的再更新
+        let currency = isForeign(sub) ? sub.originalCurrency : BASE_CURRENCY
+        let fx = isForeign(sub)
+            ? { rate: sub.exchangeRate, date: sub.exchangeRateDate }
+            : null
+        const updateCurrencyUI = () => {
+            field('currency').querySelector('.app-sheet__field').textContent =
+                currency === BASE_CURRENCY
+                    ? getCurrencyName(currency)
+                    : `${currency} ${getCurrencyName(currency)}`
+            const hint = field('fx-hint')
+            hint.classList.toggle('hidden', !fx)
+            if (!fx) return
+            const twd = convertToTwd(field('amount').value, fx.rate)
+            hint.textContent = `${twd > 0 ? `約 ${formatCurrency(twd)}，` : ''}1 ${currency} = ${formatRate(fx.rate)}（${formatRateDate(fx.date)}）。每次扣款依當天匯率換算。`
+        }
+        updateCurrencyUI()
+        field('amount').addEventListener('input', updateCurrencyUI)
+        if (fx) {
+            ensureRates().then(rates => {
+                const rate = rates?.rates?.[currency]
+                if (!rate || currency === BASE_CURRENCY) return
+                fx = { rate, date: rates.date }
+                updateCurrencyUI()
+            })
+        }
+        field('currency').addEventListener('click', async () => {
+            const picker = openCurrencyPicker({
+                current: currency,
+                rates: getCachedRates(),
+                onRefresh: () => ensureRates({ force: true }),
+                onSelect: async code => {
+                    let nextFx = null
+                    if (code !== BASE_CURRENCY) {
+                        const rates = await ensureRates()
+                        const rate = rates?.rates?.[code]
+                        if (!rate) {
+                            showToast('無法取得匯率，請連線後再試', 'error')
+                            return
+                        }
+                        nextFx = { rate, date: rates.date }
+                    }
+                    pushRecentCurrency(code)
+                    currency = code
+                    fx = nextFx
+                    updateCurrencyUI()
+                },
+            })
+            const rates = await ensureRates()
+            if (rates) picker.refresh(rates)
+        })
+
         const updateDateHint = () => {
             const date = field('date').value
             const due =
@@ -264,10 +349,16 @@ export class SubscriptionsPage {
         const saveBtn = modal.querySelector('#save-subscription-btn')
         saveBtn.addEventListener('click', async () => {
             const description = field('name').value.trim()
-            const amount = parseFloat(field('amount').value)
+            const originalAmount = parseFloat(field('amount').value)
+            const amount = fx
+                ? convertToTwd(originalAmount, fx.rate)
+                : originalAmount
             const date = field('date').value
             if (!description) return showToast('請輸入名稱', 'error')
-            if (!(amount > 0)) return showToast('請輸入金額', 'error')
+            if (!(originalAmount > 0)) return showToast('請輸入金額', 'error')
+            if (!(amount > 0)) {
+                return showToast('換算後不到 1 元，請確認金額與幣別', 'error')
+            }
             if (!date) return showToast('請選擇下次扣款日', 'error')
 
             const data = {
@@ -278,6 +369,13 @@ export class SubscriptionsPage {
                 frequency: field('frequency').value,
                 interval: 1,
                 isSubscription: true,
+                ...buildFxFields({
+                    currency,
+                    originalAmount,
+                    rate: fx?.rate,
+                    rateDate: fx?.date,
+                    clear: isForeign(sub),
+                }),
             }
             const accountId = parseInt(field('account')?.value, 10)
             if (accountId) data.accountId = accountId

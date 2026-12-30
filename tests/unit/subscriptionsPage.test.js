@@ -11,6 +11,20 @@ import { RecurringPage } from '../../src/js/pages/recurringPage.js'
 
 const TODAY = '2026-03-15'
 
+/** 匯率 API：1 USD = 32（最新）或依日期指定；回傳被呼叫的網址 */
+function mockRates({ latest = 32, byDate = {}, offline = false } = {}) {
+    const urls = []
+    vi.stubGlobal('fetch', vi.fn(async url => {
+        urls.push(String(url))
+        if (offline) throw new Error('offline')
+        const date = String(url).match(/\d{4}-\d{2}-\d{2}/)?.[0]
+        const rate = date ? byDate[date] : latest
+        if (!rate) return { ok: false, status: 404 }
+        return { ok: true, json: async () => ({ date: date || TODAY, twd: { usd: 1 / rate } }) }
+    }))
+    return urls
+}
+
 function createApp(items = [], { advanced = false } = {}) {
     const records = []
     const app = Object.create(EasyAccountingApp.prototype)
@@ -80,10 +94,14 @@ const save = async () => {
 describe('訂閱', () => {
     beforeEach(() => {
         document.body.innerHTML = ''
+        localStorage.clear()
         vi.useFakeTimers({ toFake: ['Date'] })
         vi.setSystemTime(new Date(`${TODAY}T10:00:00`))
     })
-    afterEach(() => vi.useRealTimers())
+    afterEach(() => {
+        vi.useRealTimers()
+        vi.unstubAllGlobals()
+    })
 
     it('換算每月平均、到期期數與日期文字', () => {
         expect(getMonthlyCost({ amount: 1200, frequency: 'yearly', interval: 1 })).toBe(100)
@@ -157,6 +175,77 @@ describe('訂閱', () => {
             nextDueDate: '2026-03-31',
         })
         expect(records).toHaveLength(0)
+    })
+
+    describe('外幣', () => {
+        const claude = (extra = {}) =>
+            netflix({
+                description: 'Claude',
+                amount: 600,
+                originalCurrency: 'USD',
+                originalAmount: 20,
+                exchangeRate: 30,
+                exchangeRateDate: '2026-01-01',
+                ...extra,
+            })
+
+        it('選美元新增：顯示估計台幣，紀錄與訂閱都保留原幣', async () => {
+            mockRates()
+            const { page, items, records } = createApp()
+            await page.showSubscriptionModal()
+            set('name', 'Claude')
+            document.getElementById('subscription-amount').value = '20'
+            document.getElementById('subscription-currency').click()
+            document.querySelector('.currency-picker__row[data-code="USD"]').click()
+            const hint = document.getElementById('subscription-fx-hint')
+            await vi.waitFor(() => expect(hint.textContent).toContain('$640'))
+            await save()
+
+            const fxFields = { amount: 640, originalCurrency: 'USD', originalAmount: 20, exchangeRate: 32 }
+            expect(items[0]).toMatchObject(fxFields)
+            expect(records).toHaveLength(1)
+            expect(records[0]).toMatchObject({ ...fxFields, exchangeRateDate: TODAY })
+        })
+
+        it('補記多期時各用扣款日匯率，並更新訂閱的估計金額', async () => {
+            mockRates({ byDate: { '2026-02-10': 31, '2026-03-10': 33 } })
+            const { app, items, records } = createApp([claude({ startDate: '2026-02-10', nextDueDate: '2026-02-10' })])
+            await app.processRecurringTransactions()
+            expect(records.map(r => [r.date, r.amount, r.exchangeRateDate])).toEqual([
+                ['2026-02-10', 620, '2026-02-10'],
+                ['2026-03-10', 660, '2026-03-10'],
+            ])
+            expect(items[0]).toMatchObject({ amount: 660, exchangeRate: 33, nextDueDate: '2026-04-10' })
+        })
+
+        it('離線且沒有快取時用上次存的匯率照常入帳，歷史匯率只試一次', async () => {
+            const urls = mockRates({ offline: true })
+            const { app, records } = createApp([claude({ startDate: '2026-01-10', nextDueDate: '2026-01-10' })])
+            await app.processRecurringTransactions()
+            expect(records.map(r => r.amount)).toEqual([600, 600, 600])
+            expect(records[0]).toMatchObject({ exchangeRate: 30, exchangeRateDate: '2026-01-01' })
+            expect(urls.filter(u => u.includes('2026-'))).toHaveLength(2)
+        })
+
+        it('改回台幣會清掉外幣欄位', async () => {
+            mockRates()
+            const { page, items } = createApp([claude()])
+            await page.showSubscriptionModal(items[0])
+            expect(document.getElementById('subscription-amount').value).toBe('20')
+            document.getElementById('subscription-currency').click()
+            document.querySelector('.currency-picker__row[data-code="TWD"]').click()
+            set('amount', '650')
+            await save()
+            expect(items[0]).toMatchObject({ amount: 650, originalCurrency: null, originalAmount: null, exchangeRate: null })
+        })
+
+        it('列表顯示台幣估計與原幣金額', async () => {
+            const { page } = createApp([claude()])
+            await page.render()
+            const text = document.querySelector('.subscription-row').textContent
+            expect(text).toContain('$600')
+            expect(text).toContain('USD 20')
+        })
     })
 
     it('缺名稱或金額時不儲存', async () => {

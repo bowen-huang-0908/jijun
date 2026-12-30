@@ -53,6 +53,12 @@ import { DebtsPage } from './pages/debtsPage.js'
 import { ContactsPage } from './pages/contactsPage.js'
 import { LedgersPage } from './pages/ledgersPage.js'
 import { GroupsPage } from './pages/groupsPage.js'
+import {
+    BASE_CURRENCY,
+    buildFxFields,
+    convertToTwd,
+    createRateResolver,
+} from './currencyService.js'
 import { SubscriptionsPage } from './pages/subscriptionsPage.js'
 import { AmortizationsPage } from './pages/amortizationsPage.js'
 import { StorePage } from './pages/storePage.js'
@@ -510,9 +516,16 @@ export class EasyAccountingApp {
             }
         }
 
+        const resolveRate = createRateResolver({ today })
+
         for (const tx of recurringTxs) {
             try {
                 let { nextDueDate } = tx
+                // 外幣訂閱：每期依扣款日匯率換算，並把最新換算結果存回訂閱
+                const isForeign =
+                    !!tx.originalCurrency &&
+                    tx.originalCurrency !== BASE_CURRENCY
+                let latestFx = null
                 // #EOM-E2 月底收斂錨定日：以原始起始日的「日」為準（每月 31 日房租
                 // 在 2 月落 2/28、3 月回 3/31，不會逐期漂移）。舊資料無 startDate
                 // 時回退到 nextDueDate 起始值之日，避免多期補帳時逐期漂移。
@@ -586,6 +599,27 @@ export class EasyAccountingApp {
                         continue
                     }
 
+                    if (isForeign) {
+                        const fx = await resolveRate(
+                            tx.originalCurrency,
+                            nextDueDate
+                        )
+                        if (fx) {
+                            latestFx = {
+                                amount: convertToTwd(
+                                    tx.originalAmount,
+                                    fx.rate
+                                ),
+                                ...buildFxFields({
+                                    currency: tx.originalCurrency,
+                                    originalAmount: tx.originalAmount,
+                                    rate: fx.rate,
+                                    rateDate: fx.date,
+                                }),
+                            }
+                        }
+                    }
+
                     // Generate a new record for this due date（帶上正確的 ledgerId）
                     const newRecord = {
                         type: tx.type,
@@ -596,6 +630,15 @@ export class EasyAccountingApp {
                         accountId: tx.accountId,
                         ledgerId: tx.ledgerId,
                         recurringTransactionUuid: tx.uuid || null,
+                        // 完全查不到匯率時，沿用訂閱上次存下的匯率
+                        ...(isForeign
+                            ? latestFx || {
+                                  originalCurrency: tx.originalCurrency,
+                                  originalAmount: tx.originalAmount,
+                                  exchangeRate: tx.exchangeRate,
+                                  exchangeRateDate: tx.exchangeRateDate,
+                              }
+                            : {}),
                     }
                     await this.dataService.addRecord(newRecord)
                     createdCount++
@@ -622,6 +665,7 @@ export class EasyAccountingApp {
                 if (nextDueDate !== tx.nextDueDate) {
                     await this.dataService.updateRecurringTransaction(tx.id, {
                         nextDueDate,
+                        ...latestFx,
                     })
                 }
             } catch (error) {
