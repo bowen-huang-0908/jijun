@@ -53,6 +53,7 @@ import { DebtsPage } from './pages/debtsPage.js'
 import { ContactsPage } from './pages/contactsPage.js'
 import { LedgersPage } from './pages/ledgersPage.js'
 import { GroupsPage } from './pages/groupsPage.js'
+import { SubscriptionsPage } from './pages/subscriptionsPage.js'
 import { AmortizationsPage } from './pages/amortizationsPage.js'
 import { StorePage } from './pages/storePage.js'
 import { ThemesPage } from './pages/themesPage.js'
@@ -260,6 +261,7 @@ export class EasyAccountingApp {
         this.router.register('settings', new SettingsPage(this))
         this.router.register('accounts', new AccountsPage(this))
         this.router.register('recurring', new RecurringPage(this))
+        this.router.register('subscriptions', new SubscriptionsPage(this))
         this.router.register('debts', new DebtsPage(this))
         this.router.register('groups', new GroupsPage(this))
         this.router.register('contacts', new ContactsPage(this))
@@ -467,13 +469,27 @@ export class EasyAccountingApp {
         }
     }
 
-    async processRecurringTransactions() {
+    /**
+     * 產生所有已到期的週期交易／訂閱紀錄。
+     * 依序執行：同時觸發（啟動、回到前景、儲存訂閱）時，後者須等前者寫完才能正確去重。
+     * @returns {Promise<number>} 新增的紀錄筆數
+     */
+    processRecurringTransactions() {
+        const run = (this._recurringRun || Promise.resolve())
+            .catch(() => {})
+            .then(() => this._processRecurringTransactions())
+        this._recurringRun = run
+        return run
+    }
+
+    async _processRecurringTransactions() {
+        let createdCount = 0
         const today = formatDateToString(new Date())
         // 處理所有帳本的週期交易（不限當前帳本）
         const recurringTxs = await this.dataService.getRecurringTransactions({
             allLedgers: true,
         })
-        if (!recurringTxs || recurringTxs.length === 0) return
+        if (!recurringTxs || recurringTxs.length === 0) return createdCount
 
         // 預取一次所有 records 建立去重索引，消除迴圈內 N+1 全表掃描
         let firedKeys = null
@@ -582,6 +598,7 @@ export class EasyAccountingApp {
                         recurringTransactionUuid: tx.uuid || null,
                     }
                     await this.dataService.addRecord(newRecord)
+                    createdCount++
                     if (tx.uuid && firedKeys) {
                         firedKeys.add(`${tx.uuid}|${nextDueDate}`)
                     }
@@ -614,6 +631,7 @@ export class EasyAccountingApp {
                 )
             }
         }
+        return createdCount
     }
 
     // ==================== 欠款紀錄完整性檢查 ====================
@@ -908,6 +926,7 @@ export class EasyAccountingApp {
             if (this._lastCreditAutoPayDate === todayStr) return
             this._lastCreditAutoPayDate = todayStr
             this.processCreditCardStatements()
+            this._runRecurringOnNewDay()
         }
 
         // 每小時檢查一次（覆蓋跨午夜、長時間後台運行場景）
@@ -921,6 +940,23 @@ export class EasyAccountingApp {
         document.addEventListener('visibilitychange', this._creditAutoPayVisHandler)
         this._creditAutoPayFocusHandler = () => maybeRun()
         window.addEventListener('focus', this._creditAutoPayFocusHandler)
+    }
+
+    /** App 沒重開、只是跨日或從背景切回來時，補記到期的週期交易與訂閱 */
+    async _runRecurringOnNewDay() {
+        try {
+            const created = await this.processRecurringTransactions()
+            const pageName = this.router?.currentPageName
+            if (
+                created > 0 &&
+                ['home', 'records', 'subscriptions'].includes(pageName) &&
+                !document.querySelector('.app-sheet')
+            ) {
+                await this.router.currentPage?.render()
+            }
+        } catch (error) {
+            console.error('補記週期交易失敗:', error)
+        }
     }
 
     _todayStr() {

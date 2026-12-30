@@ -1850,6 +1850,89 @@ body.is-typing-item #bottom-nav {
     color: rgb(var(--theme-text-secondary));
 }
 
+/* 「標題在左、值在右」的表單列 */
+.app-sheet .app-sheet__fields {
+    --ios-separator-inset: 16px;
+}
+.app-sheet__fields > .ios-row > span {
+    flex-shrink: 0;
+}
+.app-sheet .app-sheet__fields .app-sheet__field {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 0;
+    border: 0;
+    background-color: transparent;
+    box-shadow: none;
+    outline: none;
+    font-size: 17px;
+    text-align: right;
+    text-align-last: right;
+    color: rgb(var(--theme-text-secondary));
+}
+.app-sheet .app-sheet__fields select.app-sheet__field {
+    padding-right: 24px;
+    background-position: right -4px center;
+}
+.app-sheet .app-sheet__fields .app-sheet__field:focus {
+    color: rgb(var(--theme-accent));
+}
+.app-sheet__field::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+}
+.app-sheet__field::-webkit-date-and-time-value {
+    text-align: right;
+}
+.app-sheet .app-sheet__fields input[type='date'].app-sheet__field {
+    flex: 0 1 auto;
+    margin-left: auto;
+}
+.dark .app-sheet__field {
+    color-scheme: dark;
+}
+
+/* ---------- 訂閱頁 ---------- */
+.subscriptions-page .ios-group {
+    --ios-separator-inset: 64px;
+}
+.subscriptions-page .ios-section-header {
+    margin-top: 28px;
+}
+.subscriptions-summary,
+.subscriptions-empty {
+    padding: 18px 20px;
+}
+.subscriptions-summary__label,
+.subscriptions-empty__text {
+    font-size: 15px;
+    color: rgb(var(--theme-text-secondary));
+}
+.subscriptions-summary__amount {
+    font-size: 34px;
+    line-height: 42px;
+    font-weight: 700;
+    color: rgb(var(--theme-text-primary));
+}
+.subscriptions-empty__title {
+    margin-bottom: 4px;
+    font-size: 17px;
+    font-weight: 600;
+    color: rgb(var(--theme-text-primary));
+}
+.subscription-row {
+    min-height: 60px;
+    font-size: 17px;
+    color: rgb(var(--theme-text-primary));
+}
+.subscription-row__name,
+.subscription-row__due {
+    display: block;
+}
+.subscription-row__due {
+    font-size: 13px;
+    color: rgb(var(--theme-text-secondary));
+}
+
 /* ---------- 幣別清單 sheet（currencyPicker.js） ---------- */
 .currency-picker {
     position: fixed;

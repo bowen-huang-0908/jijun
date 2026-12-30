@@ -43,6 +43,7 @@ src/js/pages/
 ├── groupsPage.js        # 獨立群組與專案管理頁面
 ├── contactsPage.js      # 聯絡人管理
 ├── ledgersPage.js       # 帳本管理頁面 (新增/編輯/刪除/切換帳本，含圖示搜尋與自訂顏色、共用代碼)
+├── subscriptionsPage.js # 訂閱管理頁面 (沿用 recurring_transactions 與自動入帳，以選填欄位 isSubscription 區分)
 ├── amortizationsPage.js # 攤提/折舊/分期管理頁面 (新增/編輯/刪除，進度追蹤，首付+利息計算)
 ├── retirementPage.js    # 退休 Monte Carlo 推演頁面 (安全提領率、資產壽命預測圖表)
 ├── syncSettingsPage.js  # 同步設定頁面 (Google Drive 與 Docker 自架伺服器雙通道切換、管理員控制台)

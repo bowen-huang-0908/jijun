@@ -367,6 +367,7 @@ describe('SettingsPage - 導覽按鈕 hash 與導覽教學', () => {
         await page.render()
         const cases = [
             ['preferences-btn', '#preferences'],
+            ['manage-subscriptions-btn', '#subscriptions'],
             ['manage-recurring-btn', '#recurring'],
             ['manage-amortizations-btn', '#amortizations'],
             ['manage-debts-btn', '#debts'],
