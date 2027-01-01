@@ -2712,3 +2712,181 @@ button.record-tag:active {
     background-color: rgb(var(--theme-expense) / 0.14);
     color: rgb(var(--theme-expense));
 }
+
+/* ---------- 分帳神器 ---------- */
+.split-page .ios-section-header {
+    margin-top: 24px;
+}
+.split-amount {
+    display: block;
+    padding: 8px 0 4px;
+    text-align: center;
+}
+.split-amount__label {
+    font-size: 15px;
+    color: rgb(var(--theme-text-secondary));
+}
+.split-amount__row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 48px;
+    line-height: 60px;
+    font-weight: 600;
+    color: rgb(var(--theme-text-primary));
+}
+/* 外掛頁的深色模式覆寫帶 !important，重複 class 讓權重不低於它 */
+#app-container.plugin-page .split-page.split-page input,
+#app-container.plugin-page .split-page.split-page select {
+    border: 0;
+    outline: none;
+    box-shadow: none;
+    background-color: transparent !important;
+}
+.split-amount__row input {
+    field-sizing: content;
+    min-width: 1ch;
+    max-width: 75%;
+    padding: 0;
+    font: inherit;
+    font-variant-numeric: tabular-nums;
+}
+@supports not (field-sizing: content) {
+    .split-amount__row input {
+        width: 5ch;
+    }
+}
+.split-page input[type='number'] {
+    -moz-appearance: textfield;
+}
+.split-page input::-webkit-inner-spin-button {
+    -webkit-appearance: none;
+}
+.split-chips {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.split-chips .debt-chip {
+    flex: 0 0 auto;
+    max-width: 200px;
+    padding: 0 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.split-add {
+    margin-top: 12px;
+}
+.split-info {
+    margin-top: 24px;
+}
+.split-page .ios-row {
+    --ios-separator-inset: 16px;
+    min-height: 52px;
+    padding: 8px 16px;
+    font-size: 17px;
+    color: rgb(var(--theme-text-primary));
+}
+.split-fields {
+    --ios-separator-inset: 16px;
+}
+.split-page .split-input {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 0;
+    font-size: 17px;
+    color: rgb(var(--theme-text-primary));
+}
+.split-fields > .ios-row > span:first-child {
+    flex-shrink: 0;
+    max-width: 50%;
+}
+.split-page .split-field {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 0;
+    font-size: 17px;
+    text-align: right;
+    text-align-last: right;
+    color: rgb(var(--theme-text-secondary));
+}
+.split-page select.split-field {
+    padding-right: 24px;
+    background-position: right -4px center;
+}
+.split-page input[type='date'].split-field {
+    flex: 0 1 auto;
+    margin-left: auto;
+}
+.dark .split-page .split-field {
+    color-scheme: dark;
+}
+.split-field::-webkit-date-and-time-value {
+    text-align: right;
+}
+.split-share {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    flex: 1;
+    min-width: 0;
+    color: rgb(var(--theme-text-secondary));
+}
+.split-share .split-field {
+    flex: 0 1 auto;
+    field-sizing: content;
+    min-width: 1ch;
+    font-variant-numeric: tabular-nums;
+}
+@supports not (field-sizing: content) {
+    .split-share .split-field {
+        width: 6rem;
+    }
+}
+#app-container .split-page .split-share input:not(:placeholder-shown) {
+    font-weight: 600;
+    color: rgb(var(--theme-accent)) !important;
+}
+.split-result {
+    margin-top: 24px;
+}
+#split-summary {
+    text-align: center;
+    font-size: 15px;
+    line-height: 22px;
+    color: rgb(var(--theme-text-secondary));
+}
+#split-summary.text-wabi-expense {
+    color: rgb(var(--theme-expense));
+}
+.debt-primary-btn:disabled {
+    opacity: 0.4;
+}
+.split-widget {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 14px 16px;
+    cursor: pointer;
+}
+.split-widget__icon {
+    background-color: #5856d6;
+    color: #fff;
+}
+.split-widget__text {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+.split-widget__title {
+    font-size: 17px;
+    line-height: 22px;
+    color: rgb(var(--theme-text-primary));
+}
+.split-widget__sub {
+    font-size: 13px;
+    line-height: 18px;
+    color: rgb(var(--theme-text-secondary));
+}

@@ -1,9 +1,62 @@
+const ME = 'me'
+const DEFAULT_NOTE = '聚餐分帳'
+
+const esc = str =>
+    String(str ?? '').replace(
+        /[&<>"']/g,
+        m =>
+            ({
+                '&': '&amp;',
+                '<': '&lt;',
+                '>': '&gt;',
+                '"': '&quot;',
+                "'": '&#39;',
+            })[m]
+    )
+
+const money = amount =>
+    `$${Number(amount).toLocaleString('zh-TW', { maximumFractionDigits: 2 })}`
+
+/** 本地時區的今天（toISOString 是 UTC，台灣早上 8 點前會變成昨天） */
+const today = () => {
+    const d = new Date()
+    const pad = n => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`
+}
+
+/**
+ * 計算每個人要付的金額：有填金額的照填，沒填的平分剩下的。
+ * 以「分」為單位計算避免浮點誤差；總額與已填金額都是整數時只分到元。
+ * @param {number} total
+ * @param {Array<{ id: string|number, amount: string }>} people
+ * @returns {{ shares: Map<string|number, number>, rest: number, blanks: number }}
+ *   rest：扣掉已填金額後還沒分的金額（負數代表超過總額）
+ */
+export function computeShares(total, people) {
+    const cents = value => Math.round((parseFloat(value) || 0) * 100)
+    const filled = people.filter(p => String(p.amount).trim() !== '')
+    const blank = people.filter(p => String(p.amount).trim() === '')
+    const totalCents = cents(total)
+    const restCents =
+        totalCents - filled.reduce((sum, p) => sum + cents(p.amount), 0)
+    const shares = new Map(filled.map(p => [p.id, cents(p.amount) / 100]))
+
+    const unit = totalCents % 100 === 0 && restCents % 100 === 0 ? 100 : 1
+    const units = Math.max(0, restCents) / unit
+    const base = blank.length ? Math.floor(units / blank.length) : 0
+    const extra = blank.length ? units % blank.length : 0
+    blank.forEach((p, i) => {
+        shares.set(p.id, ((base + (i < extra ? 1 : 0)) * unit) / 100)
+    })
+    return { shares, rest: restCents / 100, blanks: blank.length }
+}
+
 export default {
     meta: {
         id: 'com.walkingfish.bill_splitter',
         name: '分帳神器',
-        version: '1.8',
-        description: '聚餐旅遊分帳助手，支援非平分模式，即時顯示剩餘金額。',
+        version: '2.0',
+        description: '聚餐旅遊分帳：選人就平分，也能指定每個人的金額。',
         author: 'The walking fish 步行魚',
         icon: 'fa-file-invoice-dollar',
         permissions: ['data:read', 'data:write', 'ui'],
@@ -19,19 +72,14 @@ export default {
             'com.walkingfish.bill_splitter',
             container => {
                 container.innerHTML = `
-                <div class="bg-indigo-50 p-4 rounded-xl border border-indigo-100 flex items-center justify-between cursor-pointer hover:bg-indigo-100 transition-colors" id="open-splitter-widget">
-                    <div class="flex items-center gap-3">
-                        <div class="bg-indigo-500 text-wabi-surface rounded-lg size-10 flex items-center justify-center">
-                             <i class="fa-solid fa-calculator"></i>
-                        </div>
-                        <div>
-                            <p class="font-bold text-indigo-900">分帳神器</p>
-                            <p class="text-xs text-indigo-700">聚餐結帳好幫手</p>
-                        </div>
-                    </div>
-                    <i class="fa-solid fa-chevron-right text-indigo-300"></i>
-                </div>
-            `
+                <div class="split-widget" id="open-splitter-widget" role="button" tabindex="0">
+                    <span class="ios-row-icon ios-row-icon--lg split-widget__icon"><i class="fa-solid fa-calculator" aria-hidden="true"></i></span>
+                    <span class="split-widget__text">
+                        <span class="split-widget__title">分帳神器</span>
+                        <span class="split-widget__sub">選人就平分，自動記下誰欠誰</span>
+                    </span>
+                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
+                </div>`
                 container
                     .querySelector('#open-splitter-widget')
                     .addEventListener('click', () => {
@@ -42,853 +90,352 @@ export default {
     },
 
     async render(container) {
-        const contacts = await this.ctx.data.getContacts()
-        const expenseCategories = await this.ctx.data.getCategories('expense')
+        // 先放外框，路由的進場動畫才有目標；資料讀完再填內容
+        container.innerHTML =
+            '<div class="page active ios-grouped-page split-page px-4 py-4 pb-24 md:pb-8 max-w-3xl mx-auto"></div>'
+        const page = container.firstElementChild
+
+        const { data, ui } = this.ctx
+        const multiAccount = (await data.isMultiAccountEnabled?.()) || false
+        const [contacts, categories, accounts] = await Promise.all([
+            data.getContacts(),
+            data.getCategories('expense'),
+            multiAccount ? data.getAccounts() : [],
+        ])
+        if (!page.isConnected) return // 讀取期間已離開此頁
+
         const defaultCategory =
-            expenseCategories.find(c => c.id === 'food') ||
-            expenseCategories.find(c => c.id === 'others') ||
-            expenseCategories[0]
-        const defaultCategoryId = defaultCategory
-            ? defaultCategory.id
-            : 'others'
+            categories.find(c => c.id === 'food') ||
+            categories.find(c => c.id === 'others') ||
+            categories[0]
 
-        container.innerHTML = `
-            <div class="px-4 pb-24 pt-4 space-y-4">
-                <div class="bg-white rounded-xl shadow-sm border border-gray-100 p-4">
-                    <div class="flex bg-gray-100 rounded-lg p-1 mb-6">
-                        <button id="mode-i-paid" class="flex-1 py-2 text-sm font-bold rounded-md bg-white text-indigo-600 shadow-sm transition-all">我先墊付</button>
-                        <button id="mode-friend-paid" class="flex-1 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 transition-all">朋友先付</button>
-                    </div>
+        // 唯一的狀態來源；people 依加入順序排列
+        const state = {
+            payer: ME,
+            people: [{ id: ME, name: '我', amount: '' }],
+        }
+        const everyone = () => [{ id: ME, name: '我' }, ...contacts]
+        const nameOf = id => everyone().find(p => p.id === id)?.name || ''
+        const byKey = key => everyone().find(p => String(p.id) === key)
 
-                    <div class="space-y-4">
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">總金額</label>
-                            <div class="relative">
-                                <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400">$</span>
-                                <input type="number" id="split-amount" class="w-full pl-8 pr-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-xl font-bold text-gray-800 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="0">
-                            </div>
-                        </div>
+        page.innerHTML = `
+            <div class="flex items-center justify-between mb-4">
+                <button type="button" id="split-back" class="app-sheet__btn" aria-label="返回"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+                <h1 class="app-sheet__title">分帳</h1>
+                <span class="app-sheet__btn-spacer"></span>
+            </div>
 
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-1">備註</label>
-                            <input type="text" id="split-note" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-800 focus:ring-2 focus:ring-indigo-500 outline-none" placeholder="例如: 晚餐、KTV">
-                        </div>
+            <label class="split-amount">
+                <span class="split-amount__label">總金額</span>
+                <span class="split-amount__row">
+                    <span aria-hidden="true">$</span>
+                    <input type="number" inputmode="decimal" id="split-amount" min="0" step="any" placeholder="0">
+                </span>
+            </label>
 
-                        <div>
-                             <label class="block text-sm font-medium text-gray-700 mb-1">記帳分類</label>
-                             <select id="split-category" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-800 outline-none">
-                                ${expenseCategories.map(c => `<option value="${c.id}" ${c.id === defaultCategoryId ? 'selected' : ''}>${c.name}</option>`).join('')}
-                             </select>
-                        </div>
+            <h2 class="ios-section-header">誰付的錢</h2>
+            <div id="split-payer" class="split-chips" role="group" aria-label="誰付的錢"></div>
 
-                        <!-- Split Mode Toggle -->
-                        <div>
-                            <label class="block text-sm font-medium text-gray-700 mb-2">分帳模式</label>
-                            <div class="flex bg-gray-100 rounded-lg p-1">
-                                <button id="split-equal" class="flex-1 py-2 text-sm font-bold rounded-md bg-white text-indigo-600 shadow-sm transition-all">平均分攤</button>
-                                <button id="split-custom" class="flex-1 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 transition-all">自訂金額</button>
-                            </div>
-                        </div>
-
-                        <!-- Equal Split: Contact Selector -->
-                        <div id="contact-section">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">分攤對象</label>
-                            <div class="space-y-2 max-h-48 overflow-y-auto mb-3 custom-scrollbar">
-                                ${
-                                    contacts.length > 0
-                                        ? contacts
-                                              .map(
-                                                  c => `
-                                    <label class="flex items-center p-3 bg-gray-50 rounded-lg border border-gray-100 cursor-pointer hover:bg-indigo-50 hover:border-indigo-200 transition-colors">
-                                        <input type="checkbox" name="split-contact" value="${c.id}" class="size-5 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500">
-                                        <span class="ml-3 font-medium text-gray-700">${c.name}</span>
-                                    </label>
-                                `
-                                              )
-                                              .join('')
-                                        : '<div class="text-center text-gray-400 py-2">尚無聯絡人，請先新增</div>'
-                                }
-                            </div>
-                            <div class="flex gap-2">
-                                <input type="text" id="new-contact-name" class="flex-1 px-4 py-2 bg-white border border-gray-200 rounded-lg text-sm" placeholder="新聯絡人名稱">
-                                <button id="add-contact-btn" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg text-sm font-bold hover:bg-gray-300">新增</button>
-                            </div>
-                        </div>
-
-                        <!-- Custom Split: Per-person amount inputs -->
-                        <div id="custom-section" class="hidden">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">各人應付金額</label>
-                            <div id="custom-list" class="space-y-2 mb-3"></div>
-                            <button id="add-person-btn" class="w-full py-2 border-2 border-dashed border-indigo-200 text-indigo-600 rounded-lg text-sm font-bold hover:bg-indigo-50 transition-colors">
-                                <i class="fa-solid fa-plus mr-1"></i> 新增一筆
-                            </button>
-                        </div>
-
-                        <!-- Remaining Amount Display (custom mode only) -->
-                        <div id="remaining-display" class="hidden">
-                            <div class="flex items-center justify-between bg-amber-50 border border-amber-200 rounded-lg px-4 py-3">
-                                <span class="text-sm font-medium text-amber-800">剩餘未分</span>
-                                <span id="remaining-amount" class="text-xl font-bold text-amber-600">$0</span>
-                            </div>
-                            <div id="remaining-ok" class="hidden">
-                                <div class="flex items-center justify-between bg-green-50 border border-green-200 rounded-lg px-4 py-3">
-                                    <span class="text-sm font-medium text-green-800"><i class="fa-solid fa-check-circle mr-1"></i> 分帳完成</span>
-                                    <span class="text-lg font-bold text-green-600">$0</span>
-                                </div>
-                            </div>
-                        </div>
-
-                        <!-- Friend Paid Specific UI -->
-                        <div id="payer-section" class="hidden">
-                            <label class="block text-sm font-medium text-gray-700 mb-2">誰付的錢？</label>
-                            <select id="payer-select" class="w-full px-4 py-3 bg-gray-50 border border-gray-200 rounded-xl text-gray-800">
-                                 ${contacts.map(c => `<option value="${c.id}">${c.name}</option>`).join('')}
-                            </select>
-                        </div>
-
-                        <!-- Inclusion (equal mode only) -->
-                        <div id="include-me-section" class="flex items-center justify-between py-2">
-                             <label class="flex items-center cursor-pointer">
-                                <input type="checkbox" id="include-me" class="size-4 text-indigo-600 rounded" checked>
-                                <span class="ml-2 text-sm text-gray-600">包含我自己</span>
-                            </label>
-                            <span id="split-count-display" class="text-sm font-bold text-indigo-600 bg-indigo-50 px-2 py-1 rounded">1 人分攤</span>
-                        </div>
-                    </div>
-                </div>
-
-                <!-- Result Preview -->
-                <div id="result-card" class="bg-indigo-600 rounded-xl shadow-lg p-5 text-wabi-surface transition-all opacity-50 grayscale">
-                    <div class="flex justify-between items-end mb-4">
-                        <div>
-                            <p class="text-indigo-200 text-sm mb-1" id="result-title">每人應付</p>
-                            <p class="text-4xl font-bold tracking-tight" id="result-amount">$0</p>
-                        </div>
-                         <div class="text-right">
-                            <p class="text-indigo-200 text-xs">總金額</p>
-                            <p class="text-lg font-medium" id="preview-total">$0</p>
-                        </div>
-                    </div>
-
-                    <button id="create-debt-btn" class="w-full py-3 bg-white text-indigo-600 font-bold rounded-lg shadow-md hover:bg-indigo-50 disabled:opacity-50 disabled:cursor-not-allowed" disabled>
-                        建立欠款與記帳紀錄
-                    </button>
+            <h2 class="ios-section-header">分給誰</h2>
+            <div id="split-people" class="split-chips" role="group" aria-label="分給誰"></div>
+            <div class="ios-group split-add">
+                <div class="ios-row">
+                    <input type="text" id="split-new-name" class="split-input" maxlength="50" placeholder="加入其他人的名字" aria-label="加入其他人的名字" autocomplete="off">
+                    <button type="button" id="split-add-btn" class="debt-pay-btn">加入</button>
                 </div>
             </div>
-        `
 
-        this.bindEvents(contacts, defaultCategoryId)
-    },
+            <h2 class="ios-section-header">每個人的金額</h2>
+            <div id="split-shares" class="ios-group split-fields"></div>
+            <p class="ios-section-footer">直接平分。有人金額不同時，填他的金額，其他人會平分剩下的。</p>
 
-    bindEvents(initialContacts, defaultCategoryId) {
-        const contacts = [...initialContacts]
-        const modeIPaidBtn = document.getElementById('mode-i-paid')
-        const modeFriendPaidBtn = document.getElementById('mode-friend-paid')
-        const payerSection = document.getElementById('payer-section')
-        const contactSection = document.getElementById('contact-section')
-        const customSection = document.getElementById('custom-section')
-        const includeMeSection = document.getElementById('include-me-section')
-        const remainingDisplay = document.getElementById('remaining-display')
-        const amountInput = document.getElementById('split-amount')
-        const includeMeCb = document.getElementById('include-me')
-        const resultCard = document.getElementById('result-card')
-        const createBtn = document.getElementById('create-debt-btn')
-        const payerSelect = document.getElementById('payer-select')
-        const addContactBtn = document.getElementById('add-contact-btn')
-        const newContactInput = document.getElementById('new-contact-name')
-        const categorySelect = document.getElementById('split-category')
-        const splitEqualBtn = document.getElementById('split-equal')
-        const splitCustomBtn = document.getElementById('split-custom')
-        const customList = document.getElementById('custom-list')
-        const addPersonBtn = document.getElementById('add-person-btn')
-
-        let mode = 'i-paid'
-        let splitMode = 'equal'
-
-        // Mode switching (i-paid vs friend-paid)
-        const switchMode = m => {
-            mode = m
-            if (m === 'i-paid') {
-                modeIPaidBtn.className =
-                    'flex-1 py-2 text-sm font-bold rounded-md bg-white text-indigo-600 shadow-sm transition-all'
-                modeFriendPaidBtn.className =
-                    'flex-1 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 transition-all'
-                payerSection.classList.add('hidden')
-                contactSection.classList.remove('hidden')
-                customSection.classList.remove('hidden')
-            } else {
-                modeFriendPaidBtn.className =
-                    'flex-1 py-2 text-sm font-bold rounded-md bg-white text-indigo-600 shadow-sm transition-all'
-                modeIPaidBtn.className =
-                    'flex-1 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 transition-all'
-                payerSection.classList.remove('hidden')
-                contactSection.classList.remove('hidden')
-                customSection.classList.remove('hidden')
-            }
-            calculateResult()
-        }
-        modeIPaidBtn.addEventListener('click', () => switchMode('i-paid'))
-        modeFriendPaidBtn.addEventListener('click', () =>
-            switchMode('friend-paid')
-        )
-
-        // Split mode switching (equal vs custom)
-        splitEqualBtn.addEventListener('click', () => {
-            splitMode = 'equal'
-            splitEqualBtn.className =
-                'flex-1 py-2 text-sm font-bold rounded-md bg-white text-indigo-600 shadow-sm transition-all'
-            splitCustomBtn.className =
-                'flex-1 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 transition-all'
-            contactSection.classList.remove('hidden')
-            includeMeSection.classList.remove('hidden')
-            customSection.classList.add('hidden')
-            remainingDisplay.classList.add('hidden')
-            calculateResult()
-        })
-        splitCustomBtn.addEventListener('click', () => {
-            splitMode = 'custom'
-            splitCustomBtn.className =
-                'flex-1 py-2 text-sm font-bold rounded-md bg-white text-indigo-600 shadow-sm transition-all'
-            splitEqualBtn.className =
-                'flex-1 py-2 text-sm font-medium text-gray-500 hover:text-gray-700 transition-all'
-            contactSection.classList.add('hidden')
-            includeMeSection.classList.add('hidden')
-            customSection.classList.remove('hidden')
-            remainingDisplay.classList.remove('hidden')
-            // Initialize custom list with selected contacts
-            initCustomList()
-        })
-
-        // Add contact
-        addContactBtn.addEventListener('click', async () => {
-            const name = newContactInput.value.trim()
-            if (!name) return
-            try {
-                const id = await this.ctx.data.addContact({ name })
-                contacts.push({ id, name })
-                // Re-render contact list
-                renderContacts()
-                newContactInput.value = ''
-            } catch (err) {
-                this.ctx.ui.showToast('新增聯絡人失敗', 'error')
-            }
-        })
-
-        const esc = str =>
-            this.ctx?.utils?.escapeHTML
-                ? this.ctx.utils.escapeHTML(str)
-                : String(str ?? '').replace(
-                      /[&<>"']/g,
-                      m =>
-                          ({
-                              '&': '&amp;',
-                              '<': '&lt;',
-                              '>': '&gt;',
-                              '"': '&quot;',
-                              "'": '&#39;',
-                          })[m]
-                  )
-
-        const renderContacts = () => {
-            const container = contactSection.querySelector(
-                '.space-y-2.max-h-48'
-            )
-            if (contacts.length > 0) {
-                container.innerHTML = contacts
-                    .map(
-                        c => `
-                    <label class="flex items-center p-3 bg-gray-50 rounded-lg border border-gray-100 cursor-pointer hover:bg-indigo-50 hover:border-indigo-200 transition-colors">
-                        <input type="checkbox" name="split-contact" value="${esc(c.id)}" class="size-5 text-indigo-600 rounded border-gray-300 focus:ring-indigo-500">
-                        <span class="ml-3 font-medium text-gray-700">${esc(c.name)}</span>
-                    </label>
-                `
-                    )
-                    .join('')
-                container
-                    .querySelectorAll('input[name="split-contact"]')
-                    .forEach(cb => {
-                        cb.addEventListener('change', calculateResult)
-                    })
-            } else {
-                container.innerHTML =
-                    '<div class="text-center text-gray-400 py-2">尚無聯絡人，請先新增</div>'
-            }
-
-            // Update payer select dropdown options as well
-            if (payerSelect) {
-                const currentPayerVal = payerSelect.value
-                payerSelect.innerHTML = contacts
-                    .map(
-                        c =>
-                            `<option value="${esc(c.id)}" ${String(c.id) === String(currentPayerVal) ? 'selected' : ''}>${esc(c.name)}</option>`
-                    )
-                    .join('')
-            }
-        }
-
-        // Custom split: init list
-        let customEntries = []
-        const initCustomList = () => {
-            if (customEntries.length > 0) return
-            customEntries = []
-            // Pre-populate from checked contacts
-            document
-                .querySelectorAll('input[name="split-contact"]:checked')
-                .forEach(cb => {
-                    const contact = contacts.find(
-                        c => String(c.id) === String(cb.value)
-                    )
-                    if (contact) {
-                        customEntries.push({
-                            id: contact.id,
-                            name: contact.name,
-                            amount: '',
-                        })
-                    }
-                })
-            // If none selected, add "我" as first entry
-            if (customEntries.length === 0) {
-                customEntries.push({ id: '__me__', name: '我', amount: '' })
-            }
-            renderCustomList()
-        }
-
-        const renderCustomList = () => {
-            customList.innerHTML = customEntries
-                .map(
-                    (entry, idx) => `
-                <div class="flex items-center gap-2">
-                    <select class="custom-person-name flex-1 px-3 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none" data-idx="${idx}">
-                        <option value="__me__" ${entry.id === '__me__' ? 'selected' : ''}>我</option>
-                        ${contacts.map(c => `<option value="${esc(c.id)}" ${String(c.id) === String(entry.id) ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
+            <div class="ios-group split-fields split-info">
+                <label class="ios-row">
+                    <span>項目</span>
+                    <input type="text" id="split-note" class="split-field" maxlength="100" placeholder="${DEFAULT_NOTE}" autocomplete="off">
+                </label>
+                <label class="ios-row">
+                    <span>分類</span>
+                    <select id="split-category" class="split-field">
+                        ${categories.map(c => `<option value="${esc(c.id)}" ${c === defaultCategory ? 'selected' : ''}>${esc(c.name)}</option>`).join('')}
                     </select>
-                    <div class="relative flex-1">
-                        <span class="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 text-sm">$</span>
-                        <input type="number" class="custom-person-amount w-full pl-7 pr-2 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm outline-none" data-idx="${idx}" value="${esc(entry.amount)}" placeholder="0">
-                    </div>
-                    <button class="remove-person p-2 text-gray-400 hover:text-red-500" data-idx="${idx}">
-                        <i class="fa-solid fa-times"></i>
-                    </button>
-                </div>
-            `
-                )
-                .join('')
-
-            // Bind events
-            customList
-                .querySelectorAll('.custom-person-amount')
-                .forEach(input => {
-                    input.addEventListener('input', calculateRemaining)
-                })
-            customList.querySelectorAll('.remove-person').forEach(btn => {
-                btn.addEventListener('click', () => {
-                    const idx = parseInt(btn.dataset.idx)
-                    customEntries.splice(idx, 1)
-                    renderCustomList()
-                    calculateRemaining()
-                })
-            })
-        }
-
-        addPersonBtn.addEventListener('click', () => {
-            customEntries.push({ id: '__me__', name: '我', amount: '' })
-            renderCustomList()
-        })
-
-        // Remaining calculation
-        const calculateRemaining = () => {
-            const total = parseFloat(amountInput.value) || 0
-            let assigned = 0
-            customEntries.forEach(entry => {
-                assigned += parseFloat(entry.amount) || 0
-            })
-            // Re-read from DOM for live updates
-            customList
-                .querySelectorAll('.custom-person-amount')
-                .forEach(input => {
-                    const idx = parseInt(input.dataset.idx)
-                    customEntries[idx].amount = input.value
-                })
-            let assignedLive = 0
-            customEntries.forEach(
-                e => (assignedLive += parseFloat(e.amount) || 0)
-            )
-            const remaining = total - assignedLive
-            document.getElementById('remaining-amount').textContent =
-                '$' + remaining.toFixed(0)
-            const okDiv = document.getElementById('remaining-ok')
-            if (remaining === 0) {
-                okDiv.classList.remove('hidden')
-            } else {
-                okDiv.classList.add('hidden')
-            }
-            updateResultCard()
-        }
-
-        // Core calculation
-        const calculateResult = () => {
-            const total = parseFloat(amountInput.value) || 0
-            const checked = document.querySelectorAll(
-                'input[name="split-contact"]:checked'
-            )
-            let count = checked.length
-            if (includeMeCb.checked) count += 1
-
-            document.getElementById('split-count-display').textContent =
-                count + ' 人分攤'
-            document.getElementById('preview-total').textContent =
-                '$' + total.toFixed(0)
-
-            if (count > 0) {
-                const perPerson = total / count
-                document.getElementById('result-amount').textContent =
-                    '$' + perPerson.toFixed(0)
-                document.getElementById('result-title').textContent = '每人應付'
-                resultCard.classList.remove('opacity-50', 'grayscale')
-                createBtn.disabled = false
-            } else {
-                document.getElementById('result-amount').textContent = '$0'
-                resultCard.classList.add('opacity-50', 'grayscale')
-                createBtn.disabled = true
-            }
-        }
-
-        const updateResultCard = () => {
-            const total = parseFloat(amountInput.value) || 0
-            document.getElementById('preview-total').textContent =
-                '$' + total.toFixed(0)
-            if (splitMode === 'custom') {
-                let assigned = 0
-                customEntries.forEach(
-                    e => (assigned += parseFloat(e.amount) || 0)
-                )
-                const remaining = total - assigned
-                document.getElementById('result-amount').textContent =
-                    '$' + remaining.toFixed(0)
-                document.getElementById('result-title').textContent = '剩餘未分'
-                if (customEntries.length > 0 && remaining === 0) {
-                    resultCard.classList.remove('opacity-50', 'grayscale')
-                    createBtn.disabled = false
-                } else {
-                    resultCard.classList.add('opacity-50', 'grayscale')
-                    createBtn.disabled = true
+                </label>
+                <label class="ios-row">
+                    <span>日期</span>
+                    <input type="date" id="split-date" class="split-field" value="${today()}">
+                </label>
+                ${
+                    accounts.length
+                        ? `<label class="ios-row" id="split-account-row">
+                    <span>付款帳戶</span>
+                    <select id="split-account" class="split-field">
+                        ${accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}
+                    </select>
+                </label>`
+                        : ''
                 }
-            }
+            </div>
+
+            <div class="split-result">
+                <p id="split-summary" aria-live="polite"></p>
+                <button type="button" id="split-save" class="debt-primary-btn">儲存</button>
+            </div>`
+
+        const $ = selector => page.querySelector(selector)
+        const amountInput = $('#split-amount')
+        const saveBtn = $('#split-save')
+
+        /** 目前的分帳結果；error 有值時不能儲存 */
+        const evaluate = () => {
+            const total = parseFloat(amountInput.value) || 0
+            const { shares, rest, blanks } = computeShares(total, state.people)
+            const iPaid = state.payer === ME
+            const debts = iPaid
+                ? state.people
+                      .filter(p => p.id !== ME && shares.get(p.id) > 0)
+                      .map(p => ({ ...p, share: shares.get(p.id) }))
+                : []
+            const myShare = shares.get(ME) || 0
+
+            let error = ''
+            if (!(total > 0)) error = '先輸入總金額'
+            else if (state.people.some(p => parseFloat(p.amount) < 0))
+                error = '金額不能是負數'
+            else if (!state.people.some(p => p.id !== ME))
+                error = '選擇要一起分的人'
+            else if (rest < 0) error = `超過總金額 ${money(-rest)}`
+            else if (blanks === 0 && rest > 0)
+                error = `還有 ${money(rest)} 沒分完`
+            else if (iPaid && debts.length === 0) error = '其他人的金額都是 0'
+            else if (!iPaid && myShare === 0)
+                error = '你沒有分攤，不需要記帳'
+            return { shares, iPaid, debts, myShare, error }
         }
 
-        amountInput.addEventListener('input', () => {
-            if (splitMode === 'equal') calculateResult()
-            else calculateRemaining()
+        const update = () => {
+            const { shares, iPaid, debts, myShare, error } = evaluate()
+            page.querySelectorAll('[data-share]').forEach(input => {
+                const person = byKey(input.dataset.share)
+                input.placeholder = String(shares.get(person.id) ?? 0)
+            })
+            const summary = $('#split-summary')
+            const isMismatch = /^(超過|還有|金額不能)/.test(error)
+            summary.classList.toggle('text-wabi-expense', isMismatch)
+            summary.textContent =
+                error ||
+                (iPaid
+                    ? [
+                          ...debts.map(p => `${p.name}欠我 ${money(p.share)}`),
+                          ...(myShare > 0
+                              ? [`我自己 ${money(myShare)}`]
+                              : []),
+                      ].join('、')
+                    : `我欠${nameOf(state.payer)} ${money(myShare)}`)
+            saveBtn.disabled = !!error
+        }
+
+        const chip = (person, selected) =>
+            `<button type="button" class="debt-chip ${selected ? 'is-selected' : ''}" data-person="${esc(person.id)}" aria-pressed="${selected}">${esc(person.name)}</button>`
+
+        const renderPeople = () => {
+            $('#split-payer').innerHTML = everyone()
+                .map(p => chip(p, p.id === state.payer))
+                .join('')
+            $('#split-people').innerHTML = everyone()
+                .map(p => chip(p, state.people.some(x => x.id === p.id)))
+                .join('')
+            $('#split-shares').innerHTML = state.people.length
+                ? state.people
+                      .map(
+                          p => `
+                <label class="ios-row">
+                    <span class="truncate">${esc(p.name)}</span>
+                    <span class="split-share"><span aria-hidden="true">$</span><input type="number" inputmode="decimal" min="0" step="any" class="split-field" data-share="${esc(p.id)}" value="${esc(p.amount)}"></span>
+                </label>`
+                      )
+                      .join('')
+                : '<p class="app-sheet__empty">還沒有選人</p>'
+            // 朋友付錢時，我的帳戶沒有動用
+            $('#split-account-row')?.classList.toggle(
+                'hidden',
+                state.payer !== ME
+            )
+            update()
+        }
+
+        const include = person => {
+            if (!state.people.some(p => p.id === person.id))
+                state.people.push({ ...person, amount: '' })
+        }
+
+        $('#split-back').addEventListener('click', () => ui.navigateTo('#home'))
+        amountInput.addEventListener('input', update)
+
+        $('#split-payer').addEventListener('click', e => {
+            const person = byKey(
+                e.target.closest('[data-person]')?.dataset.person
+            )
+            if (!person) return
+            state.payer = person.id
+            // 付錢的人通常也要分攤，先幫忙選起來（可再取消）
+            include(person)
+            renderPeople()
         })
-        includeMeCb.addEventListener('change', calculateResult)
 
-        // Create debts
-        createBtn.addEventListener('click', async () => {
-            const totalAmount = parseFloat(amountInput.value) || 0
-            const note = document.getElementById('split-note').value.trim()
-            const category = categorySelect.value
-            const ledgerId = this.ctx.activeLedgerId()
+        $('#split-people').addEventListener('click', e => {
+            const person = byKey(
+                e.target.closest('[data-person]')?.dataset.person
+            )
+            if (!person) return
+            if (state.people.some(p => p.id === person.id))
+                state.people = state.people.filter(p => p.id !== person.id)
+            else include(person)
+            renderPeople()
+        })
 
-            if (splitMode === 'equal') {
-                await this.handleEqualSplit(
-                    totalAmount,
-                    note,
-                    category,
-                    ledgerId
+        $('#split-shares').addEventListener('input', e => {
+            const person = state.people.find(
+                p => String(p.id) === e.target.dataset.share
+            )
+            if (!person) return
+            person.amount = e.target.value
+            update()
+        })
+
+        const nameInput = $('#split-new-name')
+        const addBtn = $('#split-add-btn')
+        const addPerson = async () => {
+            const name = nameInput.value.trim()
+            if (!name || addBtn.disabled) return
+            addBtn.disabled = true
+            try {
+                let person = contacts.find(
+                    c =>
+                        (c.name || '').trim().toLowerCase() ===
+                        name.toLowerCase()
                 )
-            } else {
-                await this.handleCustomSplit(
-                    totalAmount,
-                    note,
-                    category,
-                    ledgerId
-                )
+                if (!person) {
+                    person = { id: await data.addContact({ name }), name }
+                    contacts.push(person)
+                }
+                include(person)
+                nameInput.value = ''
+                renderPeople()
+            } catch (err) {
+                console.error('[BillSplitter] 新增聯絡人失敗:', err)
+                ui.showToast('新增聯絡人失敗', 'error')
+            } finally {
+                addBtn.disabled = false
+            }
+        }
+        addBtn.addEventListener('click', addPerson)
+        nameInput.addEventListener('keydown', e => {
+            if (e.key === 'Enter' && !e.isComposing) {
+                e.preventDefault()
+                addPerson()
             }
         })
 
-        // Initialize contact list and event listeners
-        renderContacts()
-    },
-
-    async handleEqualSplit(totalAmount, note, categoryId, ledgerId) {
-        console.log('[BillSplitter] Starting handleEqualSplit:', {
-            totalAmount,
-            note,
-            categoryId,
-            ledgerId,
-        })
-        try {
-            const contacts = await this.ctx.data.getContacts()
-            console.log('[BillSplitter] Fetched contacts:', contacts)
-
-            const checked = document.querySelectorAll(
-                'input[name="split-contact"]:checked'
-            )
-            const includeMe = document.getElementById('include-me').checked
-            const mode = document
-                .getElementById('mode-i-paid')
-                .classList.contains('bg-white')
-                ? 'i-paid'
-                : 'friend-paid'
-            console.log('[BillSplitter] UI States:', {
-                checkedCount: checked.length,
-                includeMe,
-                mode,
-            })
-
-            const splitContacts = []
-            checked.forEach(cb => {
-                const cleanId =
-                    cb.value && !isNaN(cb.value) ? Number(cb.value) : cb.value
-                const c = contacts.find(x => String(x.id) === String(cleanId))
-                console.log(
-                    '[BillSplitter] Matching checkbox value:',
-                    cb.value,
-                    'cleanId:',
-                    cleanId,
-                    'match:',
-                    c
-                )
-                if (c) splitContacts.push(c)
-            })
-            if (includeMe) splitContacts.push({ id: '__me__', name: '我' })
-            console.log('[BillSplitter] Final splitContacts:', splitContacts)
-
-            const count = splitContacts.length
-            if (count === 0) {
-                console.warn('[BillSplitter] Count is 0, aborting split')
-                this.ctx.ui.showToast('請選擇分攤對象', 'error')
+        saveBtn.addEventListener('click', async () => {
+            const result = evaluate()
+            if (result.error || saveBtn.disabled) return
+            const date = $('#split-date').value
+            if (!date) {
+                ui.showToast('請選擇日期', 'error')
                 return
             }
-
-            const dateStr = new Date().toISOString().split('T')[0]
-
-            if (mode === 'i-paid') {
-                // Calculate shares for each contact in splitContacts
-                const baseShare = Math.floor(totalAmount / count)
-                const remainder = totalAmount % count
-
-                // Assign shares
-                const shares = splitContacts.map((contact, index) => {
-                    return {
-                        contact,
-                        amount: baseShare + (index < remainder ? 1 : 0),
-                    }
-                })
-
-                for (const share of shares) {
-                    const contact = share.contact
-                    const shareAmount = share.amount
-                    if (shareAmount === 0) continue
-
-                    if (String(contact.id) === '__me__') {
-                        // Create my own expense record (no debt)
-                        const recordId = await this.ctx.data.addRecord({
-                            ledgerId,
-                            type: 'expense',
-                            category: categoryId,
-                            amount: shareAmount,
-                            description: `${note || '聚餐分帳'} (我自付)`,
-                            date: dateStr,
-                        })
-                        console.log(
-                            '[BillSplitter] Created my own share record:',
-                            recordId,
-                            'amount:',
-                            shareAmount
-                        )
-                    } else {
-                        // Create expense record for this contact's share
-                        const recordId = await this.ctx.data.addRecord({
-                            ledgerId,
-                            type: 'expense',
-                            category: categoryId,
-                            amount: shareAmount,
-                            description: `${note || '聚餐分帳'} (${contact.name}分攤)`,
-                            date: dateStr,
-                        })
-                        console.log(
-                            '[BillSplitter] Created share record for',
-                            contact.name,
-                            'recordId:',
-                            recordId,
-                            'amount:',
-                            shareAmount
-                        )
-
-                        // Create receivable debt
-                        const finalContactId =
-                            contact.id && !isNaN(contact.id)
-                                ? Number(contact.id)
-                                : contact.id
-                        const debtId = await this.ctx.data.addDebt({
-                            ledgerId,
-                            type: 'receivable',
-                            contactId: finalContactId,
-                            amount: shareAmount,
-                            date: dateStr,
-                            description: `${note || '聚餐分帳'} (${contact.name}分攤)`,
-                            recordId: recordId,
-                        })
-                        console.log(
-                            '[BillSplitter] Created receivable debt for',
-                            contact.name,
-                            'debtId:',
-                            debtId
-                        )
-
-                        // Link record to debt
-                        await this.ctx.data.updateRecord(recordId, {
-                            debtId: debtId,
-                        })
-                    }
-                }
-            } else {
-                // Friend Paid:
-                // I owe the payer my share.
-                const baseShare = Math.floor(totalAmount / count)
-                const remainder = totalAmount % count
-
-                // Find my share amount
-                const myIndex = splitContacts.findIndex(
-                    c => String(c.id) === '__me__'
+            saveBtn.disabled = true
+            const progress = { saved: 0 }
+            try {
+                await this.save(
+                    {
+                        ...result,
+                        payer: {
+                            id: state.payer,
+                            name: nameOf(state.payer),
+                        },
+                        note: $('#split-note').value.trim() || DEFAULT_NOTE,
+                        category: $('#split-category').value,
+                        date,
+                        accountId:
+                            accounts.find(
+                                a => String(a.id) === $('#split-account')?.value
+                            )?.id ?? null,
+                    },
+                    progress
                 )
-                if (myIndex === -1) {
-                    console.warn(
-                        '[BillSplitter] Me is not included in split, nothing to record'
-                    )
-                    this.ctx.ui.showToast('分帳完成 (我不需分攤)', 'success')
-                    this.ctx.ui.navigateTo('#home')
-                    return
-                }
-                const myShareAmount = baseShare + (myIndex < remainder ? 1 : 0)
-
-                if (myShareAmount > 0) {
-                    const rawPayerId =
-                        document.getElementById('payer-select').value
-                    const payerId =
-                        rawPayerId && !isNaN(rawPayerId)
-                            ? Number(rawPayerId)
-                            : rawPayerId
-                    const payerName =
-                        contacts.find(c => String(c.id) === String(payerId))
-                            ?.name || '聯絡人'
-
-                    // Create expense record for my share
-                    const recordId = await this.ctx.data.addRecord({
-                        ledgerId,
-                        type: 'expense',
-                        category: categoryId,
-                        amount: myShareAmount,
-                        description: `${note || '聚餐分帳'} (欠 ${payerName})`,
-                        date: dateStr,
-                    })
-                    console.log(
-                        '[BillSplitter] Created my share record (friend paid):',
-                        recordId,
-                        'amount:',
-                        myShareAmount
-                    )
-
-                    // Create payable debt
-                    const debtId = await this.ctx.data.addDebt({
-                        ledgerId,
-                        type: 'payable',
-                        contactId: payerId,
-                        amount: myShareAmount,
-                        date: dateStr,
-                        description: `${note || '聚餐分帳'} (欠 ${payerName})`,
-                        recordId: recordId,
-                    })
-                    console.log(
-                        '[BillSplitter] Created payable debt to payer:',
-                        debtId
-                    )
-
-                    // Link record to debt
-                    await this.ctx.data.updateRecord(recordId, {
-                        debtId: debtId,
-                    })
+                ui.showToast(`已記下：${$('#split-summary').textContent}`, 'success')
+                ui.navigateTo('#home')
+            } catch (err) {
+                console.error('[BillSplitter] 分帳儲存失敗:', err)
+                if (progress.saved > 0) {
+                    // 已有部分寫入，重按會重複記帳，所以保持鎖定
+                    ui.showToast('只存了一部分，請到明細確認後再補記', 'error')
+                } else {
+                    ui.showToast('儲存失敗，請稍後再試', 'error')
+                    saveBtn.disabled = false
                 }
             }
+        })
 
-            console.log('[BillSplitter] Split completed successfully')
-            this.ctx.ui.showToast('分帳成功！', 'success')
-            this.ctx.ui.navigateTo('#home')
-        } catch (err) {
-            console.error('[BillSplitter] Error in handleEqualSplit:', err)
-            this.ctx.ui.showToast('分帳失敗：' + err.message, 'error')
-        }
+        renderPeople()
     },
 
-    async handleCustomSplit(totalAmount, note, categoryId, ledgerId) {
-        console.log('[BillSplitter] Starting handleCustomSplit:', {
-            totalAmount,
-            note,
-            categoryId,
-            ledgerId,
-        })
-        try {
-            const contacts = await this.ctx.data.getContacts()
-            console.log('[BillSplitter] Fetched contacts:', contacts)
-
-            const mode = document
-                .getElementById('mode-i-paid')
-                .classList.contains('bg-white')
-                ? 'i-paid'
-                : 'friend-paid'
-            console.log('[BillSplitter] UI States:', { mode })
-
-            // Read custom entries from DOM
-            const entries = []
-            const customList = document.getElementById('custom-list')
-            customList
-                .querySelectorAll('.custom-person-amount')
-                .forEach(input => {
-                    const idx = input.dataset.idx
-                    const nameSelect = customList.querySelector(
-                        `.custom-person-name[data-idx="${idx}"]`
-                    )
-                    const rawContactId = nameSelect.value
-                    const contactId =
-                        rawContactId && !isNaN(rawContactId)
-                            ? Number(rawContactId)
-                            : rawContactId
-                    const amount = parseFloat(input.value) || 0
-                    entries.push({ contactId, amount })
-                })
-            console.log('[BillSplitter] Read entries:', entries)
-
-            const dateStr = new Date().toISOString().split('T')[0]
-
-            // Create debts and records based on custom split
-            if (mode === 'i-paid') {
-                console.log(
-                    '[BillSplitter] Mode: i-paid. Creating custom receivables'
-                )
-                for (const entry of entries) {
-                    if (entry.amount === 0) continue
-
-                    if (String(entry.contactId) === '__me__') {
-                        // Create my own expense record
-                        const recordId = await this.ctx.data.addRecord({
-                            ledgerId,
-                            type: 'expense',
-                            category: categoryId,
-                            amount: entry.amount,
-                            description: `${note || '聚餐分帳'} (我自付)`,
-                            date: dateStr,
-                        })
-                        console.log(
-                            '[BillSplitter] Created my own custom share record:',
-                            recordId,
-                            'amount:',
-                            entry.amount
-                        )
-                    } else {
-                        const contactName =
-                            contacts.find(
-                                c => String(c.id) === String(entry.contactId)
-                            )?.name || '聯絡人'
-
-                        // Create expense record for this contact's share
-                        const recordId = await this.ctx.data.addRecord({
-                            ledgerId,
-                            type: 'expense',
-                            category: categoryId,
-                            amount: entry.amount,
-                            description: `${note || '聚餐分帳'} (${contactName}分攤)`,
-                            date: dateStr,
-                        })
-                        console.log(
-                            '[BillSplitter] Created custom share record:',
-                            recordId,
-                            'amount:',
-                            entry.amount
-                        )
-
-                        // Create receivable debt
-                        const debtId = await this.ctx.data.addDebt({
-                            ledgerId,
-                            contactId: entry.contactId,
-                            amount: entry.amount,
-                            date: dateStr,
-                            description: `${note || '聚餐分帳'} (${contactName}分攤)`,
-                            type: 'receivable',
-                            recordId: recordId,
-                        })
-                        console.log(
-                            '[BillSplitter] Created receivable debt:',
-                            debtId
-                        )
-
-                        // Link record to debt
-                        await this.ctx.data.updateRecord(recordId, {
-                            debtId: debtId,
-                        })
-                    }
-                }
-            } else {
-                // Friend Paid
-                const rawPayerId = document.getElementById('payer-select').value
-                const payerId =
-                    rawPayerId && !isNaN(rawPayerId)
-                        ? Number(rawPayerId)
-                        : rawPayerId
-                const payerName =
-                    contacts.find(c => String(c.id) === String(payerId))
-                        ?.name || '聯絡人'
-
-                const myEntry = entries.find(
-                    e => String(e.contactId) === '__me__'
-                )
-                const myShareAmount = myEntry ? myEntry.amount : 0
-
-                if (myShareAmount > 0) {
-                    // Create expense record for my share
-                    const recordId = await this.ctx.data.addRecord({
-                        ledgerId,
-                        type: 'expense',
-                        category: categoryId,
-                        amount: myShareAmount,
-                        description: `${note || '聚餐分帳'} (欠 ${payerName})`,
-                        date: dateStr,
-                    })
-                    console.log(
-                        '[BillSplitter] Created my custom share record (friend paid):',
-                        recordId,
-                        'amount:',
-                        myShareAmount
-                    )
-
-                    // Create payable debt
-                    const debtId = await this.ctx.data.addDebt({
-                        ledgerId,
-                        contactId: payerId,
-                        amount: myShareAmount,
-                        date: dateStr,
-                        description: `${note || '聚餐分帳'} (欠 ${payerName})`,
-                        type: 'payable',
-                        recordId: recordId,
-                    })
-                    console.log(
-                        '[BillSplitter] Created payable debt to payer:',
-                        debtId
-                    )
-
-                    // Link record to debt
-                    await this.ctx.data.updateRecord(recordId, {
-                        debtId: debtId,
-                    })
-                }
-            }
-
-            console.log('[BillSplitter] Split completed successfully')
-            this.ctx.ui.showToast('分帳成功！', 'success')
-            this.ctx.ui.navigateTo('#home')
-        } catch (err) {
-            console.error('[BillSplitter] Error in handleCustomSplit:', err)
-            this.ctx.ui.showToast('分帳失敗：' + err.message, 'error')
+    /**
+     * 寫入紀錄與欠款。我付錢：每個人的份各記一筆支出＋應收欠款；
+     * 朋友付錢：只記我的份＋應付欠款。
+     */
+    async save(
+        { iPaid, debts, myShare, payer, note, category, date, accountId },
+        progress = { saved: 0 }
+    ) {
+        const { data } = this.ctx
+        const ledgerId = this.ctx.activeLedgerId()
+        const addRecord = async (amount, description) => {
+            const id = await data.addRecord({
+                ledgerId,
+                type: 'expense',
+                category,
+                amount,
+                description,
+                date,
+                accountId,
+            })
+            if (!id) throw new Error('紀錄未建立')
+            progress.saved++
+            return id
         }
+        const addWithDebt = async (type, contactId, amount, description) => {
+            const recordId = await addRecord(amount, description)
+            const debtId = await data.addDebt({
+                ledgerId,
+                type,
+                contactId,
+                amount,
+                date,
+                description,
+                recordId,
+            })
+            await data.updateRecord(recordId, { debtId, contactId })
+        }
+
+        if (!iPaid) {
+            await addWithDebt(
+                'payable',
+                payer.id,
+                myShare,
+                `${note} (欠 ${payer.name})`
+            )
+            return
+        }
+        for (const person of debts) {
+            await addWithDebt(
+                'receivable',
+                person.id,
+                person.share,
+                `${note} (${person.name}分攤)`
+            )
+        }
+        if (myShare > 0) await addRecord(myShare, `${note} (我自付)`)
     },
 }

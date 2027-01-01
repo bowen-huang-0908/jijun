@@ -63,6 +63,12 @@ export class PluginManager {
                   getDebts: () => this.dataService.getDebts(),
                   getContacts: () => this.dataService.getContacts(),
                   getAccounts: () => this.dataService.getAccounts(),
+                  isMultiAccountEnabled: async () =>
+                      !!(
+                          await this.dataService.getSetting(
+                              'advancedAccountModeEnabled'
+                          )
+                      )?.value,
                   getCategories: type =>
                       this.app.categoryManager.getAllCategories(type),
                   getCategory: (type, id) =>
@@ -103,6 +109,7 @@ export class PluginManager {
             dataApi.getDebts = readDenied.getDebts
             dataApi.getContacts = readDenied.getContacts
             dataApi.getAccounts = readDenied.getAccounts
+            dataApi.isMultiAccountEnabled = readDenied.isMultiAccountEnabled
             dataApi.getCategories = readDenied.getCategories
             dataApi.getCategory = readDenied.getCategory
         }
