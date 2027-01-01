@@ -6640,9 +6640,12 @@ unbilledStartDate = new Date(lastStatementEndDate)
                                 )
                             }
                         }
-                        await this.updateRecord(r.id, {
-                            groupStatus: 'settled',
-                        })
+                        // 自己的消費（project）沒有要結算的對象，維持原狀才會留在支出統計
+                        if (r.groupStatus !== 'project') {
+                            await this.updateRecord(r.id, {
+                                groupStatus: 'settled',
+                            })
+                        }
                     }
                 }
 
@@ -7059,7 +7062,11 @@ unbilledStartDate = new Date(lastStatementEndDate)
                     }
                 }
 
-                if (r.groupStatus !== 'settled') {
+                // 已手動結清的群組裡，自己的消費（project）不算未結清
+                if (
+                    r.groupStatus !== 'settled' &&
+                    !(meta.settled && r.groupStatus === 'project')
+                ) {
                     activeCount++
                 }
             }
@@ -7675,6 +7682,32 @@ unbilledStartDate = new Date(lastStatementEndDate)
         )
         for (const record of orphans) await this.deleteRecord(record.id)
         return orphans.length
+    }
+
+    /**
+     * 一次性修正：舊版結清群組時，把沒有欠款的個人消費也標成已結清，
+     * 導致支出統計少算。改回 project。
+     * @returns {Promise<number>} 修正的筆數
+     */
+    async restoreSettledProjectRecords() {
+        const key = 'groupProjectRecordsRestored'
+        if ((await this.getSetting(key))?.value) return 0
+        const debts = await this.db.getAll('debts')
+        const debtRecordIds = new Set(
+            debts.map(d => d.recordId).filter(Boolean)
+        )
+        const targets = (await this.db.getAll('records')).filter(
+            r =>
+                r.groupId &&
+                r.groupStatus === 'settled' &&
+                !r.debtId &&
+                !debtRecordIds.has(r.id)
+        )
+        for (const record of targets) {
+            await this.updateRecord(record.id, { groupStatus: 'project' })
+        }
+        await this.saveSetting({ key, value: true })
+        return targets.length
     }
 
     async needsDebtRepair() {

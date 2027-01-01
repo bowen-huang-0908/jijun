@@ -21,6 +21,7 @@ src/js/
 ├── quickSelectManager.js# 快速選擇管理
 ├── appSheet.js          # iOS 風格底部面板共用外框 (一次性 openAppSheet、常駐 staticSheetHtml/toggleStaticSheet)
 ├── contactField.js      # 「對方」欄位 (輸入名字或點聯絡人膠囊，同名沿用、否則新增聯絡人)
+├── groupReport.js       # 群組報表計算 (我實際花、代墊、成員狀態、分類與每日花費)
 ├── spendingPace.js      # 花費步調圖 (本月累計 vs 上月 vs 預算)
 ├── debtManager.js       # 欠款與群組管理 (欠款/借貸、聯絡人篩選與關聯群組過濾、群組分帳 AA 帳)
 ├── changelog.js         # 更新日誌
@@ -44,6 +45,7 @@ src/js/pages/
 ├── accountsPage.js      # 帳戶管理：建立、編輯、刪除帳戶
 ├── debtsPage.js         # 欠款管理頁面
 ├── groupsPage.js        # 獨立群組與專案管理頁面
+├── groupReportPage.js   # 單一群組報表 (#group?id=，含收付款、全部紀錄、改名與刪除)
 ├── contactsPage.js      # 聯絡人管理
 ├── ledgersPage.js       # 帳本管理頁面 (新增/編輯/刪除/切換帳本，含圖示搜尋與自訂顏色、共用代碼)
 ├── subscriptionsPage.js # 訂閱管理頁面 (沿用 recurring_transactions 與自動入帳，以選填欄位 isSubscription 區分)

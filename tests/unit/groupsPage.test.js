@@ -32,40 +32,27 @@ describe('GroupsPage', () => {
         }
     })
 
-    it('空資料時顯示無群組提示及建立第一個群組按鈕', async () => {
+    it('沒有群組時說明用途，可從右上角新增', async () => {
         const page = new GroupsPage(mockApp)
         await page.render()
-
-        const html = mockApp.appContainer.innerHTML
-        expect(html).toContain('群組與專案管理')
-        expect(html).toContain('尚無任何群組或活動專案')
-        expect(html).toContain('建立第一個群組')
+        expect(mockApp.appContainer.textContent).toContain('還沒有群組')
+        mockApp.appContainer.querySelector('#add-group-btn').click()
+        const modal = document.querySelector('#group-name-modal')
+        modal.querySelector('#group-name-input').value = '花蓮'
+        modal.querySelector('#save-group-modal-btn').click()
+        await new Promise(r => setTimeout(r, 20))
+        expect(mockApp.appContainer.textContent).toContain('花蓮')
     })
 
-    it('有群組時正確渲染群組列表與統計金額', async () => {
+    it('列表顯示我實際花的金額，點擊進入報表', async () => {
         await ds.saveGroupMeta({ id: 'g1', name: '日本旅行', ledgerId: 1 })
-        const tx = ds.db.transaction('records', 'readwrite')
-        await tx.store.add({ type: 'expense', amount: 1500, date: '2024-02-01', groupId: 'g1', ledgerId: 1 })
-        await tx.done
-
+        await ds.addRecord({ type: 'expense', category: 'food', amount: 1500, date: '2024-02-01', groupId: 'g1', groupStatus: 'project', ledgerId: 1 })
         const page = new GroupsPage(mockApp)
         await page.render()
-
-        const html = mockApp.appContainer.innerHTML
-        expect(html).toContain('日本旅行')
-        expect(html).toContain('1,500')
-        expect(html).toContain('進行中')
-    })
-
-    it('點擊細節按鈕呼叫 showGroupDetailsModal', async () => {
-        await ds.saveGroupMeta({ id: 'g1', name: '專案分帳', ledgerId: 1 })
-        const page = new GroupsPage(mockApp)
-        await page.render()
-
-        const detailBtn = mockApp.appContainer.querySelector('.view-group-detail-btn')
-        expect(detailBtn).not.toBeNull()
-        detailBtn.click()
-
-        expect(mockApp.debtManager.showGroupDetailsModal).toHaveBeenCalledWith('g1')
+        const row = mockApp.appContainer.querySelector('[data-group-id="g1"]')
+        expect(row.textContent).toContain('日本旅行')
+        expect(row.textContent).toContain('$1,500')
+        expect(row.textContent).toContain('進行中')
+        expect(row.getAttribute('href')).toBe('#group?id=g1')
     })
 })

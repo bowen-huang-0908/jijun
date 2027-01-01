@@ -831,7 +831,7 @@ export class RecordsListManager {
                 }
 
                 const debt = findDebtForRecord(r, this.debtMaps)
-                const isGroupSettled = r.groupId
+                const isGroupSettled = r.groupId && r.groupStatus !== 'project'
                     ? r.groupStatus === 'settled' ||
                       this.groupMetaCache?.[r.groupId]?.settled === true ||
                       this.groupMetaCache?.[String(r.groupId)]?.settled === true
@@ -997,7 +997,7 @@ export class RecordsListManager {
                 if (debtId) {
                     navigateTo(`#debts?debtId=${encodeURIComponent(debtId)}`)
                 } else if (groupId) {
-                    navigateTo('#groups')
+                    navigateTo(`#group?id=${encodeURIComponent(groupId)}`)
                 }
             });
         });
@@ -1049,7 +1049,7 @@ export class RecordsListManager {
             ? 'bg-purple-500'
             : category?.color || 'bg-gray-400'
         const debt = findDebtForRecord(record, this.debtMaps)
-        const isGroupSettled = record.groupId
+        const isGroupSettled = record.groupId && record.groupStatus !== 'project'
             ? record.groupStatus === 'settled' ||
               this.groupMetaCache?.[record.groupId]?.settled === true ||
               this.groupMetaCache?.[String(record.groupId)]?.settled === true
@@ -1259,7 +1259,7 @@ export class RecordsListManager {
 
         validRecords.forEach(record => {
             const debt = findDebtForRecord(record, this.debtMaps)
-            const isGroupSettled = record.groupId
+            const isGroupSettled = record.groupId && record.groupStatus !== 'project'
                 ? record.groupStatus === 'settled' ||
                   this.groupMetaCache?.[record.groupId]?.settled === true ||
                   this.groupMetaCache?.[String(record.groupId)]?.settled === true

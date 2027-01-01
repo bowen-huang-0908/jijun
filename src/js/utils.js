@@ -1327,9 +1327,10 @@ export function calculateEffectiveRecordAmount(record, debt, options = {}) {
     }
 
     // 2. 群組已結清項目：群組成員已個別或全部結清還款，若無專屬 debt 則代墊實質支出歸零
+    //    （project＝自己的消費，群組結清後仍是實際支出）
     const isGroupSettled =
         record.groupStatus === 'settled' ||
-        options.isGroupSettled === true
+        (options.isGroupSettled === true && record.groupStatus !== 'project')
     if (isGroupSettled && !debt) {
         return 0
     }

@@ -393,7 +393,7 @@ export class HomePage {
                                 const netClass = g.netAmount >= 0 ? 'text-wabi-income' : 'text-wabi-expense'
                                 const dateInfo = g.dateFrom && g.dateTo ? `${g.dateFrom} ~ ${g.dateTo}` : (g.dateFrom || '尚無紀錄')
                                 return `
-                                    <a href="#records?groupId=${g.id}" class="flex items-center justify-between py-2 border-b border-wabi-border last:border-0 hover:bg-wabi-bg rounded px-2 transition-colors">
+                                    <a href="#group?id=${encodeURIComponent(g.id)}" class="flex items-center justify-between py-2 border-b border-wabi-border last:border-0 hover:bg-wabi-bg rounded px-2 transition-colors">
                                         <div class="flex-1 min-w-0">
                                             <p class="text-sm font-medium text-wabi-text-primary truncate">${escapeHTML(g.name)}</p>
                                             <p class="text-xs text-wabi-text-secondary">${g.recordCount}筆 · ${dateInfo}</p>

@@ -870,7 +870,7 @@ describe('RecordsListManager - 欠款顯示邏輯', () => {
         expect(groupBadge.dataset.groupId).toBe('g-1')
         expect(groupBadge.textContent).toContain('已結清')
         groupBadge.click()
-        expect(window.location.hash).toBe('#groups')
+        expect(window.location.hash).toBe('#group?id=g-1')
     })
 
     it('buildDebtBadgeInfo 覆蓋所有方向與有無聯絡人分支', () => {

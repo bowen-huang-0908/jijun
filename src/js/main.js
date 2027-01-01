@@ -53,6 +53,7 @@ import { DebtsPage } from './pages/debtsPage.js'
 import { ContactsPage } from './pages/contactsPage.js'
 import { LedgersPage } from './pages/ledgersPage.js'
 import { GroupsPage } from './pages/groupsPage.js'
+import { GroupReportPage } from './pages/groupReportPage.js'
 import {
     BASE_CURRENCY,
     buildFxFields,
@@ -163,6 +164,7 @@ export class EasyAccountingApp {
             console.error('欠款紀錄完整性檢查失敗:', e)
         }
         try {
+            await this.dataService.restoreSettledProjectRecords()
             const removed = await this.dataService.removeOrphanedDebtPayments()
             if (removed > 0)
                 showToast(`已清掉 ${removed} 筆欠款已刪除的收款／還款紀錄`)
@@ -279,6 +281,7 @@ export class EasyAccountingApp {
         this.router.register('wishlist', new WishlistPage(this))
         this.router.register('debts', new DebtsPage(this))
         this.router.register('groups', new GroupsPage(this))
+        this.router.register('group', new GroupReportPage(this))
         this.router.register('contacts', new ContactsPage(this))
         this.router.register('ledgers', new LedgersPage(this))
         this.router.register('amortizations', new AmortizationsPage(this))

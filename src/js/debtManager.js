@@ -1897,8 +1897,9 @@ export class DebtManager {
                 await this.loadDebtList()
             }
 
-            if (window.location.hash.startsWith('#groups')) {
-                const groupsPage = this.appRef?.router?.routes?.groups
+            const route = window.location.hash.slice(1).split('?')[0]
+            if (route === 'groups' || route === 'group') {
+                const groupsPage = this.appRef?.router?.routes?.[route]
                 if (groupsPage && typeof groupsPage.render === 'function') {
                     await groupsPage.render()
                 }
@@ -2307,10 +2308,17 @@ export class DebtManager {
                             }
                         }
                     }
-                    await this.dataService.updateRecord(r.id, {
-                        groupStatus: 'active',
-                    })
+                    if (r.groupStatus !== 'project') {
+                        await this.dataService.updateRecord(r.id, {
+                            groupStatus: 'active',
+                        })
+                    }
                 }
+                await this.dataService.saveGroupMeta({
+                    ...groupMeta,
+                    settled: false,
+                    settledAt: null,
+                })
                 await this.dataService.recalculateGroupState(groupId)
                 if (typeof showToast === 'function')
                     showToast('已還原全組結清狀態')

@@ -24,7 +24,7 @@ export const groupsTour = {
         {
             target: '#groups-list-container',
             title: '自動計算分攤淨額',
-            body: '群組卡片自動計算總支出、總收入與待結清淨額。支援「查看明細」檢視單筆項目、個別還款或「一鍵結清」整個活動！',
+            body: '每個群組會顯示你實際花了多少。點進去看報表：代墊、還沒收回的錢、分類與每天花費，也能直接收款或還款。',
             position: 'top',
         },
         {

@@ -2891,6 +2891,67 @@ button.record-tag:active {
     color: rgb(var(--theme-text-secondary));
 }
 
+/* ---------- 群組頁與群組報表 ---------- */
+.group-page .ios-section-header {
+    margin-top: 28px;
+}
+.group-page .ios-group {
+    --ios-separator-inset: 16px;
+}
+.group-page .ios-row {
+    min-height: 52px;
+    width: 100%;
+    font-size: 17px;
+    text-align: left;
+    color: rgb(var(--theme-text-primary));
+}
+.group-page .ios-row > span:first-child {
+    flex: 1;
+    min-width: 0;
+}
+.group-page__value {
+    color: rgb(var(--theme-text-secondary));
+}
+.group-page__value.is-income {
+    color: rgb(var(--theme-income));
+}
+.group-page__value.is-expense {
+    color: rgb(var(--theme-expense));
+}
+.group-page__empty {
+    padding: 32px 20px;
+    text-align: center;
+    font-size: 15px;
+    line-height: 22px;
+    color: rgb(var(--theme-text-secondary));
+}
+.group-page__chart {
+    padding: 16px;
+}
+.group-bar + .group-bar {
+    margin-top: 14px;
+}
+.group-bar__head {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    font-size: 15px;
+    line-height: 20px;
+    color: rgb(var(--theme-text-primary));
+}
+.group-bar__track {
+    display: block;
+    height: 8px;
+    margin-top: 6px;
+}
+.group-bar__track > span {
+    display: block;
+    height: 100%;
+    min-width: 4px;
+    border-radius: 4px;
+    background-color: rgb(var(--theme-accent));
+}
+
 /* ---------- 花費步調 ---------- */
 .pace {
     padding: 16px;
