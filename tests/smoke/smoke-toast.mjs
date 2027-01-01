@@ -226,18 +226,18 @@ const badges = await page.evaluate(() =>
 )
 
 check(
-    '明細頁渲染待收-小明',
-    badges.some(b => b.text === '待收-小明' && b.cls.includes('sky')),
+    '明細頁渲染待收 小明',
+    badges.some(b => b.text === '待收 小明' && b.cls.includes('is-receivable')),
     JSON.stringify(badges)
 )
 check(
-    '明細頁渲染待還-小華·部分',
-    badges.some(b => b.text === '待還-小華·部分' && b.cls.includes('rose')),
+    '明細頁渲染待還 小華·部分',
+    badges.some(b => b.text === '待還 小華·部分' && b.cls.includes('is-payable')),
     JSON.stringify(badges)
 )
 check(
-    '明細頁渲染已收-小美',
-    badges.some(b => b.text === '已收-小美' && b.cls.includes('wabi-income')),
+    '明細頁渲染已收 小美',
+    badges.some(b => b.text === '已收 小美' && b.cls.includes('is-settled')),
     JSON.stringify(badges)
 )
 

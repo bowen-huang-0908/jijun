@@ -13,6 +13,11 @@ import {
     getSafeBgColorStyle,
 } from './utils.js'
 import { getCategoryById } from './categories.js'
+import {
+    deleteDebtWithPayments,
+    describePaymentRecords,
+    findDebtPaymentRecords,
+} from './recordActions.js'
 import { openAppSheet } from './appSheet.js'
 import { renderContactField } from './contactField.js'
 
@@ -1143,13 +1148,19 @@ export class DebtManager {
 
     /** 刪除欠款（可選擇連同記帳紀錄）；使用者取消時回傳 false */
     async _confirmDeleteDebt(debt) {
-        if (!(await customConfirm('確定要刪除這筆欠款嗎？', '刪除欠款')))
+        const payments = await findDebtPaymentRecords(this.dataService, debt)
+        if (
+            !(await customConfirm(
+                `確定要刪除這筆欠款嗎？${describePaymentRecords(debt, payments)}`,
+                '刪除欠款'
+            ))
+        )
             return false
-        await this.dataService.deleteDebt(debt.id)
+        await deleteDebtWithPayments(this.dataService, debt.id, payments)
         if (debt.recordId) {
             if (
                 await customConfirm(
-                    '這筆欠款有對應的記帳紀錄，要一起刪除嗎？',
+                    '欠款已刪除。原本那筆記帳紀錄也要刪除嗎？',
                     '刪除記帳紀錄'
                 )
             ) {

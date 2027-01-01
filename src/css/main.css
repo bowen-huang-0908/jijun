@@ -2672,3 +2672,43 @@ body.is-typing-item #bottom-nav {
 .home-debt__add:active {
     opacity: 0.6;
 }
+
+/* ---------- 明細列：欠款狀態與群組標籤 ---------- */
+.record-tags {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 6px;
+    margin-top: 4px;
+}
+.record-tag {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    max-width: 11rem;
+    height: 22px;
+    padding: 0 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 500;
+}
+/* 視覺高度 22，可點範圍加大 */
+button.record-tag::after {
+    content: '';
+    position: absolute;
+    inset: -8px -4px;
+}
+button.record-tag:active {
+    opacity: 0.6;
+}
+.record-tag.is-settled {
+    background-color: rgb(var(--theme-text-secondary) / 0.16);
+    color: rgb(var(--theme-text-secondary));
+}
+.record-tag.is-receivable {
+    background-color: rgb(var(--theme-income) / 0.14);
+    color: rgb(var(--theme-income));
+}
+.record-tag.is-payable {
+    background-color: rgb(var(--theme-expense) / 0.14);
+    color: rgb(var(--theme-expense));
+}

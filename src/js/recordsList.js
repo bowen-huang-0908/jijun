@@ -38,15 +38,15 @@ export const RECORD_FIELD_DEFS = [
 /**
  * 建置明細列欠款狀態標籤的文案、方向樣式與連結目標（純函數）
  * 依欠款方向區分：
- * - receivable（別人欠我／應收）：待收-{對方} / 待收-{對方}·部分 / 已收-{對方}
- * - payable（我欠別人／應付）：待還-{對方} / 待還-{對方}·部分 / 已還-{對方}
+ * - receivable（別人欠我／應收）：待收 {對方} / 待收 {對方}·部分 / 已收 {對方}
+ * - payable（我欠別人／應付）：待還 {對方} / 待還 {對方}·部分 / 已還 {對方}
  * @param {Object} params
  * @param {Object|null} params.debt - 關聯欠款物件
  * @param {Object} params.record - 記帳紀錄
  * @param {Object} [params.contactsMap] - 聯絡人快取表
  * @param {boolean} [params.isDebtSettled=false] - 是否已結清
  * @param {boolean} [params.isPartialRepaid=false] - 是否部分還款中
- * @returns {{ label: string, badgeClass: string, iconClass: string, title: string, direction: 'receivable'|'payable'|null, resolvedDebtId: string|number|null }}
+ * @returns {{ label: string, badgeClass: string, title: string, direction: 'receivable'|'payable'|null, resolvedDebtId: string|number|null }}
  */
 export function buildDebtBadgeInfo({
     debt,
@@ -79,35 +79,32 @@ export function buildDebtBadgeInfo({
     let label
     if (direction === 'receivable') {
         if (isDebtSettled) {
-            label = contactName ? `已收-${contactName}` : '已收回'
+            label = contactName ? `已收 ${contactName}` : '已收回'
         } else if (isPartialRepaid) {
-            label = contactName ? `待收-${contactName}·部分` : '待收·部分'
+            label = contactName ? `待收 ${contactName}·部分` : '待收·部分'
         } else {
-            label = contactName ? `待收-${contactName}` : '待收款'
+            label = contactName ? `待收 ${contactName}` : '待收款'
         }
     } else if (direction === 'payable') {
         if (isDebtSettled) {
-            label = contactName ? `已還-${contactName}` : '已還清'
+            label = contactName ? `已還 ${contactName}` : '已還清'
         } else if (isPartialRepaid) {
-            label = contactName ? `待還-${contactName}·部分` : '待還·部分'
+            label = contactName ? `待還 ${contactName}·部分` : '待還·部分'
         } else {
-            label = contactName ? `待還-${contactName}` : '待還款'
+            label = contactName ? `待還 ${contactName}` : '待還款'
         }
     } else if (isDebtSettled) {
-        label = contactName ? `已結清-${contactName}` : '已結清'
+        label = contactName ? `已結清 ${contactName}` : '已結清'
     } else if (isPartialRepaid) {
-        label = contactName ? `部分還款-${contactName}` : '部分還款'
+        label = contactName ? `部分還款 ${contactName}` : '部分還款'
     } else {
-        label = contactName ? `待結清-${contactName}` : '待結清'
+        label = contactName ? `待結清 ${contactName}` : '待結清'
     }
 
-    let badgeClass
-    let iconClass
+    // 已結清用中性灰（不搶眼）；未結清沿用「別人欠我綠、我欠別人紅」
+    let badgeClass = 'is-settled'
     let title
     if (isDebtSettled) {
-        badgeClass =
-            'bg-wabi-income/20 text-wabi-income border border-wabi-income/20'
-        iconClass = 'fa-solid fa-circle-check'
         title =
             direction === 'receivable'
                 ? '應收款項已收回 — 點擊查看關聯欠款'
@@ -115,32 +112,23 @@ export function buildDebtBadgeInfo({
                   ? '應付款項已還清 — 點擊查看關聯欠款'
                   : '已結清'
     } else if (direction === 'receivable') {
-        badgeClass = isPartialRepaid
-            ? 'bg-sky-500/10 text-sky-700 border border-dashed border-sky-500/40 dark:bg-sky-500/20 dark:text-sky-300'
-            : 'bg-sky-500/10 text-sky-700 border border-sky-500/20 dark:bg-sky-500/20 dark:text-sky-300'
-        iconClass = 'fa-solid fa-arrow-down'
+        badgeClass = 'is-receivable'
         title = isPartialRepaid
             ? '別人欠我（應收・部分已收回）— 點擊查看關聯欠款'
             : '別人欠我（應收款項）— 點擊查看關聯欠款'
     } else if (direction === 'payable') {
-        badgeClass = isPartialRepaid
-            ? 'bg-rose-500/10 text-rose-600 border border-dashed border-rose-500/40 dark:bg-rose-500/20 dark:text-rose-300'
-            : 'bg-rose-500/10 text-rose-600 border border-rose-500/20 dark:bg-rose-500/20 dark:text-rose-300'
-        iconClass = 'fa-solid fa-arrow-up'
+        badgeClass = 'is-payable'
         title = isPartialRepaid
             ? '我欠別人（應付・部分已償還）— 點擊查看關聯欠款'
             : '我欠別人（應付款項）— 點擊查看關聯欠款'
     } else {
-        badgeClass =
-            'bg-orange-100 text-orange-600 border border-orange-200 dark:bg-orange-900/30 dark:text-orange-300 dark:border-orange-700/40'
-        iconClass = 'fa-solid fa-handshake'
+        badgeClass = 'is-payable'
         title = '查看關聯欠款'
     }
 
     return {
         label,
         badgeClass,
-        iconClass,
         title,
         direction,
         resolvedDebtId,
@@ -1186,7 +1174,7 @@ export class RecordsListManager {
         if (record.groupId && !inGroupContext) {
             const meta = this.groupMetaCache?.[record.groupId] || {}
             const gName = meta.name || `群組`
-            groupBadgeHtml = `<span class="text-[10px] bg-emerald-500/15 text-emerald-600 px-1.5 py-0.5 rounded font-medium"><i class="fa-solid fa-layer-group mr-0.5"></i>${escapeHTML(gName)}</span>`
+            groupBadgeHtml = `<span class="record-tag is-settled"><span class="truncate">${escapeHTML(gName)}</span></span>`
         }
 
         const hasDescription = record.description && record.description.trim() !== ''
@@ -1202,6 +1190,11 @@ export class RecordsListManager {
                   ? `data-group-id="${escapeHTML(String(record.groupId))}"`
                   : ''
 
+        const debtBadgeHtml =
+            debtBadge && showDebtStatus
+                ? `<button type="button" class="debt-link-btn record-tag ${debtBadge.badgeClass}" ${debtLinkAttr} title="${escapeHTML(debtBadge.title)}"><span class="truncate">${escapeHTML(debtBadge.label || '欠款')}</span></button>`
+                : ''
+
         const swipeable = !(isTransfer || isBalanceAdjustment)
         return `
             <div class="swipe-row" ${swipeable ? `data-swipeable data-record-id="${escapeHTML(String(record.id))}"` : ''}>
@@ -1215,14 +1208,12 @@ export class RecordsListManager {
                     <div class="flex items-center gap-1.5 flex-wrap">
                         <p class="text-wabi-text-primary text-[17px] leading-[22px] line-clamp-2 break-all">${escapeHTML(primaryText)}</p>
                         ${hasAmortization ? '<i class="fa-solid fa-credit-card text-blue-500 text-xs cursor-pointer amort-link-icon" title="分期計畫"></i>' : ''}
-                        ${hasDebt && showDebtStatus && debtBadge ? `
-                            <button class="debt-link-btn inline-flex items-center gap-1 text-[10px] ${debtBadge.badgeClass} px-1.5 py-0.5 rounded hover:opacity-80 transition-all font-medium cursor-pointer max-w-[10.5rem]" ${debtLinkAttr} title="${escapeHTML(debtBadge.title)}">
-                                <i class="${debtBadge.iconClass} text-[9px] shrink-0"></i>
-                                <span class="truncate">${escapeHTML(debtBadge.label || '欠款')}</span>
-                            </button>
-                        ` : ''}
-                        ${groupBadgeHtml}
                     </div>
+                    ${
+                        debtBadgeHtml || groupBadgeHtml
+                            ? `<div class="record-tags">${debtBadgeHtml}${groupBadgeHtml}</div>`
+                            : ''
+                    }
                 </div>
             </div>
                 <div class="shrink-0 text-right">

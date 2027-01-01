@@ -659,7 +659,7 @@ describe('RecordsListManager - 欠款顯示邏輯', () => {
         manager.destroy()
     })
 
-    it('未結清應收欠款（別人欠我）顯示待收款狀態並使用天藍色箭頭', async () => {
+    it('未結清應收欠款（別人欠我）顯示待收款狀態並使用應收樣式', async () => {
         const records = [
             {
                 id: 1,
@@ -685,11 +685,10 @@ describe('RecordsListManager - 欠款顯示邏輯', () => {
         const badge = container.querySelector('.debt-link-btn')
         expect(badge).not.toBeNull()
         expect(badge.textContent).toContain('待收款')
-        expect(badge.className).toContain('sky')
-        expect(badge.querySelector('i')?.className).toContain('fa-arrow-down')
+        expect(badge.className).toContain('is-receivable')
     })
 
-    it('未結清應付欠款（我欠別人）顯示待還款狀態並使用玫瑰紅向上還箭頭', async () => {
+    it('未結清應付欠款（我欠別人）顯示待還款狀態並使用應付樣式', async () => {
         const records = [
             {
                 id: 1,
@@ -718,12 +717,11 @@ describe('RecordsListManager - 欠款顯示邏輯', () => {
         await manager.init()
         const badge = container.querySelector('.debt-link-btn')
         expect(badge).not.toBeNull()
-        expect(badge.textContent).toContain('待還-小明')
-        expect(badge.className).toContain('rose')
-        expect(badge.querySelector('i')?.className).toContain('fa-arrow-up')
+        expect(badge.textContent).toContain('待還 小明')
+        expect(badge.className).toContain('is-payable')
     })
 
-    it('未結清與部分還款依方向顯示聯絡人對象（待收-小明 / 待收-小明·部分 / 待還-小華·部分）', async () => {
+    it('未結清與部分還款依方向顯示聯絡人對象（待收 小明 / 待收 小明·部分 / 待還 小華·部分）', async () => {
         const records = [
             {
                 id: 1,
@@ -766,14 +764,12 @@ describe('RecordsListManager - 欠款顯示邏輯', () => {
         await manager.init()
         const badges = Array.from(container.querySelectorAll('.debt-link-btn'))
         expect(badges.map(b => b.textContent.trim())).toEqual([
-            '待收-小明',
-            '待收-小明·部分',
-            '待還-小華·部分',
+            '待收 小明',
+            '待收 小明·部分',
+            '待還 小華·部分',
         ])
-        expect(badges[1].className).toContain('border-dashed')
-        expect(badges[1].className).toContain('sky')
-        expect(badges[2].className).toContain('border-dashed')
-        expect(badges[2].className).toContain('rose')
+        expect(badges[1].className).toContain('is-receivable')
+        expect(badges[2].className).toContain('is-payable')
     })
 
     it('已結清欠款依方向顯示已收回／已還清狀態', async () => {
@@ -820,8 +816,8 @@ describe('RecordsListManager - 欠款顯示邏輯', () => {
         ])
         await manager.init()
         const badges = Array.from(container.querySelectorAll('.debt-link-btn'))
-        expect(badges[0].textContent).toContain('已收-小明')
-        expect(badges[0].querySelector('i')?.className).toContain('fa-circle-check')
+        expect(badges[0].textContent).toContain('已收 小明')
+        expect(badges[0].className).toContain('is-settled')
         expect(badges[1].textContent).toContain('已還清')
     })
 
@@ -863,7 +859,6 @@ describe('RecordsListManager - 欠款顯示邏輯', () => {
         )
         expect(reverseBadge).not.toBeNull()
         expect(reverseBadge.dataset.debtId).toBe('501')
-        expect(reverseBadge.className).toContain('max-w-[10.5rem]')
         expect(reverseBadge.querySelector('span')?.className).toContain(
             'truncate'
         )
@@ -886,7 +881,7 @@ describe('RecordsListManager - 欠款顯示邏輯', () => {
                 record: { id: 10 },
                 contactsMap,
             }).label
-        ).toBe('待收-Alice')
+        ).toBe('待收 Alice')
         expect(
             buildDebtBadgeInfo({
                 debt: { id: 1, type: 'receivable' },
@@ -900,7 +895,7 @@ describe('RecordsListManager - 欠款顯示邏輯', () => {
                 contactsMap,
                 isDebtSettled: true,
             }).label
-        ).toBe('已收-Alice')
+        ).toBe('已收 Alice')
         expect(
             buildDebtBadgeInfo({
                 debt: { id: 1, type: 'receivable' },
@@ -915,7 +910,7 @@ describe('RecordsListManager - 欠款顯示邏輯', () => {
                 contactsMap,
                 isDebtSettled: true,
             }).label
-        ).toBe('已還-Alice')
+        ).toBe('已還 Alice')
         expect(
             buildDebtBadgeInfo({
                 debt: { id: 2, type: 'payable' },
