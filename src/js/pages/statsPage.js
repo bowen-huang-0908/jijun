@@ -1,6 +1,7 @@
 import { StatisticsManager } from '../statistics.js'
 import { CalendarCashFlow } from '../calendarCashFlow.js'
 import { extractCalendarWidgetData } from '../widgetHelper.js'
+import { loadPace, renderPace } from '../spendingPace.js'
 
 export class StatsPage {
     constructor(app) {
@@ -17,11 +18,17 @@ export class StatsPage {
                     <h1 class="text-lg font-bold text-wabi-primary flex-1 text-center">收支分析</h1>
                 </header>
                 <main class="flex-1 p-4 pb-24">
+                    <div id="stats-pace-container" class="mb-6"></div>
                     <div id="stats-container"></div>
                     <div id="stats-calendar-container" class="mt-6"></div>
                 </main>
             </div>
         `
+
+        // 不等它完成，避免拖慢其他圖表
+        this._renderPace(
+            this.app.appContainer.querySelector('#stats-pace-container')
+        )
 
         const calendarContainer = this.app.appContainer.querySelector('#stats-calendar-container')
         this.calendarInstance = new CalendarCashFlow(
@@ -50,6 +57,17 @@ export class StatsPage {
         statisticsManager.renderStatisticsPage(
             document.getElementById('stats-container')
         )
+    }
+
+    async _renderPace(container) {
+        try {
+            renderPace(
+                container,
+                await loadPace(this.app.dataService, this.app.budgetManager)
+            )
+        } catch (e) {
+            console.warn('[Stats] 花費步調載入失敗:', e)
+        }
     }
 
     destroy() {
