@@ -2210,6 +2210,17 @@ body.is-typing-item #bottom-nav {
     color: rgb(var(--theme-text-secondary));
 }
 
+/* ---------- 願望清單 ---------- */
+.wishlist-page .ios-group > .wish-row {
+    font-size: 17px;
+    color: rgb(var(--theme-text-primary));
+}
+.wish-star {
+    margin-right: 6px;
+    font-size: 13px;
+    color: #ff9500;
+}
+
 /* ---------- 幣別清單 sheet（currencyPicker.js） ---------- */
 .currency-picker {
     position: fixed;

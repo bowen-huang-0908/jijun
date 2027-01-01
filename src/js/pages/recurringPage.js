@@ -98,10 +98,10 @@ export class RecurringPage {
         const pageElement = this.app.appContainer.querySelector('.page.active')
         if (!pageElement) return
 
-        // 訂閱共用同一個 store，但在自己的頁面管理
+        // 訂閱與願望共用同一個 store，但在自己的頁面管理
         const recurringTxs = (
             await this.app.dataService.getRecurringTransactions()
-        ).filter(tx => !tx.isSubscription)
+        ).filter(tx => !tx.isSubscription && !tx.isWish)
         const savedOrder = await this._getSavedOrder()
         const orderedTxs = RecurringPage.sortOrder(recurringTxs, savedOrder)
         const container = pageElement.querySelector('#recurring-list-container')

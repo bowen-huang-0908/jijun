@@ -60,6 +60,7 @@ import {
     createRateResolver,
 } from './currencyService.js'
 import { SubscriptionsPage } from './pages/subscriptionsPage.js'
+import { WishlistPage } from './pages/wishlistPage.js'
 import { AmortizationsPage } from './pages/amortizationsPage.js'
 import { StorePage } from './pages/storePage.js'
 import { ThemesPage } from './pages/themesPage.js'
@@ -268,6 +269,7 @@ export class EasyAccountingApp {
         this.router.register('accounts', new AccountsPage(this))
         this.router.register('recurring', new RecurringPage(this))
         this.router.register('subscriptions', new SubscriptionsPage(this))
+        this.router.register('wishlist', new WishlistPage(this))
         this.router.register('debts', new DebtsPage(this))
         this.router.register('groups', new GroupsPage(this))
         this.router.register('contacts', new ContactsPage(this))
@@ -491,11 +493,13 @@ export class EasyAccountingApp {
     async _processRecurringTransactions() {
         let createdCount = 0
         const today = formatDateToString(new Date())
-        // 處理所有帳本的週期交易（不限當前帳本）
-        const recurringTxs = await this.dataService.getRecurringTransactions({
-            allLedgers: true,
-        })
-        if (!recurringTxs || recurringTxs.length === 0) return createdCount
+        // 處理所有帳本的週期交易（不限當前帳本）；願望清單共用此 store，不入帳
+        const recurringTxs = (
+            (await this.dataService.getRecurringTransactions({
+                allLedgers: true,
+            })) || []
+        ).filter(tx => !tx.isWish)
+        if (recurringTxs.length === 0) return createdCount
 
         // 預取一次所有 records 建立去重索引，消除迴圈內 N+1 全表掃描
         let firedKeys = null

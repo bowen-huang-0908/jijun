@@ -72,6 +72,7 @@ export class SettingsPage {
                             ${this.createSettingItem('fa-solid fa-credit-card', '帳戶管理', 'manage-accounts-btn', '', C.blue)}
                         </div>
                         ${this.createSettingItem('fa-solid fa-calendar-check', '訂閱', 'manage-subscriptions-btn', '每月或每年固定扣款，自動記帳', C.red)}
+                        ${this.createSettingItem('fa-solid fa-gift', '願望清單', 'manage-wishlist-btn', '想買的東西，買到時順手記帳', C.pink)}
                         ${this.createSettingItem('fa-solid fa-repeat', '週期性交易', 'manage-recurring-btn', '定時自動記帳與固定收支', C.green)}
                         ${toggleRow('fa-solid fa-chart-gantt', C.orange, '攤提/分期管理', '大額消費分期付款與資產折舊追蹤', 'amortization-management-toggle')}
                         <div id="manage-amortizations-link-container" class="hidden">
@@ -664,6 +665,9 @@ export class SettingsPage {
         document
             .getElementById('manage-subscriptions-btn')
             ?.addEventListener('click', () => navigateTo('#subscriptions'))
+        document
+            .getElementById('manage-wishlist-btn')
+            ?.addEventListener('click', () => navigateTo('#wishlist'))
 
         const manageRecurringBtn = document.getElementById(
             'manage-recurring-btn'
