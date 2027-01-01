@@ -31,7 +31,7 @@ export const amortizationsTour = {
             target: '#toggle-installment-btn',
             goto: '#add',
             title: '記帳時直接分期',
-            body: '在新增紀錄頁輸入大額消費時，點擊頂部的「信用卡」圖標，即可直接將該筆紀錄轉為分期或攤提計畫！',
+            body: '在新增紀錄頁輸入大額消費時，點金額下方的「分期」，即可直接將該筆紀錄轉為分期或攤提計畫！',
             position: 'bottom',
         },
         {

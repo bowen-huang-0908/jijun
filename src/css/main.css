@@ -1739,6 +1739,10 @@ body.is-typing-item #bottom-nav {
     font-size: 17px;
     color: rgb(var(--theme-text-primary));
 }
+/* .ios-row 的 display 會蓋過 hidden，需明確隱藏 */
+.ios-row.hidden {
+    display: none;
+}
 .app-sheet__label {
     flex: 1;
     min-width: 0;
@@ -2518,4 +2522,153 @@ body.is-typing-item #bottom-nav {
     font-size: 30px;
     font-weight: 300;
     line-height: 1;
+}
+
+/* ---------- 記帳頁：欠款／群組／分期標籤與面板 ---------- */
+.add-tags {
+    display: flex;
+    gap: 8px;
+    padding: 2px 16px 8px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.add-tags::-webkit-scrollbar {
+    display: none;
+}
+.add-tags:not(:has(button)) {
+    display: none;
+}
+.add-tag {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    flex-shrink: 0;
+    gap: 6px;
+    max-width: 220px;
+    height: 34px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 15px;
+    background-color: rgb(var(--theme-text-primary) / 0.06);
+    color: rgb(var(--theme-text-primary));
+}
+.add-tag.hidden {
+    display: none;
+}
+.add-tag > i {
+    font-size: 13px;
+    color: rgb(var(--theme-text-secondary));
+}
+.add-tag > span {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+.add-tag.is-on {
+    font-weight: 600;
+    background-color: rgb(var(--theme-accent) / 0.14);
+    color: rgb(var(--theme-accent));
+}
+.add-tag.is-on > i {
+    color: inherit;
+}
+.add-tag:active {
+    opacity: 0.6;
+}
+.app-sheet .add-sheet-input {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 0;
+    border: 0;
+    outline: none;
+    box-shadow: none;
+    background-color: transparent;
+    font-size: 17px;
+    color: rgb(var(--theme-text-primary));
+}
+#group-search-section.hidden + section {
+    margin-top: 0;
+}
+.add-group-search > i {
+    color: rgb(var(--theme-text-secondary));
+}
+.app-sheet .add-group-row {
+    padding: 0 8px 0 0;
+}
+.group-option-item {
+    display: flex;
+    align-items: center;
+    flex: 1;
+    gap: 12px;
+    min-width: 0;
+    min-height: 52px;
+    padding: 8px 0 8px 16px;
+    text-align: left;
+}
+.contact-chips {
+    display: flex;
+    gap: 8px;
+    margin: 12px -16px 0;
+    padding: 0 16px;
+    overflow-x: auto;
+    scrollbar-width: none;
+}
+.contact-chips::-webkit-scrollbar,
+.contact-chips.hidden {
+    display: none;
+}
+.contact-chips .debt-chip {
+    flex: 0 0 auto;
+    max-width: 200px;
+    padding: 0 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+/* ---------- 首頁：欠款卡片 ---------- */
+.home-debt {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 24px;
+    padding: 14px 16px;
+}
+.home-debt__link {
+    display: flex;
+    flex: 1;
+    gap: 12px;
+    min-width: 0;
+}
+.home-debt__cell {
+    display: flex;
+    flex: 1;
+    flex-direction: column;
+    min-width: 0;
+}
+.home-debt__label {
+    font-size: 13px;
+    line-height: 18px;
+    color: rgb(var(--theme-text-secondary));
+}
+.home-debt__title,
+.home-debt__amount {
+    font-size: 17px;
+    line-height: 22px;
+    font-weight: 600;
+}
+.home-debt__add {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 44px;
+    height: 44px;
+    border-radius: 999px;
+    font-size: 17px;
+    background-color: rgb(var(--theme-accent) / 0.14);
+    color: rgb(var(--theme-accent));
+}
+.home-debt__add:active {
+    opacity: 0.6;
 }

@@ -19,6 +19,8 @@ src/js/
 ├── recordsList.js       # 記帳紀錄列表
 ├── budgetManager.js     # 預算管理
 ├── quickSelectManager.js# 快速選擇管理
+├── appSheet.js          # iOS 風格底部面板共用外框 (一次性 openAppSheet、常駐 staticSheetHtml/toggleStaticSheet)
+├── contactField.js      # 「對方」欄位 (輸入名字或點聯絡人膠囊，同名沿用、否則新增聯絡人)
 ├── debtManager.js       # 欠款與群組管理 (欠款/借貸、聯絡人篩選與關聯群組過濾、群組分帳 AA 帳)
 ├── changelog.js         # 更新日誌
 ├── datePickerModal.js   # 日期選擇器彈窗

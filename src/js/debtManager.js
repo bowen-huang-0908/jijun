@@ -11,9 +11,10 @@ import {
     roundMoney,
     getSafeIconClass,
     getSafeBgColorStyle,
-    closeModalWithAnimation,
 } from './utils.js'
 import { getCategoryById } from './categories.js'
+import { openAppSheet } from './appSheet.js'
+import { renderContactField } from './contactField.js'
 
 export class DebtManager {
     constructor(dataService, app = null) {
@@ -26,6 +27,7 @@ export class DebtManager {
         this.currentPage = 1
         this.pageSize = 10
         this.showGroups = true // Whether to show group entries in debt list
+        this.onChange = null // 從首頁／記帳頁開啟面板時，欠款變動後要重整的畫面
     }
 
     // 渲染欠款管理頁面
@@ -34,6 +36,7 @@ export class DebtManager {
             await this.dataService.deduplicateContacts()
         }
         this.container = container
+        this.onChange = null
 
         // Reset filters on page load
         this.currentContactFilter = null
@@ -384,44 +387,8 @@ export class DebtManager {
     }
 
     /** 底部面板外框：左上 ✕、右上 ✓（有 confirmId 時），點背景關閉 */
-    _openSheet({
-        id = '',
-        title,
-        body,
-        cancelId,
-        confirmId = '',
-        confirmIcon = 'fa-check',
-        confirmLabel = '儲存',
-        zClass = 'z-50',
-        onClose = null,
-    }) {
-        const modal = document.createElement('div')
-        if (id) modal.id = id
-        modal.className = `app-sheet fixed inset-0 bg-black/40 ${zClass} flex items-end justify-center animate-fade-in`
-        modal.innerHTML = `
-      <div class="app-sheet__panel animate-slide-up" role="dialog" aria-modal="true" aria-label="${escapeHTML(title)}">
-        <div class="app-sheet__header">
-          <button type="button" id="${cancelId}" class="app-sheet__btn" aria-label="關閉"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
-          <h3 class="app-sheet__title truncate">${escapeHTML(title)}</h3>
-          ${
-              confirmId
-                  ? `<button type="button" id="${confirmId}" class="app-sheet__btn app-sheet__btn--primary" aria-label="${escapeHTML(confirmLabel)}"><i class="fa-solid ${confirmIcon}" aria-hidden="true"></i></button>`
-                  : '<span class="app-sheet__btn-spacer"></span>'
-          }
-        </div>
-        <div class="app-sheet__body">${body}</div>
-      </div>`
-        document.body.appendChild(modal)
-        const close = () => {
-            if (modal._isClosing) return
-            onClose?.()
-            closeModalWithAnimation(modal)
-        }
-        modal.querySelector(`#${cancelId}`).addEventListener('click', close)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) close()
-        })
-        return { modal, close }
+    _openSheet(options) {
+        return openAppSheet(options)
     }
 
     /** 多帳戶模式才顯示的帳戶列；其餘情況回傳空字串 */
@@ -869,6 +836,31 @@ export class DebtManager {
         }
     }
 
+    /** 欠款有變動後，重整欠款頁與開啟面板的來源頁 */
+    async _afterChange() {
+        await this.updateSummaryCards()
+        await this.loadDebtList()
+        await this.onChange?.()
+    }
+
+    /** 未結清欠款（新到舊），供記帳頁的快捷收款／還款列使用 */
+    async getOpenDebtRows() {
+        const [debts, contacts] = await Promise.all([
+            this.dataService.getDebts({ settled: false }),
+            this.dataService.getContacts(),
+        ])
+        const names = new Map(contacts.map(c => [c.id, c.name]))
+        return [...debts]
+            .sort((a, b) => String(b.date).localeCompare(String(a.date)))
+            .map(debt => ({
+                id: debt.id,
+                name: names.get(debt.contactId) || '未知聯絡人',
+                isReceivable: debt.type === 'receivable',
+                label: this._debtLabel(debt),
+                remaining: this._debtProgress(debt).remaining,
+            }))
+    }
+
     /** 欠款的剩餘、原始、已付金額與百分比（相容只有 amount 的舊資料） */
     _debtProgress(debt) {
         const remaining =
@@ -1033,8 +1025,7 @@ export class DebtManager {
                         'success'
                     )
                 }
-                await this.updateSummaryCards()
-                await this.loadDebtList()
+                await this._afterChange()
             },
         })
     }
@@ -1093,7 +1084,7 @@ export class DebtManager {
               ${infoRow('日期', escapeHTML(formatDate(debt.date, 'short')))}
               ${infoRow('原始金額', formatCurrency(original))}
               ${debt.settled && debt.settledAt ? infoRow('結清日期', escapeHTML(formatDate(formatDateToString(new Date(debt.settledAt)), 'short'))) : ''}
-              ${record ? `<button type="button" class="ios-row ios-settings-link debt-record-link" data-record-id="${debt.recordId}"><span>原本那筆紀錄</span><span class="app-sheet__field"></span><i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i></button>` : ''}
+              ${record && window.location.hash !== `#add?id=${debt.recordId}` ? `<button type="button" class="ios-row ios-settings-link debt-record-link" data-record-id="${debt.recordId}"><span>原本那筆紀錄</span><span class="app-sheet__field"></span><i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i></button>` : ''}
             </div>
           </section>
           ${
@@ -1174,21 +1165,21 @@ export class DebtManager {
         } else {
             showToast('已刪除欠款', 'success')
         }
-        await this.updateSummaryCards()
-        await this.loadDebtList()
+        await this._afterChange()
         return true
     }
 
     async showAddDebtModal(debtToEdit = null) {
         const isEdit = !!debtToEdit
         const contacts = await this.dataService.getContacts()
-        const NEW_CONTACT = 'new'
         let selectedType = debtToEdit?.type || 'receivable'
-        const selectedContact =
-            debtToEdit?.contactId ??
-            this.currentContactFilter ??
-            contacts[0]?.id ??
-            NEW_CONTACT
+        // 欠款頁正在篩選某人時，預設就是記給那個人
+        const filteredContact = this.container?.querySelector(
+            '#contact-filter-select'
+        )
+            ? this.currentContactFilter
+            : null
+        const selectedContact = debtToEdit?.contactId ?? filteredContact
 
         const { modal, close } = this._openSheet({
             id: 'add-debt-modal',
@@ -1202,19 +1193,9 @@ export class DebtManager {
               <button type="button" class="debt-type-btn" data-type="payable">我欠別人</button>
             </div>
           </section>
+          <section id="debt-person-field"></section>
           <section>
             <div class="ios-group app-sheet__fields">
-              <label class="ios-row">
-                <span>對象</span>
-                <select id="debt-contact" class="app-sheet__field">
-                  ${contacts.map(c => `<option value="${c.id}" ${c.id === selectedContact ? 'selected' : ''}>${escapeHTML(c.name)}</option>`).join('')}
-                  <option value="${NEW_CONTACT}" ${selectedContact === NEW_CONTACT ? 'selected' : ''}>新增聯絡人…</option>
-                </select>
-              </label>
-              <label id="debt-new-contact-row" class="ios-row">
-                <span>對方名字</span>
-                <input type="text" id="debt-new-contact" class="app-sheet__field" placeholder="例如 小明" autocomplete="off">
-              </label>
               <label class="ios-row">
                 <span>金額</span>
                 <input type="number" inputmode="decimal" id="debt-amount" class="app-sheet__field" min="0" step="any" placeholder="0" value="${escapeHTML(String(debtToEdit?.originalAmount ?? debtToEdit?.amount ?? ''))}">
@@ -1244,25 +1225,27 @@ export class DebtManager {
           }`,
         })
 
-        const contactSelect = modal.querySelector('#debt-contact')
-        const newContactRow = modal.querySelector('#debt-new-contact-row')
+        const contactField = renderContactField(
+            modal.querySelector('#debt-person-field'),
+            {
+                dataService: this.dataService,
+                contacts,
+                inputId: 'debt-new-contact',
+                selectedId: selectedContact,
+            }
+        )
         const updateUI = () => {
             modal.querySelectorAll('.debt-type-btn').forEach(btn => {
                 const selected = btn.dataset.type === selectedType
                 btn.classList.toggle('is-selected', selected)
                 btn.setAttribute('aria-pressed', String(selected))
             })
-            newContactRow.classList.toggle(
-                'hidden',
-                contactSelect.value !== NEW_CONTACT
-            )
             const paidLabel = modal.querySelector('#debt-initial-paid-label')
             if (paidLabel)
                 paidLabel.textContent =
                     selectedType === 'receivable' ? '對方已還' : '我已還'
         }
         updateUI()
-        contactSelect.addEventListener('change', updateUI)
         modal.querySelectorAll('.debt-type-btn').forEach(btn => {
             btn.addEventListener('click', () => {
                 selectedType = btn.dataset.type
@@ -1272,15 +1255,11 @@ export class DebtManager {
 
         const saveBtn = modal.querySelector('#save-debt-btn')
         saveBtn.addEventListener('click', async () => {
-            const isNewContact = contactSelect.value === NEW_CONTACT
-            const newName = modal
-                .querySelector('#debt-new-contact')
-                .value.trim()
             const amount = parseFloat(modal.querySelector('#debt-amount').value)
             const date = modal.querySelector('#debt-date').value
             const description = modal.querySelector('#debt-description').value
 
-            if (isNewContact && !newName)
+            if (!contactField.getName())
                 return showToast('請輸入對方名字', 'error')
             if (!(amount > 0)) return showToast('請輸入金額', 'error')
             if (!date) return showToast('請選擇日期', 'error')
@@ -1297,9 +1276,7 @@ export class DebtManager {
             await this._runConfirm(
                 saveBtn,
                 async () => {
-                    const contactId = isNewContact
-                        ? await this._findOrCreateContact(newName, contacts)
-                        : parseInt(contactSelect.value, 10)
+                    const contactId = await contactField.resolveId()
                     const debtData = {
                         type: selectedType,
                         contactId,
@@ -1343,22 +1320,13 @@ export class DebtManager {
                     }
 
                     close()
-                    if (isNewContact) await this._refreshContactFilter()
-                    await this.updateSummaryCards()
-                    await this.loadDebtList()
+                    if (!contacts.some(c => c.id === contactId))
+                        await this._refreshContactFilter()
+                    await this._afterChange()
                 },
                 '儲存失敗'
             )
         })
-    }
-
-    /** 同名聯絡人直接沿用，否則新增；回傳聯絡人 id */
-    async _findOrCreateContact(name, contacts) {
-        const existing = contacts.find(
-            c => (c.name || '').trim().toLowerCase() === name.toLowerCase()
-        )
-        if (existing) return existing.id
-        return this.dataService.addContact({ name })
     }
 
     /** 新增聯絡人後，更新頁面上的「對象」選單 */

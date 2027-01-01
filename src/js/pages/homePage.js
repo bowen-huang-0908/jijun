@@ -434,36 +434,36 @@ export class HomePage {
             const summary = await this.app.dataService.getDebtSummary()
             const { totalReceivable, totalPayable } = summary
 
-            // Hide if no debts exist
-            if (totalReceivable === 0 && totalPayable === 0) {
-                container.innerHTML = ''
-                return
-            }
+            const hasDebts = totalReceivable > 0 || totalPayable > 0
+            const cell = (label, amount, colorClass) => `
+                <span class="home-debt__cell">
+                    <span class="home-debt__label">${label}</span>
+                    <span class="home-debt__amount ios-tabular ${amount > 0 ? colorClass : 'text-wabi-text-secondary'}">${formatCurrency(amount)}</span>
+                </span>`
 
             container.innerHTML = `
-                <a href="#debts" class="bg-wabi-surface rounded-3xl shadow-sm border border-wabi-border p-4 mb-6 flex items-center justify-between hover:border-wabi-primary/30 transition-colors block">
-                    <div class="flex items-center gap-3">
-                        <div class="flex items-center justify-center rounded-lg bg-amber-100 text-amber-600 shrink-0 size-10">
-                            <i class="fa-solid fa-hand-holding-dollar text-lg"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm font-medium text-wabi-text-secondary">欠款總覽</p>
-                            <p class="text-xs text-wabi-text-secondary">點擊管理</p>
-                        </div>
-                    </div>
-                    <div class="flex items-center gap-4 text-right">
-                        <div>
-                            <p class="text-xs text-wabi-text-secondary">別人欠我</p>
-                            <p class="text-sm font-bold text-wabi-income">${formatCurrency(totalReceivable)}</p>
-                        </div>
-                        <div class="w-px h-8 bg-wabi-border"></div>
-                        <div>
-                            <p class="text-xs text-wabi-text-secondary">我欠別人</p>
-                            <p class="text-sm font-bold text-wabi-expense">${formatCurrency(totalPayable)}</p>
-                        </div>
-                    </div>
-                </a>
+                <div class="home-debt ios-group">
+                    <a href="#debts" class="home-debt__link" aria-label="查看欠款">
+                        ${
+                            hasDebts
+                                ? cell('別人欠我', totalReceivable, 'text-wabi-income') +
+                                  cell('我欠別人', totalPayable, 'text-wabi-expense')
+                                : `<span class="home-debt__cell">
+                            <span class="home-debt__title">欠款</span>
+                            <span class="home-debt__label">沒有未結清的欠款</span>
+                        </span>`
+                        }
+                    </a>
+                    <button type="button" id="home-add-debt-btn" class="home-debt__add" aria-label="新增欠款"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+                </div>
             `
+            container
+                .querySelector('#home-add-debt-btn')
+                .addEventListener('click', () => {
+                    const dm = this.app.debtManager
+                    dm.onChange = () => this.loadDebtSummary()
+                    dm.showAddDebtModal()
+                })
         } catch (e) {
             console.warn('Failed to load debt summary:', e)
             container.innerHTML = ''

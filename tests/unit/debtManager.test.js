@@ -22,6 +22,7 @@ vi.mock('../../src/js/utils.js', async importOriginal => {
     }
 })
 
+import { findOrCreateContact } from '../../src/js/contactField.js'
 import { DebtManager } from '../../src/js/debtManager.js'
 import { customConfirm, customAlert, showToast } from '../../src/js/utils.js'
 
@@ -1759,6 +1760,7 @@ describe('DebtManager - 既有款項登記基線', () => {
         await renderPage(dm)
         await dm.showAddDebtModal()
         const modal = document.querySelector('#add-debt-modal')
+        modal.querySelector('.contact-chips button').click()
         modal.querySelector('#debt-amount').value = '1000'
         modal.querySelector('#debt-initial-paid').value = '400'
         modal.querySelector('#save-debt-btn').click()
@@ -1775,6 +1777,7 @@ describe('DebtManager - 既有款項登記基線', () => {
         await renderPage(dm)
         await dm.showAddDebtModal()
         const modal = document.querySelector('#add-debt-modal')
+        modal.querySelector('.contact-chips button').click()
         modal.querySelector('#debt-amount').value = '700'
         modal.querySelector('#save-debt-btn').click()
         await flush()
@@ -1788,6 +1791,7 @@ describe('DebtManager - 既有款項登記基線', () => {
         await renderPage(dm)
         await dm.showAddDebtModal()
         const modal = document.querySelector('#add-debt-modal')
+        modal.querySelector('.contact-chips button').click()
         modal.querySelector('#debt-amount').value = '500'
         modal.querySelector('#debt-initial-paid').value = '800'
         modal.querySelector('#save-debt-btn').click()
@@ -1894,6 +1898,35 @@ describe('DebtManager - 既有款項登記基線', () => {
         await flush()
         expect(ds.addContact).toHaveBeenCalledWith({ name: '小華' })
         expect(ds.addDebt).toHaveBeenCalledWith(expect.objectContaining({ contactId: 77, amount: 100 }))
-        expect(await dm._findOrCreateContact('ABC', [{ id: 5, name: 'abc' }])).toBe(5)
+        expect(await findOrCreateContact(ds, 'ABC', [{ id: 5, name: 'abc' }])).toBe(5)
+    })
+
+    it('新增欠款只有一個「對方」欄位；點聯絡人膠囊即選定', async () => {
+        await ds.addContact({ name: '小明' })
+        await renderPage(dm)
+        await dm.showAddDebtModal()
+        const modal = document.querySelector('#add-debt-modal')
+        expect(modal.querySelector('#debt-contact')).toBeNull()
+        const labels = [...modal.querySelectorAll('.ios-row > span:first-child')].map(el => el.textContent)
+        expect(labels.filter(t => ['對象', '對方', '對方名字'].includes(t))).toEqual(['對方'])
+
+        modal.querySelector('.contact-chips button').click()
+        expect(modal.querySelector('#debt-new-contact').value).toBe('小明')
+        modal.querySelector('#debt-amount').value = '50'
+        modal.querySelector('#save-debt-btn').click()
+        await flush()
+        expect(ds.addDebt).toHaveBeenCalledWith(expect.objectContaining({ contactId: 50, amount: 50 }))
+    })
+
+    it('從其他頁開啟新增欠款，存檔後通知來源頁重整', async () => {
+        await ds.addContact({ name: '小明' })
+        dm.onChange = vi.fn()
+        await dm.showAddDebtModal()
+        const modal = document.querySelector('#add-debt-modal')
+        modal.querySelector('#debt-new-contact').value = '小明'
+        modal.querySelector('#debt-amount').value = '50'
+        modal.querySelector('#save-debt-btn').click()
+        await flush()
+        expect(dm.onChange).toHaveBeenCalledTimes(1)
     })
 })

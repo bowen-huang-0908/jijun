@@ -227,4 +227,82 @@ describe('AddPage - 面板獨立開啟與互斥空值安全防護', () => {
             addPage.render(new URLSearchParams('id=101'))
         ).resolves.toBeUndefined()
     })
+
+    describe('欠款快捷面板', () => {
+        const flush = () => new Promise(resolve => setTimeout(resolve, 0))
+        const enable = (...keys) =>
+            app.dataService.getSetting.mockImplementation(async key =>
+                keys.includes(key) ? { value: true } : null
+            )
+
+        it('按 ✓ 才生效：膠囊顯示「小明欠我」，可再移除', async () => {
+            enable('debtManagementEnabled')
+            await addPage.render(new URLSearchParams())
+            const tag = container.querySelector('#toggle-debt-btn')
+            tag.click()
+            await flush()
+
+            container.querySelector('#debt-person-field .contact-chips button').click()
+            container.querySelector('#close-debt-panel').click()
+            expect(tag.textContent).toBe('欠款')
+
+            tag.click()
+            await flush()
+            container.querySelector('#debt-person-field .contact-chips button').click()
+            container.querySelector('#confirm-debt-panel').click()
+            await flush()
+            expect(tag.textContent).toBe('小明欠我')
+            expect(container.querySelector('#debt-panel').classList.contains('hidden')).toBe(true)
+
+            tag.click()
+            await flush()
+            container.querySelector('#remove-debt-tag').click()
+            expect(tag.textContent).toBe('欠款')
+        })
+
+        it('輸入新名字會建立聯絡人；名字會跳脫 HTML', async () => {
+            enable('debtManagementEnabled')
+            app.dataService.getContacts.mockResolvedValue([
+                { id: 9, name: '<img src=x>' },
+            ])
+            await addPage.render(new URLSearchParams())
+            const tag = container.querySelector('#toggle-debt-btn')
+            tag.click()
+            await flush()
+            expect(container.querySelector('#debt-person-field img')).toBeNull()
+
+            container.querySelector('[data-type="payable"]').click()
+            container.querySelector('#debt-contact-name').value = '阿華'
+            container.querySelector('#confirm-debt-panel').click()
+            await flush()
+            expect(app.dataService.addContact).toHaveBeenCalledWith({ name: '阿華' })
+            expect(tag.textContent).toBe('我欠阿華')
+        })
+
+        it('列出未結清欠款，點「收款」開啟收款面板', async () => {
+            enable('debtManagementEnabled')
+            app.debtManager.getOpenDebtRows = vi.fn().mockResolvedValue([
+                { id: 7, name: '小明', isReceivable: true, label: '午餐', remaining: 120 },
+            ])
+            app.debtManager.showPaymentModal = vi.fn()
+            await addPage.render(new URLSearchParams())
+            container.querySelector('#toggle-debt-btn').click()
+            await flush()
+            container.querySelector('#debt-open-list [data-debt-id]').click()
+            expect(app.debtManager.showPaymentModal).toHaveBeenCalledWith(7)
+        })
+
+        it('分期按 ✕ 還原開啟前的內容', async () => {
+            enable('amortizationEnabled')
+            await addPage.render(new URLSearchParams())
+            const tag = container.querySelector('#toggle-installment-btn')
+            tag.click()
+            const name = container.querySelector('#installment-name')
+            name.value = 'MacBook'
+            name.dispatchEvent(new Event('input'))
+            container.querySelector('#close-installment-panel').click()
+            expect(name.value).toBe('')
+            expect(tag.classList.contains('is-on')).toBe(false)
+        })
+    })
 })
