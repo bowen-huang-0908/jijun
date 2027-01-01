@@ -252,7 +252,7 @@ describe('DebtManager - #SEC04 群組詳情彈窗分類名轉義', () => {
                     category: 'evilcat',
                     amount: 100,
                     date: '2026-10-01',
-                    description: 'normal',
+                    description: '',
                 },
             ]),
             _calculateGroupNetAsync: vi.fn(async () => ({

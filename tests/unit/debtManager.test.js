@@ -451,7 +451,7 @@ describe('DebtManager - 核心業務邏輯（真實實例）', () => {
             await dm.showContactSummaryModal()
             const modal = document.querySelector('#contact-summary-modal')
             expect(modal).toBeTruthy()
-            const rows = modal.querySelectorAll('tr[data-contact-id]')
+            const rows = modal.querySelectorAll('[data-contact-id]')
             expect(rows.length).toBe(2)
             // 小明：欠我 1000，我欠 300 → 淨額 +700
             expect(rows[0].textContent).toContain('小明')
@@ -507,7 +507,7 @@ describe('DebtManager - 核心業務邏輯（真實實例）', () => {
             await dm.showContactSummaryModal()
             const modal = document.querySelector('#contact-summary-modal')
             expect(modal).toBeTruthy()
-            const rows = modal.querySelectorAll('tr[data-contact-id]')
+            const rows = modal.querySelectorAll('[data-contact-id]')
             expect(rows.length).toBe(1)
             // 應收 800，應付 200，淨額 +600
             expect(rows[0].textContent).toContain('小明')
@@ -569,7 +569,7 @@ describe('DebtManager - 核心業務邏輯（真實實例）', () => {
         })
     })
 
-    describe('部分付款驗證 (showPartialPaymentModal)', () => {
+    describe('部分付款驗證 (showPaymentModal)', () => {
         it.each([
             { value: '', label: '空值' },
             { value: '0', label: '0' },
@@ -586,13 +586,13 @@ describe('DebtManager - 核心業務邏輯（真實實例）', () => {
             })
 
             await renderPage(dm)
-            await dm.showPartialPaymentModal(debt.id)
-            const modal = document.querySelector('#partial-payment-modal')
-            modal.querySelector('#partial-amount').value = value
-            modal.querySelector('#confirm-partial-btn').click()
+            await dm.showPaymentModal(debt.id)
+            const modal = document.querySelector('#debt-payment-modal')
+            modal.querySelector('#payment-amount').value = value
+            modal.querySelector('#confirm-payment-btn').click()
             await flush()
 
-            expect(customAlert).toHaveBeenCalled()
+            expect(showToast).toHaveBeenCalledWith(expect.any(String), 'error')
             expect(ds.addPartialPayment).not.toHaveBeenCalled()
         })
 
@@ -608,13 +608,13 @@ describe('DebtManager - 核心業務邏輯（真實實例）', () => {
             })
 
             await renderPage(dm)
-            await dm.showPartialPaymentModal(debt.id)
-            const modal = document.querySelector('#partial-payment-modal')
-            modal.querySelector('#partial-amount').value = '1500'
-            modal.querySelector('#confirm-partial-btn').click()
+            await dm.showPaymentModal(debt.id)
+            const modal = document.querySelector('#debt-payment-modal')
+            modal.querySelector('#payment-amount').value = '1500'
+            modal.querySelector('#confirm-payment-btn').click()
             await flush()
 
-            expect(customAlert).toHaveBeenCalled()
+            expect(showToast).toHaveBeenCalledWith(expect.any(String), 'error')
             expect(ds.addPartialPayment).not.toHaveBeenCalled()
         })
 
@@ -630,15 +630,72 @@ describe('DebtManager - 核心業務邏輯（真實實例）', () => {
             })
 
             await renderPage(dm)
-            await dm.showPartialPaymentModal(debt.id)
-            const modal = document.querySelector('#partial-payment-modal')
-            modal.querySelector('#partial-amount').value = '300'
-            modal.querySelector('#confirm-partial-btn').click()
+            await dm.showPaymentModal(debt.id)
+            const modal = document.querySelector('#debt-payment-modal')
+            modal.querySelector('#payment-amount').value = '300'
+            modal.querySelector('#confirm-payment-btn').click()
             await flush()
 
             expect(ds.addPartialPayment).toHaveBeenCalledWith(debt.id, 300, {
                 accountId: null,
             })
+        })
+
+        it('預設填入全額，直接確認即結清', async () => {
+            const contact = await ds.addContact({ name: '甲' })
+            const debt = await ds.addDebt({
+                contactId: contact.id,
+                type: 'payable',
+                originalAmount: 1000,
+                remainingAmount: 700,
+                date: '2024-01-01',
+            })
+            const container = await renderPage(dm)
+            container.querySelector('.pay-debt-btn').click()
+            await flush()
+            const modal = document.querySelector('#debt-payment-modal')
+            expect(modal.querySelector('h3').textContent).toBe('還給甲')
+            expect(modal.querySelector('#payment-amount').value).toBe('700')
+            modal.querySelector('#confirm-payment-btn').click()
+            await flush()
+            expect(ds.settleDebt).toHaveBeenCalledWith(debt.id, null, { accountId: null })
+            expect(ds.addPartialPayment).not.toHaveBeenCalled()
+            expect(document.querySelector('#debt-payment-modal')).toBeNull()
+        })
+
+        it('「一半」會改金額並提示剩餘；多帳戶模式帶入選擇的帳戶', async () => {
+            ds.getSetting.mockImplementation(async key =>
+                key === 'advancedAccountModeEnabled' ? { value: true } : null
+            )
+            ds.getAccounts.mockResolvedValue([{ id: 1, name: '現金' }, { id: 2, name: '銀行' }])
+            const contact = await ds.addContact({ name: '甲' })
+            const debt = await ds.addDebt({
+                contactId: contact.id, type: 'receivable', amount: 1000, date: '2024-01-01',
+            })
+            await renderPage(dm)
+            await dm.showPaymentModal(debt.id)
+            const modal = document.querySelector('#debt-payment-modal')
+            modal.querySelectorAll('.debt-chip')[1].click()
+            expect(modal.querySelector('#payment-hint').textContent).toContain('還剩 NT$500')
+            modal.querySelector('#payment-account').value = '2'
+            modal.querySelector('#confirm-payment-btn').click()
+            await flush()
+            expect(ds.addPartialPayment).toHaveBeenCalledWith(debt.id, 500, { accountId: 2 })
+        })
+
+        it('付款失敗時保留面板並解鎖按鈕', async () => {
+            const contact = await ds.addContact({ name: '甲' })
+            const debt = await ds.addDebt({
+                contactId: contact.id, type: 'receivable', amount: 100, date: '2024-01-01',
+            })
+            ds.settleDebt.mockRejectedValueOnce(new Error('x'))
+            await renderPage(dm)
+            await dm.showPaymentModal(debt.id)
+            const btn = document.querySelector('#confirm-payment-btn')
+            btn.click()
+            await flush()
+            expect(btn.disabled).toBe(false)
+            document.querySelector('#debt-payment-modal').remove()
         })
     })
 
@@ -655,7 +712,9 @@ describe('DebtManager - 核心業務邏輯（真實實例）', () => {
             const container = await renderPage(dm)
             customConfirm.mockReset()
             customConfirm.mockResolvedValueOnce(true)
-            container.querySelector('.delete-debt-btn').click()
+            container.querySelector('[data-debt-id]').click()
+            await flush()
+            document.querySelector('.delete-debt-btn').click()
             await flush()
 
             expect(customConfirm).toHaveBeenCalledTimes(1)
@@ -678,7 +737,9 @@ describe('DebtManager - 核心業務邏輯（真實實例）', () => {
             customConfirm.mockReset()
             customConfirm.mockResolvedValueOnce(true) // 確認刪除欠款
             customConfirm.mockResolvedValueOnce(true) // 確認一併刪除紀錄
-            container.querySelector('.delete-debt-btn').click()
+            container.querySelector('[data-debt-id]').click()
+            await flush()
+            document.querySelector('.delete-debt-btn').click()
             await flush()
 
             expect(ds.deleteDebt).toHaveBeenCalledWith(debt.id)
@@ -700,7 +761,9 @@ describe('DebtManager - 核心業務邏輯（真實實例）', () => {
             customConfirm.mockReset()
             customConfirm.mockResolvedValueOnce(true) // 確認刪除欠款
             customConfirm.mockResolvedValueOnce(false) // 不刪除關聯紀錄
-            container.querySelector('.delete-debt-btn').click()
+            container.querySelector('[data-debt-id]').click()
+            await flush()
+            document.querySelector('.delete-debt-btn').click()
             await flush()
 
             expect(ds.deleteDebt).toHaveBeenCalledWith(debt.id)
@@ -721,7 +784,9 @@ describe('DebtManager - 核心業務邏輯（真實實例）', () => {
             const container = await renderPage(dm)
             customConfirm.mockReset()
             customConfirm.mockResolvedValueOnce(false)
-            container.querySelector('.delete-debt-btn').click()
+            container.querySelector('[data-debt-id]').click()
+            await flush()
+            document.querySelector('.delete-debt-btn').click()
             await flush()
 
             expect(ds.deleteDebt).not.toHaveBeenCalled()
@@ -870,7 +935,7 @@ describe('DebtManager - 建構與基本狀態', () => {
         it('渲染後容器有正確的 DOM 結構', async () => {
             const container = document.createElement('div')
             await dm.renderDebtsPage(container)
-            expect(container.querySelector('h1').textContent).toBe('欠款管理')
+            expect(container.querySelector('h1').textContent).toBe('欠款')
             expect(
                 container.querySelector('#summary-cards-container')
             ).toBeTruthy()
@@ -890,13 +955,13 @@ describe('DebtManager - 建構與基本狀態', () => {
             const unsettledBtn = container.querySelector(
                 '[data-filter="unsettled"]'
             )
-            expect(unsettledBtn.classList.contains('bg-wabi-surface')).toBe(
+            expect(unsettledBtn.classList.contains('is-selected')).toBe(
                 true
             )
             const settledBtn = container.querySelector(
                 '[data-filter="settled"]'
             )
-            expect(settledBtn.classList.contains('bg-wabi-surface')).toBe(false)
+            expect(settledBtn.classList.contains('is-selected')).toBe(false)
         })
 
         it('沒有欠款時顯示空狀態訊息', async () => {
@@ -1012,59 +1077,55 @@ describe('DebtManager - 建構與基本狀態', () => {
         })
     })
 
-    describe('群組結清淨額方向 (showSettleGroupModal)', () => {
+    describe('群組結清淨額方向 (showGroupPaymentModal)', () => {
         it('netAmount > 0 時顯示「群組欠我」（应收/入帳）', async () => {
             ds.getGroupMeta.mockResolvedValue({ name: '飯錢群組', settled: false })
             ds.getGroupRecords.mockResolvedValue([])
-            ds._calculateGroupNet.mockReturnValue({
+            ds._calculateGroupNetAsync.mockResolvedValue({
                 netAmount: 1000,
                 totalExpense: 1000,
                 totalIncome: 0,
             })
-            // 開啟進階账户模式，使「入帳帳戶」标签渲染
+            // 開啟進階账户模式，使「存入帳戶」标签渲染
             ds.getSetting.mockImplementation(async key =>
                 key === 'advancedAccountModeEnabled' ? { value: true } : null
             )
             ds.getAccounts.mockResolvedValue([{ id: 1, name: '現金' }])
 
-            await dm.showSettleGroupModal('group-1')
-            const modal = document.querySelector(
-                '.fixed.inset-0.bg-black.bg-opacity-50.z-50'
-            )
+            await dm.showGroupPaymentModal('group-1')
+            const modal = document.querySelector('#group-payment-modal')
             expect(modal).toBeTruthy()
             // netAmount > 0 = 群組欠我（应收）
             expect(modal.textContent).toContain('飯錢群組欠我')
-            // 結清時应收應為「入帳」帳戶
-            expect(modal.textContent).toContain('入帳帳戶')
+            // 結清時应收應為「存入帳戶」
+            expect(modal.textContent).toContain('存入帳戶')
             modal.remove()
         })
 
         it('netAmount < 0 時顯示「我欠群組」（應付/出帳）', async () => {
             ds.getGroupMeta.mockResolvedValue({ name: '飯錢群組', settled: false })
             ds.getGroupRecords.mockResolvedValue([])
-            ds._calculateGroupNet.mockReturnValue({
+            ds._calculateGroupNetAsync.mockResolvedValue({
                 netAmount: -500,
                 totalExpense: 0,
                 totalIncome: 500,
             })
-            // 開啟進階账户模式，使「出帳帳戶」标签渲染
+            // 開啟進階账户模式，使「付款帳戶」标签渲染
             ds.getSetting.mockImplementation(async key =>
                 key === 'advancedAccountModeEnabled' ? { value: true } : null
             )
             ds.getAccounts.mockResolvedValue([{ id: 1, name: '現金' }])
 
-            await dm.showSettleGroupModal('group-1')
-            const modal = document.querySelector(
-                '.fixed.inset-0.bg-black.bg-opacity-50.z-50'
-            )
+            await dm.showGroupPaymentModal('group-1')
+            const modal = document.querySelector('#group-payment-modal')
             expect(modal.textContent).toContain('我欠飯錢群組')
-            expect(modal.textContent).toContain('出帳帳戶')
+            expect(modal.textContent).toContain('付款帳戶')
             modal.remove()
         })
     })
 
     describe('群組詳情彈窗方向 (showGroupDetailsModal)', () => {
-        it('netAmount > 0 時顯示「應收」+ 部分收款按钮 + income 绿色', async () => {
+        it('netAmount > 0 時顯示「別人欠我」、收款按鈕與綠色', async () => {
             ds.getGroupMeta.mockResolvedValue({ name: '飯錢群組', settled: false })
             ds.getGroupRecords.mockResolvedValue([])
             ds._calculateGroupNetAsync.mockResolvedValue({
@@ -1075,24 +1136,20 @@ describe('DebtManager - 建構與基本狀態', () => {
             ds.getDebts.mockResolvedValue([])
 
             await dm.showGroupDetailsModal('group-1')
-            const modal = document.querySelector(
-                '.fixed.inset-0.bg-black.bg-opacity-50.z-50'
-            )
+            const modal = document.querySelector('#group-details-modal')
             expect(modal).toBeTruthy()
-            // netAmount > 0 = 应收（群组欠我）→ 應收措辞（netDirection = '應收 飯錢群組'）
-            expect(modal.textContent).toContain('應收')
+            expect(modal.textContent).toContain('別人欠我')
             expect(modal.textContent).toContain('飯錢群組')
             // 应收 → 净額用 income 绿色
             expect(modal.innerHTML).toContain(
                 'text-wabi-income'
             )
-            // 应收 → 「部分收款」按钮
-            expect(modal.innerHTML).toContain('部分收款')
-            expect(modal.innerHTML).not.toContain('部分退款')
+            // 应收 → 「收款」按鈕
+            expect(modal.querySelector('#modal-settle-group-btn').textContent).toBe('收款')
             modal.remove()
         })
 
-        it('netAmount < 0 時顯示「應付」+ 部分付款按钮 + expense 红色', async () => {
+        it('netAmount < 0 時顯示「我欠別人」、還款按鈕與紅色', async () => {
             ds.getGroupMeta.mockResolvedValue({ name: '飯錢群組', settled: false })
             ds.getGroupRecords.mockResolvedValue([])
             ds._calculateGroupNetAsync.mockResolvedValue({
@@ -1103,20 +1160,16 @@ describe('DebtManager - 建構與基本狀態', () => {
             ds.getDebts.mockResolvedValue([])
 
             await dm.showGroupDetailsModal('group-1')
-            const modal = document.querySelector(
-                '.fixed.inset-0.bg-black.bg-opacity-50.z-50'
-            )
+            const modal = document.querySelector('#group-details-modal')
             expect(modal).toBeTruthy()
-            // netAmount < 0 = 应付（我欠群组）→ 應付措辞（netDirection = '應付 飯錢群組'）
-            expect(modal.textContent).toContain('應付')
+            expect(modal.textContent).toContain('我欠別人')
             expect(modal.textContent).toContain('飯錢群組')
             // 应付 → 净額用 expense 红色
             expect(modal.innerHTML).toContain(
                 'text-wabi-expense'
             )
-            // 应付 → 「部分付款」按钮
-            expect(modal.innerHTML).toContain('部分付款')
-            expect(modal.innerHTML).not.toContain('部分退款')
+            // 应付 → 「還款」按鈕
+            expect(modal.querySelector('#modal-settle-group-btn').textContent).toBe('還款')
             modal.remove()
         })
 
@@ -1145,7 +1198,7 @@ describe('DebtManager - 建構與基本狀態', () => {
             expect(modal).toBeTruthy()
 
             // 頂部成員清單
-            expect(modal.textContent).toContain('群組成員:')
+            expect(modal.textContent).toContain('群組成員：')
             expect(modal.textContent).toContain('Alice')
             expect(modal.textContent).toContain('Bob')
 
@@ -1178,7 +1231,7 @@ describe('DebtManager - 建構與基本狀態', () => {
             expect(modal).toBeTruthy()
             expect(modal.textContent).toContain('洋蔥餅')
             expect(modal.textContent).toContain('Alice')
-            expect(modal.textContent).toContain('欠款人：Alice')
+            expect(modal.textContent).toContain('欠款人')
             modal.remove()
         })
     })
@@ -1444,7 +1497,7 @@ describe('DebtManager - 建構與基本狀態', () => {
             // 群組卡分擔方向為應付
             const groupCard = container.querySelector('.group-card[data-group-id="group-1"]')
             expect(groupCard).not.toBeNull()
-            expect(groupCard.textContent).toContain('應付')
+            expect(groupCard.textContent).toContain('我欠')
         })
     })
 })
@@ -1577,7 +1630,7 @@ describe('匯出聯絡人欠款資訊 #DEBT-EXP1', () => {
             const ta = modal.querySelector('#export-debt-text')
             expect(ta.value).toContain('（沒有欠款紀錄）')
             expect(ta.value).toContain('小明的欠款明細（共 0 筆）')
-            expect(modal.querySelector('h3').textContent).toContain('匯出欠款 — 小明')
+            expect(modal.querySelector('h3').textContent).toBe('小明的欠款明細')
             modal.remove()
         })
 
@@ -1740,7 +1793,7 @@ describe('DebtManager - 既有款項登記基線', () => {
         modal.querySelector('#save-debt-btn').click()
         await flush()
 
-        expect(customAlert).toHaveBeenCalledWith(expect.stringContaining('不能大於'))
+        expect(showToast).toHaveBeenCalledWith(expect.stringContaining('不能大於'), 'error')
         expect(ds.addDebt).not.toHaveBeenCalled()
         document.querySelector('#add-debt-modal')?.remove()
     })
@@ -1775,7 +1828,7 @@ describe('DebtManager - 既有款項登記基線', () => {
         )
     })
 
-    it('還款歷程 modal：已還合計含基線並顯示基線列', async () => {
+    it('欠款詳情：已還合計含基線並顯示基線列', async () => {
         await ds.addContact({ name: '小明', phone: '1' })
         await ds.addDebt({
             contactId: 50,
@@ -1789,16 +1842,16 @@ describe('DebtManager - 既有款項登記基線', () => {
         d.payments = [{ amount: 200, date: '2024-02-01' }]
 
         await renderPage(dm)
-        await dm.showPaymentHistoryModal(d.id)
-        const modal = document.querySelector('#payment-history-modal')
+        await dm.showDebtDetailModal(d.id)
+        const modal = document.querySelector('#debt-detail-modal')
         expect(modal).not.toBeNull()
         expect(modal.innerHTML).toContain('NT$600')
-        expect(modal.innerHTML).toContain('含既有款項基線')
+        expect(modal.innerHTML).toContain('建立前已還款')
         expect(modal.innerHTML).toContain('NT$400')
         modal.remove()
     })
 
-    it('還款歷程 modal：無基線的欠款不顯示基線列（舊行為不變）', async () => {
+    it('欠款詳情：無基線的欠款不顯示基線列（舊行為不變）', async () => {
         await ds.addContact({ name: '小明', phone: '1' })
         await ds.addDebt({
             contactId: 50,
@@ -1811,10 +1864,36 @@ describe('DebtManager - 既有款項登記基線', () => {
         d.payments = [{ amount: 300, date: '2024-02-01' }]
 
         await renderPage(dm)
-        await dm.showPaymentHistoryModal(d.id)
-        const modal = document.querySelector('#payment-history-modal')
-        expect(modal.innerHTML).not.toContain('含既有款項基線')
+        await dm.showDebtDetailModal(d.id)
+        const modal = document.querySelector('#debt-detail-modal')
+        expect(modal.innerHTML).not.toContain('建立前已還款')
         expect(modal.innerHTML).toContain('NT$300')
         modal.remove()
+    })
+
+    it('列表依「別人欠我／我欠別人」分段', async () => {
+        await ds.addContact({ name: '小明' })
+        await ds.addDebt({ contactId: 50, type: 'payable', amount: 10, date: '2024-01-02' })
+        await ds.addDebt({ contactId: 50, type: 'receivable', amount: 20, date: '2024-01-01' })
+        const container = await renderPage(dm)
+        const headers = [...container.querySelectorAll('#debt-list-container h2')].map(h => h.textContent)
+        expect(headers).toEqual(['別人欠我', '我欠別人'])
+    })
+
+    it('沒有聯絡人時可直接輸入名字建立；同名則沿用', async () => {
+        ds.addContact.mockResolvedValueOnce(77)
+        await renderPage(dm)
+        await dm.showAddDebtModal()
+        const modal = document.querySelector('#add-debt-modal')
+        modal.querySelector('#debt-amount').value = '100'
+        modal.querySelector('#save-debt-btn').click()
+        await flush()
+        expect(ds.addDebt).not.toHaveBeenCalled()
+        modal.querySelector('#debt-new-contact').value = ' 小華 '
+        modal.querySelector('#save-debt-btn').click()
+        await flush()
+        expect(ds.addContact).toHaveBeenCalledWith({ name: '小華' })
+        expect(ds.addDebt).toHaveBeenCalledWith(expect.objectContaining({ contactId: 77, amount: 100 }))
+        expect(await dm._findOrCreateContact('ABC', [{ id: 5, name: 'abc' }])).toBe(5)
     })
 })

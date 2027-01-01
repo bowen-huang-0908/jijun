@@ -12,25 +12,25 @@ export const debtsTour = {
         {
             target: '#summary-cards-container',
             title: '欠款與借貸總覽',
-            body: '頂部即時統整「應收（別人欠我）」與「應付（我欠別人）」的總額及淨額差，隨時掌握與他人的金流往來。',
+            body: '頂部顯示「別人欠我」與「我欠別人」的總額。',
             position: 'bottom',
         },
         {
             target: '#add-debt-btn',
             title: '獨立新增欠款',
-            body: '點擊「+」按鈕可直接建立一筆單純的借貸紀錄，填入聯絡人、金額、借貸方向與約定還款日期。',
+            body: '點擊「+」按鈕可直接建立一筆單純的借貸紀錄，填入對象、金額與日期；對方還不是聯絡人也能直接輸入名字。',
             position: 'top',
         },
         {
             target: '#show-summary-table-btn',
             title: '聯絡人欠款總表',
-            body: '點擊可展開所有聯絡人的欠款彙總表，集中檢視每位對象的累計應收與應付總額。',
+            body: '點擊可看每個人欠你或你欠他多少。',
             position: 'top',
         },
         {
             target: '#debt-list-container',
             title: '欠款列表與結清',
-            body: '下方列出所有借貸明細。每筆欠款均支援「部分還款」逐步沖銷餘額，或在全額清償後進行「一鍵結清」。',
+            body: '點「收款」或「還款」記下付款，預設全額，也能改成部分金額。點整列可看付款紀錄、編輯或刪除。',
             position: 'top',
         },
         {

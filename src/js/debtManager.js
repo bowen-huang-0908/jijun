@@ -11,6 +11,7 @@ import {
     roundMoney,
     getSafeIconClass,
     getSafeBgColorStyle,
+    closeModalWithAnimation,
 } from './utils.js'
 import { getCategoryById } from './categories.js'
 
@@ -76,60 +77,51 @@ export class DebtManager {
         const contacts = await this.dataService.getContacts()
 
         container.innerHTML = `
-      <div class="page active p-4 pb-24 md:pb-8 max-w-3xl mx-auto">
-        <!-- Header -->
+      <div class="page active ios-grouped-page debts-page px-4 py-4 pb-24 md:pb-8 max-w-3xl mx-auto">
         <div class="flex items-center justify-between mb-6">
-          <a href="#settings" class="text-wabi-text-secondary hover:text-wabi-primary">
-            <i class="fa-solid fa-chevron-left text-xl"></i>
-          </a>
-          <h1 class="text-xl font-bold text-wabi-primary">欠款管理</h1>
-          <button id="add-debt-btn" class="bg-wabi-primary text-wabi-surface rounded-full w-8 h-8 flex items-center justify-center">
-            <i class="fa-solid fa-plus"></i>
+          <a href="#settings" class="app-sheet__btn" aria-label="返回設定"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
+          <h1 class="app-sheet__title">欠款</h1>
+          <button type="button" id="add-debt-btn" class="app-sheet__btn" aria-label="新增欠款"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
+        </div>
+
+        <div id="summary-cards-container" class="ios-group debt-summary"></div>
+
+        <div class="ios-segmented w-full mt-5" role="group" aria-label="欠款狀態">
+          ${[
+              ['unsettled', '未結清'],
+              ['settled', '已結清'],
+              ['all', '全部'],
+          ]
+              .map(
+                  ([value, label]) =>
+                      `<button type="button" data-filter="${value}" class="debt-filter-btn ${this.currentFilter === value ? 'is-selected' : ''}" aria-pressed="${this.currentFilter === value}">${label}</button>`
+              )
+              .join('')}
+        </div>
+
+        <div class="ios-group app-sheet__fields debt-contact-filter mt-3 ${contacts.length === 0 ? 'hidden' : ''}">
+          <label class="ios-row">
+            <span>對象</span>
+            <select id="contact-filter-select" class="app-sheet__field">
+              <option value="">所有人</option>
+              ${contacts.map(c => `<option value="${c.id}" ${this.currentContactFilter === c.id ? 'selected' : ''}>${escapeHTML(c.name)}</option>`).join('')}
+            </select>
+          </label>
+        </div>
+
+        <div id="debt-list-container"></div>
+
+        <h2 class="ios-section-header debt-section-header">聯絡人</h2>
+        <div class="ios-group">
+          <button type="button" id="show-summary-table-btn" class="ios-row ios-settings-link debt-link-row">
+            <span>每個人的總計</span>
+            <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
           </button>
-        </div>
-
-        <!-- Summary Cards (dynamic) -->
-        <div id="summary-cards-container" class="grid grid-cols-2 gap-4 mb-4"></div>
-
-        <!-- Contact Summary Table Button -->
-        <div class="mb-4">
-          <button id="show-summary-table-btn" class="w-full flex items-center justify-between p-3 bg-wabi-surface rounded-lg border border-wabi-border hover:bg-wabi-bg">
-            <div class="flex items-center gap-2">
-              <i class="fa-solid fa-table-list text-wabi-primary"></i>
-              <span class="text-wabi-text-primary font-medium">聯絡人欠款總表</span>
-            </div>
-            <i class="fa-solid fa-chevron-right text-wabi-text-secondary"></i>
-          </button>
-        </div>
-
-        <!-- Filter Tabs -->
-        <div class="flex h-10 w-full items-center justify-center rounded-lg bg-wabi-bg border border-wabi-border p-1 mb-4">
-          <button data-filter="unsettled" class="debt-filter-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium ${this.currentFilter === 'unsettled' ? 'bg-wabi-surface text-wabi-primary shadow-sm' : 'text-wabi-text-secondary hover:text-wabi-text-primary'}">未結清</button>
-          <button data-filter="settled" class="debt-filter-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium ${this.currentFilter === 'settled' ? 'bg-wabi-surface text-wabi-primary shadow-sm' : 'text-wabi-text-secondary hover:text-wabi-text-primary'}">已結清</button>
-          <button data-filter="all" class="debt-filter-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium ${this.currentFilter === 'all' ? 'bg-wabi-surface text-wabi-primary shadow-sm' : 'text-wabi-text-secondary hover:text-wabi-text-primary'}">全部</button>
-        </div>
-
-        <!-- Contact Filter -->
-        <div class="mb-4">
-          <select id="contact-filter-select" class="w-full p-3 bg-wabi-surface rounded-lg border border-wabi-border text-wabi-text-primary">
-            <option value="">所有聯絡人</option>
-            ${contacts.map(c => `<option value="${c.id}" ${this.currentContactFilter === c.id ? 'selected' : ''}>${escapeHTML(c.name)}</option>`).join('')}
-          </select>
-        </div>
-
-        <!-- Contacts Link -->
-        <div class="mb-4">
-          <a href="#contacts" class="flex items-center justify-between p-3 bg-wabi-surface rounded-lg border border-wabi-border hover:bg-wabi-bg">
-            <div class="flex items-center gap-3">
-              <i class="fa-solid fa-address-book text-wabi-primary"></i>
-              <span class="text-wabi-text-primary">聯絡人管理</span>
-            </div>
-            <i class="fa-solid fa-chevron-right text-wabi-text-secondary"></i>
+          <a href="#contacts" class="ios-row ios-settings-link debt-link-row">
+            <span>管理聯絡人</span>
+            <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
           </a>
         </div>
-
-        <!-- Debt List -->
-        <div id="debt-list-container" class="space-y-3"></div>
       </div>
     `
 
@@ -265,30 +257,27 @@ export class DebtManager {
                     const share = shares[g.id]
                     return s + (share ? share.net : 0)
                 }, 0)
-                groupCardSubLabel = `未結清群組 (僅 ${escapeHTML(selectedContact || '此聯絡人')} 分擔)`
+                groupCardSubLabel = `未結清群組（${escapeHTML(selectedContact || '此聯絡人')}的部分）`
             }
             groupCardHtml = `
-        <div class="bg-emerald-500/10 rounded-xl p-4 text-center border border-emerald-500/20">
-          <p class="text-sm text-emerald-600 font-medium">${groupCardSubLabel}</p>
-          <p class="text-lg font-bold text-emerald-600">${unsettledGroups.length} 個</p>
-          <p class="text-xs text-emerald-600/70 mt-1">淨額 ${formatCurrency(groupNetAmount)}</p>
+        <div class="debt-summary__group ${unsettledGroups.length === 0 ? 'hidden' : ''}">
+          <span>${groupCardSubLabel} · ${unsettledGroups.length} 個</span>
+          <span class="ios-tabular">${formatCurrency(groupNetAmount)}</span>
         </div>
       `
         } catch (e) {
             console.warn('Failed to load group summary:', e)
         }
 
-        const safeSelectedContact = selectedContact
-            ? escapeHTML(selectedContact)
-            : ''
+        const who = selectedContact ? escapeHTML(selectedContact) : ''
         container.innerHTML = `
-      <div class="bg-wabi-income/10 rounded-xl p-4 text-center border border-wabi-income/20">
-        <p class="text-sm text-wabi-income font-medium">${safeSelectedContact ? '應收 ' + safeSelectedContact : '總應收 (待收)'}</p>
-        <p class="text-2xl font-bold text-wabi-income">${formatCurrency(totalReceivable)}</p>
+      <div class="debt-summary__cell">
+        <p class="debt-summary__label">${who ? `${who}欠我` : '別人欠我'}</p>
+        <p class="debt-summary__amount ios-tabular text-wabi-income">${formatCurrency(totalReceivable)}</p>
       </div>
-      <div class="bg-wabi-expense/10 rounded-xl p-4 text-center border border-wabi-expense/20">
-        <p class="text-sm text-wabi-expense font-medium">${safeSelectedContact ? '應付 ' + safeSelectedContact : '總應付 (待付)'}</p>
-        <p class="text-2xl font-bold text-wabi-expense">${formatCurrency(totalPayable)}</p>
+      <div class="debt-summary__cell">
+        <p class="debt-summary__label">${who ? `我欠${who}` : '我欠別人'}</p>
+        <p class="debt-summary__amount ios-tabular text-wabi-expense">${formatCurrency(totalPayable)}</p>
       </div>
       ${groupCardHtml}
     `
@@ -347,91 +336,126 @@ export class DebtManager {
 
         const rows = contacts
             .map(contact => {
-                const summary = contactSummary[contact.id] || {
-                    receivable: 0,
-                    payable: 0,
-                }
+                const summary = contactSummary[contact.id]
+                if (!summary || (!summary.receivable && !summary.payable))
+                    return ''
                 const net = summary.receivable - summary.payable
-                if (summary.receivable === 0 && summary.payable === 0) return ''
-
+                const parts = []
+                if (summary.receivable > 0)
+                    parts.push(`欠我 ${formatCurrency(summary.receivable)}`)
+                if (summary.payable > 0)
+                    parts.push(`我欠 ${formatCurrency(summary.payable)}`)
                 return `
-        <tr class="border-b border-wabi-border last:border-b-0 hover:bg-wabi-bg cursor-pointer" data-contact-id="${contact.id}">
-          <td class="px-4 py-3 text-sm text-wabi-text-primary font-medium">${escapeHTML(contact.name)}</td>
-          <td class="px-4 py-3 text-sm text-wabi-income text-right">${summary.receivable > 0 ? formatCurrency(summary.receivable) : '-'}</td>
-          <td class="px-4 py-3 text-sm text-wabi-expense text-right">${summary.payable > 0 ? formatCurrency(summary.payable) : '-'}</td>
-          <td class="px-4 py-3 text-sm font-bold text-right ${net > 0 ? 'text-wabi-income' : net < 0 ? 'text-wabi-expense' : 'text-wabi-text-secondary'}">${net > 0 ? '+' : ''}${formatCurrency(net)}</td>
-        </tr>
-      `
+        <button type="button" class="ios-row ios-settings-link" data-contact-id="${contact.id}">
+          <span class="app-sheet__label">
+            <span class="debt-row__name truncate">${escapeHTML(contact.name)}</span>
+            <span class="debt-row__sub">${parts.join(' · ')}</span>
+          </span>
+          <span class="debt-row__right">
+            <span class="ios-tabular ${net > 0 ? 'text-wabi-income' : net < 0 ? 'text-wabi-expense' : ''}">${formatCurrency(Math.abs(net))}</span>
+            <span class="debt-row__sub">${net > 0 ? '還欠我' : net < 0 ? '我還欠' : '互相抵銷'}</span>
+          </span>
+        </button>`
             })
             .filter(Boolean)
             .join('')
 
-        const tableContent = !rows
-            ? `<p class="p-8 text-center text-wabi-text-secondary">目前沒有未結清的欠款</p>`
-            : `
-        <table class="w-full text-left">
-          <thead class="bg-gray-100">
-            <tr>
-              <th class="px-4 py-2 text-xs text-wabi-text-secondary font-medium">聯絡人</th>
-              <th class="px-4 py-2 text-xs text-wabi-text-secondary font-medium text-right">應收</th>
-              <th class="px-4 py-2 text-xs text-wabi-text-secondary font-medium text-right">應付</th>
-              <th class="px-4 py-2 text-xs text-wabi-text-secondary font-medium text-right">淨額</th>
-            </tr>
-          </thead>
-          <tbody>
-            ${rows}
-          </tbody>
-        </table>
-      `
-
-        const modal = document.createElement('div')
-        modal.id = 'contact-summary-modal'
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-lg w-full max-h-[80vh] flex flex-col">
-        <div class="flex items-center justify-between p-4 border-b border-wabi-border">
-          <h3 class="text-lg font-semibold text-wabi-primary">
-            <i class="fa-solid fa-table-list mr-2"></i>聯絡人欠款總表
-          </h3>
-          <button id="close-summary-modal" class="text-wabi-text-secondary hover:text-wabi-primary">
-            <i class="fa-solid fa-times text-xl"></i>
-          </button>
-        </div>
-        <div class="flex-1 overflow-y-auto">
-          ${tableContent}
-        </div>
-        <div class="p-3 border-t border-wabi-border text-center text-xs text-wabi-text-secondary">
-          點擊任一行可篩選該聯絡人的欠款
-        </div>
-      </div>
-    `
-
-        document.body.appendChild(modal)
-
-        // Close button
-        modal
-            .querySelector('#close-summary-modal')
-            .addEventListener('click', () => modal.remove())
-        modal.addEventListener('click', e => {
-            if (e.target === modal) modal.remove()
+        const { modal, close } = this._openSheet({
+            id: 'contact-summary-modal',
+            title: '每個人的總計',
+            cancelId: 'close-summary-modal',
+            body: rows
+                ? `<div class="ios-group debt-plain-rows">${rows}</div><p class="app-sheet__footnote">點一個人，只看他的欠款。</p>`
+                : '<div class="ios-group"><p class="app-sheet__empty">目前沒有未結清的欠款</p></div>',
         })
 
-        // Click on row to filter by contact
-        modal.querySelectorAll('tr[data-contact-id]').forEach(row => {
-            row.addEventListener('click', () => {
-                const contactId = parseInt(row.dataset.contactId)
-                this.currentContactFilter = contactId
+        modal.querySelectorAll('[data-contact-id]').forEach(row => {
+            row.addEventListener('click', async () => {
+                this.currentContactFilter = parseInt(row.dataset.contactId, 10)
                 this.currentPage = 1
                 const select = this.container.querySelector(
                     '#contact-filter-select'
                 )
-                if (select) select.value = contactId
-                this.updateSummaryCards()
-                this.loadDebtList()
-                modal.remove()
+                if (select) select.value = this.currentContactFilter
+                close()
+                await this._refreshSummaryAndList()
             })
         })
+    }
+
+    /** 底部面板外框：左上 ✕、右上 ✓（有 confirmId 時），點背景關閉 */
+    _openSheet({
+        id = '',
+        title,
+        body,
+        cancelId,
+        confirmId = '',
+        confirmIcon = 'fa-check',
+        confirmLabel = '儲存',
+        zClass = 'z-50',
+        onClose = null,
+    }) {
+        const modal = document.createElement('div')
+        if (id) modal.id = id
+        modal.className = `app-sheet fixed inset-0 bg-black/40 ${zClass} flex items-end justify-center animate-fade-in`
+        modal.innerHTML = `
+      <div class="app-sheet__panel animate-slide-up" role="dialog" aria-modal="true" aria-label="${escapeHTML(title)}">
+        <div class="app-sheet__header">
+          <button type="button" id="${cancelId}" class="app-sheet__btn" aria-label="關閉"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
+          <h3 class="app-sheet__title truncate">${escapeHTML(title)}</h3>
+          ${
+              confirmId
+                  ? `<button type="button" id="${confirmId}" class="app-sheet__btn app-sheet__btn--primary" aria-label="${escapeHTML(confirmLabel)}"><i class="fa-solid ${confirmIcon}" aria-hidden="true"></i></button>`
+                  : '<span class="app-sheet__btn-spacer"></span>'
+          }
+        </div>
+        <div class="app-sheet__body">${body}</div>
+      </div>`
+        document.body.appendChild(modal)
+        const close = () => {
+            if (modal._isClosing) return
+            onClose?.()
+            closeModalWithAnimation(modal)
+        }
+        modal.querySelector(`#${cancelId}`).addEventListener('click', close)
+        modal.addEventListener('click', e => {
+            if (e.target === modal) close()
+        })
+        return { modal, close }
+    }
+
+    /** 多帳戶模式才顯示的帳戶列；其餘情況回傳空字串 */
+    async _accountRow(selectId, label, preferredId = null) {
+        const setting = await this.dataService.getSetting(
+            'advancedAccountModeEnabled'
+        )
+        if (!setting?.value) return ''
+        const accounts = await this.dataService.getAccounts()
+        // 還款無法入信用卡帳戶：信用卡會轉導至自動扣繳帳戶／現金
+        const defaultId =
+            (await this.dataService.resolveDefaultSettleAccountId(
+                preferredId
+            )) || accounts[0]?.id
+        return `
+          <label class="ios-row">
+            <span>${label}</span>
+            <select id="${selectId}" class="app-sheet__field">
+              ${accounts.map(acc => `<option value="${acc.id}" ${acc.id === defaultId ? 'selected' : ''}>${escapeHTML(acc.name)}</option>`).join('')}
+            </select>
+          </label>`
+    }
+
+    /** 執行確認動作：期間鎖住按鈕防止重複送出，失敗時解鎖並提示 */
+    async _runConfirm(btn, action, errorMessage) {
+        if (btn.disabled) return
+        btn.disabled = true
+        try {
+            await action()
+        } catch (e) {
+            console.error(errorMessage, e)
+            showToast(`${errorMessage}，請稍後再試`, 'error')
+            btn.disabled = false
+        }
     }
 
     setupEventListeners() {
@@ -452,24 +476,14 @@ export class DebtManager {
         // Filter buttons
         this.container.querySelectorAll('.debt-filter-btn').forEach(btn => {
             btn.addEventListener('click', async e => {
-                this.currentFilter = e.target.dataset.filter
-                // Update UI
+                this.currentFilter = e.currentTarget.dataset.filter
                 this.container
                     .querySelectorAll('.debt-filter-btn')
                     .forEach(b => {
-                        b.classList.remove(
-                            'bg-wabi-surface',
-                            'text-wabi-primary',
-                            'shadow-sm'
-                        )
-                        b.classList.add('text-wabi-text-secondary')
+                        const selected = b === e.currentTarget
+                        b.classList.toggle('is-selected', selected)
+                        b.setAttribute('aria-pressed', String(selected))
                     })
-                e.target.classList.add(
-                    'bg-wabi-surface',
-                    'text-wabi-primary',
-                    'shadow-sm'
-                )
-                e.target.classList.remove('text-wabi-text-secondary')
                 this.currentPage = 1 // Reset to first page when filter changes
                 await this.loadDebtList()
             })
@@ -638,265 +652,52 @@ export class DebtManager {
         const pageGroups = items.filter(i => i._isGroup)
 
         if (totalItems === 0) {
-            listContainer.innerHTML = `
-        <div class="text-center py-8 text-wabi-text-secondary">
-          <i class="fa-solid fa-receipt text-4xl mb-3"></i>
-          <p>目前沒有${this.currentFilter === 'unsettled' ? '未結清的' : this.currentFilter === 'settled' ? '已結清的' : ''}欠款記錄</p>
-        </div>
-      `
+            const emptyText = {
+                unsettled: '目前沒有未結清的欠款',
+                settled: '目前沒有已結清的欠款',
+            }
+            listContainer.innerHTML = `<div class="ios-group debt-empty"><p class="app-sheet__empty">${emptyText[this.currentFilter] || '目前沒有欠款'}</p></div>`
             return
         }
 
-        // Render debts
-        // 註：此 html 初值為死計算（L782 html = fullHtml 覆寫後才使用），
-        // 保留現況不重構（刪計算屬 90 行重構，另行排程），ESLint warn 留檔
-        // eslint-disable-next-line no-useless-assignment
-        let html = debts
-            .map(debt => {
-                const contact = contacts.find(c => c.id === debt.contactId)
-                const contactName = contact?.name || '未知聯絡人'
-                const isReceivable = debt.type === 'receivable'
-                // Use remainingAmount for display, fallback for backward compatibility
-                const remainingAmount =
-                    debt.remainingAmount ??
-                    debt.originalAmount ??
-                    debt.amount ??
-                    0
-                const originalAmount =
-                    debt.originalAmount ?? debt.amount ?? remainingAmount
-                const paidAmount = originalAmount - remainingAmount
-                const progressPercent =
-                    originalAmount > 0
-                        ? ((paidAmount / originalAmount) * 100).toFixed(0)
-                        : 0
-                const hasPartialPayments = paidAmount > 0 && remainingAmount > 0
-                const hasPaymentHistory =
-                    (debt.payments && debt.payments.length > 0) ||
-                    (Number(debt.initialPaidAmount) || 0) > 0
-                const isHighlighted = this.highlightDebtId === debt.id
-
-                return `
-        <div id="debt-item-${debt.id}" class="bg-wabi-surface rounded-lg border ${isHighlighted ? 'border-wabi-primary ring-2 ring-wabi-primary/20' : 'border-wabi-border'} p-4 ${debt.settled ? 'opacity-60' : ''}" data-debt-id="${debt.id}">
-          <div class="flex items-start justify-between">
-            <div class="flex items-center gap-3">
-              <div class="contact-avatar flex items-center justify-center rounded-full ${isReceivable ? 'bg-wabi-income/20 text-wabi-income ring-2 ring-wabi-income' : 'bg-wabi-expense/20 text-wabi-expense ring-2 ring-wabi-expense'} size-10 overflow-hidden" data-avatar-id="${contact?.avatarFileId || ''}">
-                <i class="fa-solid fa-user"></i>
-              </div>
-              <div>
-                <p class="font-medium text-wabi-text-primary">${escapeHTML(contactName)}</p>
-                <p class="text-sm text-wabi-text-secondary">${isReceivable ? '應收' : '應付'}</p>
-              </div>
-            </div>
-            <div class="text-right">
-              <p class="font-bold ${isReceivable ? 'text-wabi-income' : 'text-wabi-expense'}">${isReceivable ? '+' : '-'}${formatCurrency(remainingAmount)}</p>
-              ${hasPartialPayments ? `<p class="text-xs text-wabi-text-secondary line-through">${formatCurrency(originalAmount)}</p>` : ''}
-              <p class="text-xs text-wabi-text-secondary">${escapeHTML(formatDate(debt.date, 'short'))}</p>
-            </div>
-          </div>
-          ${debt.description ? `<p class="text-sm text-wabi-text-secondary mt-2 pl-13">${escapeHTML(debt.description)}</p>` : ''}
-          ${
-              hasPartialPayments
-                  ? `
-            <div class="mt-2">
-              <div class="flex justify-between text-xs text-wabi-text-secondary mb-1">
-                <span>已${isReceivable ? '收款' : '還款'} ${formatCurrency(paidAmount)}</span>
-                <span>${progressPercent}%</span>
-              </div>
-              <div class="w-full bg-wabi-bg rounded-full h-1.5">
-                <div class="${isReceivable ? 'bg-wabi-income' : 'bg-wabi-expense'} h-1.5 rounded-full" style="width: ${progressPercent}%"></div>
-              </div>
-            </div>
-          `
-                  : ''
-          }
-          ${
-              hasPaymentHistory
-                  ? `
-            <button class="view-history-btn w-full mt-2 py-1 text-xs text-wabi-primary border border-wabi-primary/30 rounded bg-wabi-primary/5" data-id="${debt.id}">
-              <i class="fa-solid fa-clock-rotate-left mr-1"></i>查看還款歷程 (${(debt.payments?.length || 0) + (Number(debt.initialPaidAmount) > 0 ? 1 : 0)} 筆)
-            </button>
-          `
-                  : ''
-          }
-          ${
-              !debt.settled
-                  ? `
-            <div class="flex gap-2 mt-3 pt-3 border-t border-wabi-border">
-              <button class="settle-debt-btn flex-1 py-2 text-sm font-medium text-wabi-surface bg-wabi-primary rounded-lg" data-id="${debt.id}">
-                ${isReceivable ? '全額收款' : '全額還款'}
-              </button>
-              <button class="partial-payment-btn px-4 py-2 text-sm font-medium text-wabi-primary border border-wabi-primary rounded-lg" data-id="${debt.id}">
-                部分
-              </button>
-              <button class="edit-debt-btn px-4 py-2 text-sm font-medium text-wabi-primary border border-wabi-primary rounded-lg" data-id="${debt.id}">
-                <i class="fa-solid fa-pen"></i>
-              </button>
-              <button class="remind-debt-btn px-4 py-2 text-sm font-medium text-wabi-primary border border-wabi-primary rounded-lg" data-id="${debt.id}">
-                <i class="fa-solid fa-paper-plane"></i>
-              </button>
-              <button class="delete-debt-btn px-4 py-2 text-sm font-medium text-wabi-expense border border-wabi-expense rounded-lg" data-id="${debt.id}">
-                <i class="fa-solid fa-trash"></i>
-              </button>
-            </div>
-          `
-                  : `
-            <div class="flex items-center justify-between mt-3 pt-3 border-t border-wabi-border">
-              <div class="flex items-center gap-2 text-sm text-wabi-text-secondary">
-                <i class="fa-solid fa-check-circle text-wabi-income"></i>
-                <span>已於 ${formatDate(formatDateToString(new Date(debt.settledAt)), 'short')} 結清</span>
-              </div>
-              <div class="flex gap-2">
-                <button class="edit-debt-btn px-3 py-1 text-xs font-medium text-wabi-primary border border-wabi-primary rounded-lg" data-id="${debt.id}">
-                  編輯
-                </button>
-                <button class="delete-debt-btn px-3 py-1 text-xs font-medium text-wabi-expense border border-wabi-expense rounded-lg" data-id="${debt.id}">
-                  刪除
-                </button>
-              </div>
-            </div>
-          `
-          }
-        </div>
-      `
-            })
-            .join('')
-
-        // Render group cards (inserted at their sorted positions)
-        // Rebuild the full sorted HTML by interleaving debts and groups
-        const debtHtmlMap = {}
-        // Re-render debts individually for interleaving
-        debts.forEach(debt => {
+        const debtRowHtml = debt => {
             const contact = contacts.find(c => c.id === debt.contactId)
             const contactName = contact?.name || '未知聯絡人'
             const isReceivable = debt.type === 'receivable'
-            const remainingAmount =
-                debt.remainingAmount ?? debt.originalAmount ?? debt.amount ?? 0
-            const originalAmount =
-                debt.originalAmount ?? debt.amount ?? remainingAmount
-            const paidAmount = originalAmount - remainingAmount
-            const progressPercent =
-                originalAmount > 0
-                    ? ((paidAmount / originalAmount) * 100).toFixed(0)
-                    : 0
-            const hasPartialPayments = paidAmount > 0 && remainingAmount > 0
-            const hasPaymentHistory =
-                (debt.payments && debt.payments.length > 0) ||
-                (Number(debt.initialPaidAmount) || 0) > 0
+            const { remaining, original, paid, percent } =
+                this._debtProgress(debt)
+            const hasPartialPayments = paid > 0 && remaining > 0
             const isHighlighted = this.highlightDebtId === debt.id
 
             const record = debt.recordId ? recordsMap.get(debt.recordId) : null
-            const catId = record?.category || debt.category || debt.description
-            const recType =
-                record?.type ||
-                (debt.type === 'receivable' ? 'expense' : 'income')
-            const categoryObj = catId
-                ? getCategoryById(recType, catId) ||
-                  getCategoryById(
-                      recType === 'expense' ? 'income' : 'expense',
-                      catId
-                  )
-                : null
-            const hasCustomDescription =
-                debt.description &&
-                debt.description !== catId &&
-                (!categoryObj || debt.description !== categoryObj.id)
+            const sub = [
+                this._debtLabel(debt, record),
+                formatDate(debt.date, 'short'),
+            ].filter(Boolean)
 
-            debtHtmlMap[debt.id] = `
-        <div id="debt-item-${debt.id}" class="bg-wabi-surface rounded-lg border ${isHighlighted ? 'border-wabi-primary ring-2 ring-wabi-primary/20' : 'border-wabi-border'} p-4 ${debt.settled ? 'opacity-60' : ''}" data-debt-id="${debt.id}">
-          <div class="flex items-start justify-between">
-            <div class="flex items-center gap-3">
-              <div class="contact-avatar flex items-center justify-center rounded-full ${isReceivable ? 'bg-wabi-income/20 text-wabi-income ring-2 ring-wabi-income' : 'bg-wabi-expense/20 text-wabi-expense ring-2 ring-wabi-expense'} size-10 overflow-hidden" data-avatar-id="${contact?.avatarFileId || ''}">
-                <i class="fa-solid fa-user"></i>
-              </div>
-              <div>
-                <p class="font-medium text-wabi-text-primary">${escapeHTML(contactName)}</p>
-                <div class="flex items-center gap-2 mt-0.5">
-                  <p class="text-sm text-wabi-text-secondary">${isReceivable ? '應收' : '應付'}</p>
-                  ${
-                      categoryObj
-                          ? `
-                    <span class="inline-flex items-center gap-1 text-[11px] px-2 py-0.5 rounded-full bg-wabi-bg border border-wabi-border text-wabi-text-primary font-medium">
-                      <i class="${getSafeIconClass(categoryObj.icon, 'fa-solid fa-question')} text-[10px]"></i>
-                      <span>${escapeHTML(categoryObj.name)}</span>
-                    </span>
-                  `
-                          : ''
-                  }
-                </div>
-              </div>
-            </div>
-            <div class="text-right">
-              <p class="font-bold ${isReceivable ? 'text-wabi-income' : 'text-wabi-expense'}">${isReceivable ? '+' : '-'}${formatCurrency(remainingAmount)}</p>
-              ${hasPartialPayments ? `<p class="text-xs text-wabi-text-secondary line-through">${formatCurrency(originalAmount)}</p>` : ''}
-              <p class="text-xs text-wabi-text-secondary">${escapeHTML(formatDate(debt.date, 'short'))}</p>
-            </div>
-          </div>
-          ${hasCustomDescription ? `<p class="text-sm text-wabi-text-secondary mt-2 pl-13">${escapeHTML(debt.description)}</p>` : ''}
-          ${
-              hasPartialPayments
-                  ? `
-            <div class="mt-2">
-              <div class="flex justify-between text-xs text-wabi-text-secondary mb-1">
-                <span>已${isReceivable ? '收款' : '還款'} ${formatCurrency(paidAmount)}</span>
-                <span>${progressPercent}%</span>
-              </div>
-              <div class="w-full bg-wabi-bg rounded-full h-1.5">
-                <div class="${isReceivable ? 'bg-wabi-income' : 'bg-wabi-expense'} h-1.5 rounded-full" style="width: ${progressPercent}%"></div>
-              </div>
-            </div>
-          `
-                  : ''
-          }
-          ${
-              hasPaymentHistory
-                  ? `
-            <button class="view-history-btn w-full mt-2 py-1 text-xs text-wabi-primary border border-wabi-primary/30 rounded bg-wabi-primary/5" data-id="${debt.id}">
-              <i class="fa-solid fa-clock-rotate-left mr-1"></i>查看還款歷程 (${(debt.payments?.length || 0) + (Number(debt.initialPaidAmount) > 0 ? 1 : 0)} 筆)
-            </button>
-          `
-                  : ''
-          }
-          ${
-              !debt.settled
-                  ? `
-            <div class="flex gap-2 mt-3 pt-3 border-t border-wabi-border">
-              <button class="settle-debt-btn flex-1 py-2 text-sm font-medium text-wabi-surface bg-wabi-primary rounded-lg" data-id="${debt.id}">
-                ${isReceivable ? '全額收款' : '全額還款'}
-              </button>
-              <button class="partial-payment-btn px-4 py-2 text-sm font-medium text-wabi-primary border border-wabi-primary rounded-lg" data-id="${debt.id}">
-                部分
-              </button>
-              <button class="edit-debt-btn px-4 py-2 text-sm font-medium text-wabi-primary border border-wabi-primary rounded-lg" data-id="${debt.id}">
-                <i class="fa-solid fa-pen"></i>
-              </button>
-              <button class="remind-debt-btn px-4 py-2 text-sm font-medium text-wabi-primary border border-wabi-primary rounded-lg" data-id="${debt.id}">
-                <i class="fa-solid fa-paper-plane"></i>
-              </button>
-              <button class="delete-debt-btn px-4 py-2 text-sm font-medium text-wabi-expense border border-wabi-expense rounded-lg" data-id="${debt.id}">
-                <i class="fa-solid fa-trash"></i>
-              </button>
-            </div>
-          `
-                  : `
-            <div class="flex items-center justify-between mt-3 pt-3 border-t border-wabi-border">
-              <div class="flex items-center gap-2 text-sm text-wabi-text-secondary">
-                <i class="fa-solid fa-check-circle text-wabi-income"></i>
-                <span>已於 ${formatDate(formatDateToString(new Date(debt.settledAt)), 'short')} 結清</span>
-              </div>
-              <div class="flex gap-2">
-                <button class="edit-debt-btn px-3 py-1 text-xs font-medium text-wabi-primary border border-wabi-primary rounded-lg" data-id="${debt.id}">
-                  編輯
-                </button>
-                <button class="delete-debt-btn px-3 py-1 text-xs font-medium text-wabi-expense border border-wabi-expense rounded-lg" data-id="${debt.id}">
-                  刪除
-                </button>
-              </div>
-            </div>
-          `
-          }
-        </div>
-      `
-        })
+            return `
+        <div id="debt-item-${debt.id}" class="ios-row ios-settings-link debt-row ${isHighlighted ? 'is-highlighted' : ''}" data-debt-id="${debt.id}" role="button" tabindex="0">
+          <span class="contact-avatar debt-avatar" data-avatar-id="${contact?.avatarFileId || ''}">${escapeHTML([...contactName][0] || '?')}</span>
+          <span class="app-sheet__label">
+            <span class="debt-row__name truncate">${escapeHTML(contactName)}</span>
+            <span class="debt-row__sub truncate">${escapeHTML(sub.join(' · '))}</span>
+            ${
+                hasPartialPayments
+                    ? `<span class="debt-progress" aria-hidden="true"><span class="${isReceivable ? 'bg-wabi-income' : 'bg-wabi-expense'}" style="width: ${percent}%"></span></span>
+            <span class="debt-row__sub">已${isReceivable ? '收款' : '還款'} ${percent}%</span>`
+                    : ''
+            }
+          </span>
+          <span class="debt-row__right">
+            ${
+                debt.settled
+                    ? `<span class="ios-tabular debt-row__settled">${formatCurrency(original)}</span><span class="debt-row__sub">已結清</span>`
+                    : `<span class="ios-tabular ${isReceivable ? 'text-wabi-income' : 'text-wabi-expense'}">${formatCurrency(remaining)}</span>
+            <button type="button" class="pay-debt-btn debt-pay-btn" data-id="${debt.id}">${isReceivable ? '收款' : '還款'}</button>`
+            }
+          </span>
+        </div>`
+        }
 
         // Build group card HTML
         // 聯絡人篩選時的群組分擔金額（debt.contactId 歸屬 + record 路徑），無篩選時為空
@@ -910,19 +711,19 @@ export class DebtManager {
         const groupCardHtml = group => {
             // 有聯絡人篩選時：群組卡片只顯示該聯絡人的分擔金額（debt.contactId 歸屬）
             let displayNet = group.netAmount
-            let displayNote = `支 ${formatCurrency(group.totalExpense)} ｜ 收 ${formatCurrency(group.totalIncome)}`
+            let displayNote = `支出 ${formatCurrency(group.totalExpense)} · 收入 ${formatCurrency(group.totalIncome)}`
             if (this.currentContactFilter) {
                 const share = contactGroupShares[group.id]
                 if (share) {
                     displayNet = share.net
                     const parts = []
                     if (share.receivable > 0)
-                        parts.push(`應收 ${formatCurrency(share.receivable)}`)
+                        parts.push(`欠我 ${formatCurrency(share.receivable)}`)
                     if (share.payable > 0)
-                        parts.push(`應付 ${formatCurrency(share.payable)}`)
+                        parts.push(`我欠 ${formatCurrency(share.payable)}`)
                     displayNote =
                         parts.length > 0
-                            ? `${parts.join(' ｜ ')} (此聯絡人分擔)`
+                            ? `${parts.join(' · ')}（此聯絡人分擔）`
                             : '此聯絡人在此群組無欠款'
                 } else {
                     // 該聯絡人在此群組無未結清分擔（已結清、或僅掛在 record 上）：
@@ -939,88 +740,46 @@ export class DebtManager {
                       : 'text-wabi-text-secondary'
             const isGroupHighlighted = this.highlightGroupId === group.id
             return `
-        <div class="group-card bg-wabi-surface rounded-lg border p-4 ${group.settled ? 'opacity-60' : ''} ${isGroupHighlighted ? 'border-emerald-600 ring-2 ring-emerald-600/20' : 'border-emerald-500/30'}" data-group-id="${group.id}">
-          <div class="flex items-start justify-between gap-3">
-            <div class="flex items-center gap-3 min-w-0 flex-1">
-              <div class="flex items-center justify-center rounded-full bg-emerald-500/20 text-emerald-600 ring-2 ring-emerald-500 size-10 shrink-0">
-                <i class="fa-solid fa-layer-group"></i>
-              </div>
-              <div class="min-w-0 flex-1">
-                <div class="flex items-center gap-2 min-w-0">
-                  <p class="font-medium text-wabi-text-primary truncate">${escapeHTML(group.name)}</p>
-                  <span class="text-xs text-emerald-600 bg-emerald-500/10 px-1.5 py-0.5 rounded whitespace-nowrap shrink-0">群組</span>
-                </div>
-                <p class="text-sm text-wabi-text-secondary mt-0.5 truncate">${group.recordCount}筆明細 · ${formatDate(group.dateFrom, 'short')} ~ ${formatDate(group.dateTo, 'short')}</p>
-              </div>
-            </div>
-            <div class="text-right shrink-0">
-              <p class="font-bold ${netClass}">${displayNet > 0 ? '+' : displayNet < 0 ? '-' : ''}${formatCurrency(Math.abs(displayNet))}</p>
-              <p class="text-xs text-wabi-text-secondary">${displayNote}</p>
-            </div>
-          </div>
-          ${
-              !group.settled
-                  ? `
-            <div class="flex gap-2 mt-3 pt-3 border-t border-wabi-border">
-              <button class="settle-group-btn flex-1 py-2 text-sm font-medium text-wabi-surface bg-emerald-600 rounded-lg" data-id="${group.id}">
-                一鍵結清
-              </button>
-              <button class="partial-settle-group-btn px-4 py-2 text-sm font-medium text-emerald-600 border border-emerald-600 rounded-lg" data-id="${group.id}">
-                ${group.netAmount > 0 ? '部分收款' : group.netAmount < 0 ? '部分付款' : '部分結清'}
-              </button>
-              <button class="view-group-records-btn px-4 py-2 text-sm font-medium text-wabi-primary border border-wabi-primary rounded-lg" data-id="${group.id}">
-                查看明細
-              </button>
-            </div>
-          `
-                  : `
-            <div class="flex items-center gap-2 mt-3 pt-3 border-t border-wabi-border text-sm text-wabi-text-secondary">
-              <i class="fa-solid fa-check-circle text-wabi-income"></i>
-              <span>已於 ${group.settledAt ? formatDate(new Date(group.settledAt), 'short') : '未知'} 結清</span>
-            </div>
-          `
-          }
-        </div>
-      `
+        <div class="group-card ios-row ios-settings-link debt-row ${isGroupHighlighted ? 'is-highlighted' : ''}" data-group-id="${group.id}" role="button" tabindex="0">
+          <span class="debt-avatar"><i class="fa-solid fa-layer-group" aria-hidden="true"></i></span>
+          <span class="app-sheet__label">
+            <span class="debt-row__name truncate">${escapeHTML(group.name)}</span>
+            <span class="debt-row__sub">${group.recordCount} 筆 · ${escapeHTML(formatDate(group.dateTo, 'short'))}</span>
+            <span class="debt-row__sub">${displayNote}</span>
+          </span>
+          <span class="debt-row__right">
+            <span class="ios-tabular ${netClass}">${formatCurrency(Math.abs(displayNet))}</span>
+            ${
+                group.settled
+                    ? '<span class="debt-row__sub">已結清</span>'
+                    : `<button type="button" class="pay-group-btn debt-pay-btn" data-id="${group.id}">${group.netAmount > 0 ? '收款' : group.netAmount < 0 ? '還款' : '結清'}</button>`
+            }
+          </span>
+        </div>`
         }
 
-        // Interleave debts and groups by sorted order
-        const debtHtmlList = []
-        const groupHtmlList = []
-        debts.forEach(d => debtHtmlList.push({ ...d, _sortDate: d.date }))
-        pageGroups.forEach(g =>
-            groupHtmlList.push({ ...g, _sortDate: g.dateTo })
-        )
-        const merged = [...debtHtmlList, ...groupHtmlList].sort(
-            (a, b) => new Date(b._sortDate) - new Date(a._sortDate)
-        )
+        const section = (title, rows) =>
+            rows.length
+                ? `<h2 class="ios-section-header debt-section-header">${title}</h2><div class="ios-group">${rows.join('')}</div>`
+                : ''
+        let html =
+            section(
+                '別人欠我',
+                debts.filter(d => d.type === 'receivable').map(debtRowHtml)
+            ) +
+            section(
+                '我欠別人',
+                debts.filter(d => d.type !== 'receivable').map(debtRowHtml)
+            ) +
+            section('群組', pageGroups.map(groupCardHtml))
 
-        const fullHtml = merged
-            .map(item => {
-                if (item._isGroup) {
-                    return groupCardHtml(item)
-                } else {
-                    return debtHtmlMap[item.id] || ''
-                }
-            })
-            .join('')
-
-        // Use fullHtml instead of html
-        html = fullHtml
-
-        // Add pagination controls
         if (totalPages > 1) {
             html += `
-        <div class="flex items-center justify-center gap-4 mt-4 py-3">
-          <button id="prev-page-btn" class="px-4 py-2 text-sm font-medium rounded-lg ${this.currentPage === 1 ? 'bg-wabi-bg text-wabi-text-secondary cursor-not-allowed' : 'bg-wabi-primary text-wabi-surface'}" ${this.currentPage === 1 ? 'disabled' : ''}>
-            <i class="fa-solid fa-chevron-left mr-1"></i>上一頁
-          </button>
-          <span class="text-sm text-wabi-text-secondary">${this.currentPage} / ${totalPages}</span>
-          <button id="next-page-btn" class="px-4 py-2 text-sm font-medium rounded-lg ${this.currentPage === totalPages ? 'bg-wabi-bg text-wabi-text-secondary cursor-not-allowed' : 'bg-wabi-primary text-wabi-surface'}" ${this.currentPage === totalPages ? 'disabled' : ''}>
-            下一頁<i class="fa-solid fa-chevron-right ml-1"></i>
-          </button>
-        </div>
-      `
+        <div class="debt-pagination">
+          <button type="button" id="prev-page-btn" class="app-sheet__btn" aria-label="上一頁" ${this.currentPage === 1 ? 'disabled' : ''}><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></button>
+          <span>${this.currentPage} / ${totalPages}</span>
+          <button type="button" id="next-page-btn" class="app-sheet__btn" aria-label="下一頁" ${this.currentPage === totalPages ? 'disabled' : ''}><i class="fa-solid fa-chevron-right" aria-hidden="true"></i></button>
+        </div>`
         }
 
         listContainer.innerHTML = html
@@ -1028,173 +787,36 @@ export class DebtManager {
         // 非同步載入聯絡人頭像
         this.loadContactAvatars()
 
-        // Bind settle buttons
-        listContainer.querySelectorAll('.settle-debt-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                if (btn.disabled) return
-                btn.disabled = true
-                try {
-                    const debtId = parseInt(btn.dataset.id, 10)
-                    const debt = await this.dataService.getDebt(debtId)
-                    if (!debt) return
-
-                    const advancedModeSetting =
-                        await this.dataService.getSetting(
-                            'advancedAccountModeEnabled'
-                        )
-                    const isAdvancedMode = !!advancedModeSetting?.value
-
-                    let hasAssociatedAccount = false
-                    if (debt.recordId) {
-                        const mainRecord = await this.dataService.getRecord(
-                            debt.recordId
-                        )
-                        if (mainRecord && mainRecord.accountId) {
-                            hasAssociatedAccount = true
-                        }
-                    }
-
-                    if (isAdvancedMode && !hasAssociatedAccount) {
-                        // Guide user to select account
-                        await this.showSettleDebtModal(debtId)
-                    } else {
-                        // Standard confirmation
-                        if (
-                            await customConfirm(
-                                '確定要標記此欠款為全額結清嗎？系統將自動產生對應的收支記錄。'
-                            )
-                        ) {
-                            await this.dataService.settleDebt(debtId)
-                            showToast('已結清欠款並產生記帳紀錄', 'success')
-                            await this.updateSummaryCards()
-                            await this.loadDebtList()
-                        }
-                    }
-                } catch (e) {
-                    console.error('Failed to settle debt:', e)
-                    showToast('結清欠款失敗，請稍後再試', 'error')
-                } finally {
-                    btn.disabled = false
-                }
-            })
-        })
-
-        // Bind partial payment buttons
-        listContainer.querySelectorAll('.partial-payment-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const debtId = parseInt(btn.dataset.id, 10)
-                await this.showPartialPaymentModal(debtId)
-            })
-        })
-
-        // Bind remind buttons
-        listContainer.querySelectorAll('.remind-debt-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const debtId = parseInt(btn.dataset.id, 10)
-                await this.showReminderModal(debtId)
-            })
-        })
-
-        // Bind delete buttons
-        listContainer.querySelectorAll('.delete-debt-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                if (btn.disabled) return
-                btn.disabled = true
-                try {
-                    const debtId = parseInt(btn.dataset.id, 10)
-                    const debt = await this.dataService.getDebt(debtId)
-                    if (!debt) return
-
-                    if (await customConfirm('確定要刪除此欠款記錄嗎？')) {
-                        const recordId = debt?.recordId
-                        await this.dataService.deleteDebt(debtId)
-
-                        if (recordId) {
-                            if (
-                                await customConfirm(
-                                    '此欠款有關聯的記帳紀錄，是否也要一併刪除該紀錄？'
-                                )
-                            ) {
-                                await this.dataService.deleteRecord(recordId)
-                                showToast('欠款與關聯紀錄已刪除', 'success')
-                            } else {
-                                // 清除紀錄上的反向引用，避免留下孤立指標
-                                await this.dataService.updateRecord(recordId, {
-                                    debtId: null,
-                                })
-                                showToast('已刪除欠款紀錄', 'success')
-                            }
-                        } else {
-                            showToast('已刪除欠款紀錄', 'success')
-                        }
-
-                        await this.updateSummaryCards()
-                        await this.loadDebtList()
-                    }
-                } catch (e) {
-                    console.error('Failed to delete debt:', e)
-                    showToast('刪除欠款失敗，請稍後再試', 'error')
-                } finally {
-                    btn.disabled = false
-                }
-            })
-        })
-
-        // Bind view history buttons
-        listContainer.querySelectorAll('.view-history-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const debtId = parseInt(btn.dataset.id)
-                await this.showPaymentHistoryModal(debtId)
-            })
-        })
-
-        // Bind edit buttons
-        listContainer.querySelectorAll('.edit-debt-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const debtId = parseInt(btn.dataset.id)
-                const debt = await this.dataService.getDebt(debtId)
-                await this.showAddDebtModal(debt)
-            })
-        })
-
-        // Bind view group records buttons
-        listContainer
-            .querySelectorAll('.view-group-records-btn')
-            .forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    const groupId = btn.dataset.id
-                    await this.showGroupDetailsModal(groupId)
+        // 點整列看詳情；列上的按鈕直接開付款面板
+        const bindRows = (selector, open) => {
+            listContainer.querySelectorAll(selector).forEach(row => {
+                row.addEventListener('click', e => {
+                    if (!e.target.closest('button')) open(row)
+                })
+                row.addEventListener('keydown', e => {
+                    if (e.target !== row) return
+                    if (e.key !== 'Enter' && e.key !== ' ') return
+                    e.preventDefault()
+                    open(row)
                 })
             })
-
-        // Bind group card click to view details modal
-        listContainer.querySelectorAll('.group-card').forEach(card => {
-            card.addEventListener('click', async e => {
-                if (e.target.closest('button')) return
-                const groupId = card.dataset.groupId
-                if (groupId) {
-                    await this.showGroupDetailsModal(groupId)
-                }
-            })
+        }
+        bindRows('[data-debt-id]', row =>
+            this.showDebtDetailModal(parseInt(row.dataset.debtId, 10))
+        )
+        bindRows('.group-card', row =>
+            this.showGroupDetailsModal(row.dataset.groupId)
+        )
+        listContainer.querySelectorAll('.pay-debt-btn').forEach(btn => {
+            btn.addEventListener('click', () =>
+                this.showPaymentModal(parseInt(btn.dataset.id, 10))
+            )
         })
-
-        // Bind settle group buttons
-        listContainer.querySelectorAll('.settle-group-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const groupId = btn.dataset.id
-                await this.showSettleGroupModal(groupId)
-            })
+        listContainer.querySelectorAll('.pay-group-btn').forEach(btn => {
+            btn.addEventListener('click', () =>
+                this.showGroupPaymentModal(btn.dataset.id)
+            )
         })
-
-        // Bind partial settle group buttons
-        listContainer
-            .querySelectorAll('.partial-settle-group-btn')
-            .forEach(btn => {
-                btn.addEventListener('click', async () => {
-                    const groupId = btn.dataset.id
-                    await this.showPartialSettleGroupModal(groupId)
-                })
-            })
 
         // Bind pagination buttons
         const prevBtn = listContainer.querySelector('#prev-page-btn')
@@ -1247,604 +869,506 @@ export class DebtManager {
         }
     }
 
-    async showPartialPaymentModal(debtId) {
-        const debt = await this.dataService.getDebt(debtId)
-        if (!debt) return
-        const contact = await this.dataService.getContact(debt.contactId)
-        const contactName = contact?.name || '未知聯絡人'
-        const remainingAmount =
+    /** 欠款的剩餘、原始、已付金額與百分比（相容只有 amount 的舊資料） */
+    _debtProgress(debt) {
+        const remaining =
             debt.remainingAmount ?? debt.originalAmount ?? debt.amount ?? 0
-        const isReceivable = debt.type === 'receivable'
+        const original = debt.originalAmount ?? debt.amount ?? remaining
+        const paid = roundMoney(original - remaining)
+        const percent = original > 0 ? Math.round((paid / original) * 100) : 0
+        return { remaining, original, paid, percent }
+    }
 
-        const advancedModeSetting = await this.dataService.getSetting(
-            'advancedAccountModeEnabled'
+    /** 欠款的說明文字：自訂備註優先，否則用記帳分類名稱 */
+    _debtLabel(debt, record = null) {
+        const catId = record?.category || debt.category || debt.description
+        const type =
+            record?.type || (debt.type === 'receivable' ? 'expense' : 'income')
+        const category = catId
+            ? getCategoryById(type, catId) ||
+              getCategoryById(type === 'expense' ? 'income' : 'expense', catId)
+            : null
+        if (
+            debt.description &&
+            debt.description !== catId &&
+            debt.description !== category?.id
         )
-        const isAdvancedMode = !!advancedModeSetting?.value
-        let accounts = []
-        let defaultAccountId = null
-
-        if (isAdvancedMode) {
-            accounts = await this.dataService.getAccounts()
-            let preferredId = null
-            if (debt.recordId) {
-                const mainRecord = await this.dataService.getRecord(
-                    debt.recordId
-                )
-                if (mainRecord && mainRecord.accountId) {
-                    preferredId = mainRecord.accountId
-                }
-            }
-            // 還款無法入信用卡帳戶：信用卡轉導至其自動扣繳帳戶/現金
-            defaultAccountId =
-                await this.dataService.resolveDefaultSettleAccountId(
-                    preferredId
-                )
-            if (!defaultAccountId && accounts.length > 0) {
-                defaultAccountId = accounts[0].id
-            }
-        }
-
-        const modal = document.createElement('div')
-        modal.id = 'partial-payment-modal'
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-sm w-full p-6">
-        <h3 class="text-lg font-semibold mb-4 text-wabi-primary">部分${isReceivable ? '收款' : '還款'}</h3>
-        <p class="text-sm text-wabi-text-secondary mb-4">${escapeHTML(contactName)} - ${escapeHTML(debt.description || '無備註')}</p>
-        <p class="text-sm text-wabi-text-secondary mb-2">剩餘金額：<span class="font-bold ${isReceivable ? 'text-wabi-income' : 'text-wabi-expense'}">${formatCurrency(remainingAmount)}</span></p>
-        
-        <div class="mb-4">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">${isReceivable ? '收款' : '還款'}金額</label>
-          <input type="number" id="partial-amount" value="" min="1" max="${remainingAmount}" step="1" placeholder="輸入金額"
-                 class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-        </div>
-
-        ${
-            isAdvancedMode
-                ? `
-        <div class="mb-6">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">${isReceivable ? '入帳' : '出帳'}帳戶</label>
-          <select id="partial-account-select" class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-            ${accounts.map(acc => `<option value="${acc.id}" ${acc.id === defaultAccountId ? 'selected' : ''}>${escapeHTML(acc.name)}</option>`).join('')}
-          </select>
-          <p class="text-xs text-wabi-text-secondary mt-1">還款將建立「${isReceivable ? '欠款回收' : '還款'}」明細並調整此帳戶餘額；若與欠款紀錄帳戶不同，亦會據此維持帳款平衡。</p>
-        </div>
-        `
-                : ''
-        }
-
-        <div class="flex space-x-3">
-          <button id="confirm-partial-btn" class="flex-1 bg-wabi-primary hover:bg-wabi-primary/90 text-wabi-surface font-bold py-3 rounded-lg transition-colors">
-            確認
-          </button>
-          <button id="cancel-partial-btn" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-lg transition-colors">
-            取消
-          </button>
-        </div>
-      </div>
-    `
-
-        document.body.appendChild(modal)
-
-        const closeModal = () => modal.remove()
-
-        modal
-            .querySelector('#cancel-partial-btn')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
-        })
-
-        // Focus input
-        setTimeout(() => {
-            modal.querySelector('#partial-amount').focus()
-        }, 100)
-
-        modal
-            .querySelector('#confirm-partial-btn')
-            .addEventListener('click', async () => {
-                const btn = modal.querySelector('#confirm-partial-btn')
-                if (btn.disabled) return
-                const originalText = btn.textContent.trim()
-                btn.disabled = true
-                btn.textContent = '處理中...'
-                btn.style.opacity = '0.6'
-
-                const amount = parseFloat(
-                    modal.querySelector('#partial-amount').value
-                )
-
-                if (!amount || amount <= 0) {
-                    customAlert('請輸入有效金額')
-                    btn.disabled = false
-                    btn.textContent = originalText
-                    btn.style.opacity = '1'
-                    return
-                }
-
-                if (amount > remainingAmount) {
-                    customAlert(
-                        `金額不能超過剩餘金額 ${formatCurrency(remainingAmount)}`
-                    )
-                    btn.disabled = false
-                    btn.textContent = originalText
-                    btn.style.opacity = '1'
-                    return
-                }
-
-                const accountSelect = modal.querySelector(
-                    '#partial-account-select'
-                )
-                const selectedAccountId = accountSelect
-                    ? parseInt(accountSelect.value)
-                    : null
-
-                try {
-                    await this.dataService.addPartialPayment(debtId, amount, {
-                        accountId: selectedAccountId,
-                    })
-                    closeModal()
-                    // Maintain current filter state instead of full re-render
-                    await this.updateSummaryCards()
-                    await this.loadDebtList()
-                } catch (e) {
-                    console.error('Failed to add partial payment:', e)
-                    customAlert('操作失敗，請稍後再試')
-                    btn.disabled = false
-                    btn.textContent = originalText
-                    btn.style.opacity = '1'
-                }
-            })
+            return debt.description
+        return category?.name || debt.description || ''
     }
 
-    async showSettleDebtModal(debtId) {
-        const debt = await this.dataService.getDebt(debtId)
-        if (!debt) return
-        const contact = await this.dataService.getContact(debt.contactId)
-        const contactName = contact?.name || '未知聯絡人'
-        const remainingAmount =
-            debt.remainingAmount ?? debt.originalAmount ?? debt.amount ?? 0
-        const isReceivable = debt.type === 'receivable'
-
-        const accounts = await this.dataService.getAccounts()
-        // 還款無法入信用卡帳戶：以原始欠款紀錄帳戶為偏好，信用卡會轉導
-        let preferredId = null
-        if (debt.recordId) {
-            const mainRecord = await this.dataService.getRecord(debt.recordId)
-            if (mainRecord && mainRecord.accountId) {
-                preferredId = mainRecord.accountId
-            }
-        }
-        const defaultAccountId =
-            (await this.dataService.resolveDefaultSettleAccountId(
-                preferredId
-            )) || (accounts.length > 0 ? accounts[0].id : null)
-
-        const modal = document.createElement('div')
-        modal.id = 'settle-debt-modal'
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-sm w-full p-6">
-        <h3 class="text-lg font-semibold mb-4 text-wabi-primary">
-          <i class="fa-solid fa-handshake mr-2"></i>全額結清
-        </h3>
-        <p class="text-sm text-wabi-text-secondary mb-2">${escapeHTML(contactName)} - ${escapeHTML(debt.description || '無備註')}</p>
-        <p class="text-sm text-wabi-text-secondary mb-4">
-          結清金額：<span class="font-bold ${isReceivable ? 'text-wabi-income' : 'text-wabi-expense'}">${formatCurrency(remainingAmount)}</span>
-        </p>
-
-        <div class="mb-6">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">${isReceivable ? '入帳' : '出帳'}帳戶</label>
-          <select id="settle-account-select" class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-            ${accounts.map(acc => `<option value="${acc.id}" ${acc.id === defaultAccountId ? 'selected' : ''}>${escapeHTML(acc.name)}</option>`).join('')}
-          </select>
-          <p class="text-xs text-wabi-text-secondary mt-1">結清將建立「${isReceivable ? '欠款回收' : '還款'}」明細並調整此帳戶餘額；若與欠款紀錄帳戶不同，亦會據此維持帳款平衡。</p>
-        </div>
-
-        <div class="flex space-x-3">
-          <button id="confirm-settle-btn" class="flex-1 bg-wabi-primary hover:bg-wabi-primary/90 text-wabi-surface font-bold py-3 rounded-lg transition-colors">
-            確認
-          </button>
-          <button id="cancel-settle-btn" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-lg transition-colors">
-            取消
-          </button>
-        </div>
-      </div>
-    `
-
-        document.body.appendChild(modal)
-
-        const closeModal = () => modal.remove()
-
-        modal
-            .querySelector('#cancel-settle-btn')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
+    /**
+     * 金額面板（欠款與群組共用）：預設填全額，可改成部分金額。
+     * onConfirm(amount, accountId, isFull) 完成後關閉。
+     */
+    async _openAmountSheet({
+        id,
+        title,
+        heading,
+        remaining,
+        actionLabel,
+        accountLabel,
+        preferredAccountId = null,
+        footnote,
+        onConfirm,
+    }) {
+        const accountRow = await this._accountRow(
+            'payment-account',
+            accountLabel,
+            preferredAccountId
+        )
+        const { modal, close } = this._openSheet({
+            id,
+            title,
+            cancelId: 'cancel-payment-btn',
+            confirmId: 'confirm-payment-btn',
+            confirmLabel: `確認${actionLabel}`,
+            body: `
+          <section>
+            <p class="debt-sheet-heading">${escapeHTML(heading)}</p>
+            <div class="ios-group app-sheet__fields">
+              <label class="ios-row">
+                <span>${actionLabel}金額</span>
+                <input type="number" inputmode="decimal" id="payment-amount" min="0" max="${remaining}" step="any" value="${remaining}" class="app-sheet__field">
+              </label>
+              ${accountRow}
+            </div>
+            <div class="debt-chips">
+              <button type="button" class="debt-chip" data-amount="${remaining}">全額 ${formatCurrency(remaining)}</button>
+              <button type="button" class="debt-chip" data-amount="${Math.round(remaining / 2)}">一半 ${formatCurrency(Math.round(remaining / 2))}</button>
+            </div>
+            <p id="payment-hint" class="app-sheet__footnote" aria-live="polite"></p>
+            <p class="app-sheet__footnote">${footnote}</p>
+          </section>`,
         })
 
-        modal
-            .querySelector('#confirm-settle-btn')
-            .addEventListener('click', async () => {
-                const btn = modal.querySelector('#confirm-settle-btn')
-                if (btn.disabled) return
-                const originalText = btn.textContent.trim()
-                btn.disabled = true
-                btn.textContent = '處理中...'
-                btn.style.opacity = '0.6'
-
-                const accountSelect = modal.querySelector(
-                    '#settle-account-select'
+        const input = modal.querySelector('#payment-amount')
+        const hint = modal.querySelector('#payment-hint')
+        const update = () => {
+            const amount = parseFloat(input.value)
+            const rest = roundMoney(remaining - (amount || 0))
+            hint.classList.toggle('text-wabi-expense', rest < 0)
+            hint.textContent =
+                rest < 0
+                    ? `超過剩餘金額 ${formatCurrency(remaining)}`
+                    : rest === 0
+                      ? '這次付清，會標記為已結清。'
+                      : `這次之後還剩 ${formatCurrency(rest)}。`
+            modal.querySelectorAll('.debt-chip').forEach(chip => {
+                chip.classList.toggle(
+                    'is-selected',
+                    Number(chip.dataset.amount) === amount
                 )
-                const selectedAccountId = accountSelect
-                    ? parseInt(accountSelect.value)
-                    : null
+            })
+        }
+        update()
+        input.addEventListener('input', update)
+        modal.querySelectorAll('.debt-chip').forEach(chip => {
+            chip.addEventListener('click', () => {
+                input.value = chip.dataset.amount
+                update()
+            })
+        })
 
-                try {
+        const confirmBtn = modal.querySelector('#confirm-payment-btn')
+        confirmBtn.addEventListener('click', async () => {
+            const amount = parseFloat(input.value)
+            if (!(amount > 0)) return showToast('請輸入金額', 'error')
+            if (amount > remaining) {
+                return showToast(
+                    `最多只能${actionLabel} ${formatCurrency(remaining)}`,
+                    'error'
+                )
+            }
+            const accountSelect = modal.querySelector('#payment-account')
+            const accountId = accountSelect
+                ? parseInt(accountSelect.value, 10) || null
+                : null
+            await this._runConfirm(
+                confirmBtn,
+                async () => {
+                    await onConfirm(amount, accountId, amount === remaining)
+                    close()
+                },
+                `${actionLabel}失敗`
+            )
+        })
+    }
+
+    /** 收款／還款面板 */
+    async showPaymentModal(debtId) {
+        const debt = await this.dataService.getDebt(debtId)
+        if (!debt || debt.settled) return
+        const contact = await this.dataService.getContact(debt.contactId)
+        const contactName = contact?.name || '未知聯絡人'
+        const isReceivable = debt.type === 'receivable'
+        const { remaining } = this._debtProgress(debt)
+        const record = debt.recordId
+            ? await this.dataService.getRecord(debt.recordId)
+            : null
+        const label = this._debtLabel(debt, record)
+        const actionLabel = isReceivable ? '收款' : '還款'
+
+        await this._openAmountSheet({
+            id: 'debt-payment-modal',
+            title: isReceivable ? `${contactName}還我` : `還給${contactName}`,
+            heading: label,
+            remaining,
+            actionLabel,
+            accountLabel: isReceivable ? '存入帳戶' : '付款帳戶',
+            preferredAccountId: record?.accountId || null,
+            footnote: `會自動記一筆「${isReceivable ? '欠款回收' : '還款'}」，日期是今天。`,
+            onConfirm: async (amount, accountId, isFull) => {
+                if (isFull) {
                     await this.dataService.settleDebt(debtId, null, {
-                        accountId: selectedAccountId,
+                        accountId,
                     })
-                    closeModal()
-                    showToast('已結清欠款並產生記帳紀錄', 'success')
-                    await this.updateSummaryCards()
-                    await this.loadDebtList()
-                } catch (e) {
-                    console.error('Failed to settle debt:', e)
-                    customAlert('結清失敗，請稍後再試')
-                    btn.disabled = false
-                    btn.textContent = originalText
-                    btn.style.opacity = '1'
+                    showToast('已結清', 'success')
+                } else {
+                    await this.dataService.addPartialPayment(debtId, amount, {
+                        accountId,
+                    })
+                    showToast(
+                        `已記下${actionLabel}，還剩 ${formatCurrency(roundMoney(remaining - amount))}`,
+                        'success'
+                    )
                 }
-            })
+                await this.updateSummaryCards()
+                await this.loadDebtList()
+            },
+        })
     }
 
-    async showPaymentHistoryModal(debtId) {
+    /** 欠款詳情：金額、付款紀錄與其他操作 */
+    async showDebtDetailModal(debtId) {
         const debt = await this.dataService.getDebt(debtId)
         if (!debt) return
         const contact = await this.dataService.getContact(debt.contactId)
         const contactName = contact?.name || '未知聯絡人'
         const isReceivable = debt.type === 'receivable'
+        const colorClass = isReceivable ? 'text-wabi-income' : 'text-wabi-expense'
+        const actionLabel = isReceivable ? '收款' : '還款'
+        const { remaining, original, paid, percent } = this._debtProgress(debt)
+        const record = debt.recordId
+            ? await this.dataService.getRecord(debt.recordId)
+            : null
+        const label = this._debtLabel(debt, record)
         const payments = debt.payments || []
-        const originalRecordId = debt.recordId || null
+        const baseline = Number(debt.initialPaidAmount) || 0
 
-        const modal = document.createElement('div')
-        modal.id = 'payment-history-modal'
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
+        const infoRow = (title, value) =>
+            `<div class="ios-row"><span>${title}</span><span class="app-sheet__field">${value}</span></div>`
+        const paymentRows = payments
+            .map(payment => {
+                const content = `
+              <span>${escapeHTML(formatDate(payment.date, 'short'))}</span>
+              <span class="app-sheet__field ios-tabular">${formatCurrency(payment.amount)}</span>`
+                return payment.recordId
+                    ? `<button type="button" class="ios-row ios-settings-link debt-record-link" data-record-id="${payment.recordId}">${content}<i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i></button>`
+                    : `<div class="ios-row">${content}</div>`
+            })
+            .join('')
+        const actionRow = (className, text, extra = '') =>
+            `<button type="button" class="ios-row ios-settings-link ${className}"><span class="${extra}">${text}</span></button>`
 
-        const originalRecordHtml = originalRecordId
-            ? `
-      <div class="flex items-center justify-between p-3 bg-wabi-primary/10 rounded-lg border border-wabi-primary/30 debt-record-link cursor-pointer hover:bg-wabi-primary/20 transition-colors" data-record-id="${originalRecordId}">
-        <div class="flex items-center gap-3">
-          <div class="flex items-center justify-center rounded-full bg-wabi-primary/20 text-wabi-primary size-8 text-sm">
-            <i class="fa-solid fa-file-invoice-dollar"></i>
-          </div>
-          <div>
-            <p class="font-medium text-wabi-primary">原始欠款明細</p>
-            <p class="text-xs text-wabi-text-secondary">${escapeHTML(formatDate(debt.date, 'short'))}</p>
-          </div>
-        </div>
-        <span class="text-xs text-wabi-primary flex items-center gap-1">
-          <i class="fa-solid fa-arrow-up-right-from-square"></i> 檢視
-        </span>
-      </div>
-    `
-            : ''
-
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-md w-full p-6 max-h-[80vh] overflow-y-auto">
-        <h3 class="text-lg font-semibold mb-2 text-wabi-primary">${isReceivable ? '收款' : '還款'}歷程</h3>
-        <p class="text-sm text-wabi-text-secondary mb-4">${escapeHTML(contactName)} - ${escapeHTML(debt.description || '無備註')}</p>
-
-        <div class="space-y-3 mb-4">
-          ${originalRecordHtml}
+        const { modal, close } = this._openSheet({
+            id: 'debt-detail-modal',
+            title: contactName,
+            cancelId: 'close-debt-detail-btn',
+            body: `
+          <section class="debt-hero">
+            <p class="debt-summary__label">${debt.settled ? '已結清' : isReceivable ? '還欠我' : '我還欠'}</p>
+            <p class="debt-hero__amount ios-tabular ${debt.settled ? '' : colorClass}">${formatCurrency(debt.settled ? original : remaining)}</p>
+            ${
+                paid > 0 && !debt.settled
+                    ? `<span class="debt-progress" aria-hidden="true"><span class="${isReceivable ? 'bg-wabi-income' : 'bg-wabi-expense'}" style="width: ${percent}%"></span></span>
+            <p class="debt-summary__label">已${actionLabel} ${formatCurrency(paid)}（${percent}%）</p>`
+                    : ''
+            }
+            ${debt.settled ? '' : `<button type="button" class="debt-primary-btn" id="detail-pay-btn">${actionLabel}</button>`}
+          </section>
+          <section>
+            <div class="ios-group app-sheet__fields">
+              ${label ? infoRow('備註', escapeHTML(label)) : ''}
+              ${infoRow('日期', escapeHTML(formatDate(debt.date, 'short')))}
+              ${infoRow('原始金額', formatCurrency(original))}
+              ${debt.settled && debt.settledAt ? infoRow('結清日期', escapeHTML(formatDate(formatDateToString(new Date(debt.settledAt)), 'short'))) : ''}
+              ${record ? `<button type="button" class="ios-row ios-settings-link debt-record-link" data-record-id="${debt.recordId}"><span>原本那筆紀錄</span><span class="app-sheet__field"></span><i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i></button>` : ''}
+            </div>
+          </section>
           ${
-              payments.length === 0
-                  ? `
-            <p class="text-center py-4 text-wabi-text-secondary">尚無還款記錄</p>
-          `
-                  : payments
-                        .map((payment, index) => {
-                            const hasRecord = !!payment.recordId
-                            const clickableClass = hasRecord
-                                ? 'debt-record-link cursor-pointer hover:bg-wabi-border/60 transition-colors'
-                                : ''
-                            return `
-              <div class="flex items-center justify-between p-3 bg-wabi-surface rounded-lg border border-wabi-border ${clickableClass}" ${hasRecord ? `data-record-id="${payment.recordId}"` : ''}>
-                <div class="flex items-center gap-3">
-                  <div class="flex items-center justify-center rounded-full ${isReceivable ? 'bg-wabi-income/20 text-wabi-income' : 'bg-wabi-expense/20 text-wabi-expense'} size-8 text-sm">
-                    ${index + 1}
-                  </div>
-                  <div>
-                    <p class="font-medium ${isReceivable ? 'text-wabi-income' : 'text-wabi-expense'}">
-                      ${isReceivable ? '+' : '-'}${formatCurrency(payment.amount)}
-                    </p>
-                    <p class="text-xs text-wabi-text-secondary">${escapeHTML(formatDate(payment.date, 'short'))}</p>
-                  </div>
-                </div>
-                ${
-                    hasRecord
-                        ? `
-                  <span class="text-xs text-wabi-primary flex items-center gap-1">
-                    <i class="fa-solid fa-arrow-up-right-from-square"></i> 檢視
-                  </span>
-                `
-                        : ''
-                }
-              </div>
-            `
-                        })
-                        .join('')
-          }
-        </div>
-
-        <div class="border-t border-wabi-border pt-3">
-          <div class="flex justify-between text-sm mb-2">
-            <span class="text-wabi-text-secondary">原始金額</span>
-            <span class="font-medium">${formatCurrency(debt.originalAmount || debt.amount)}</span>
-          </div>
-          <div class="flex justify-between text-sm mb-2">
-            <span class="text-wabi-text-secondary">已${isReceivable ? '收款' : '還款'}</span>
-            <span class="font-medium ${isReceivable ? 'text-wabi-income' : 'text-wabi-expense'}">
-              ${formatCurrency((Number(debt.initialPaidAmount) || 0) + payments.reduce((sum, p) => sum + p.amount, 0))}
-            </span>
-          </div>
-          ${
-              (Number(debt.initialPaidAmount) || 0) > 0
-                  ? `
-          <div class="flex justify-between text-sm mb-2">
-            <span class="text-wabi-text-secondary">含既有款項基線</span>
-            <span class="text-wabi-text-secondary">${formatCurrency(Number(debt.initialPaidAmount))}（無記帳明細）</span>
-          </div>
-          `
+              payments.length || baseline > 0
+                  ? `<section>
+            <h4 class="ios-section-header">${actionLabel}紀錄</h4>
+            <div class="ios-group app-sheet__fields">
+              ${baseline > 0 ? infoRow(`建立前已${actionLabel}`, formatCurrency(baseline)) : ''}
+              ${paymentRows}
+              ${infoRow('合計', formatCurrency(roundMoney(baseline + payments.reduce((sum, p) => sum + (Number(p.amount) || 0), 0))))}
+            </div>
+          </section>`
                   : ''
           }
-          <div class="flex justify-between text-sm">
-            <span class="text-wabi-text-secondary">剩餘金額</span>
-            <span class="font-bold">${formatCurrency(debt.remainingAmount || 0)}</span>
-          </div>
-        </div>
-
-        <button id="close-history-btn" class="w-full mt-4 py-3 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary rounded-lg transition-colors">
-          關閉
-        </button>
-      </div>
-    `
-
-        document.body.appendChild(modal)
-
-        const closeModal = () => modal.remove()
-
-        modal
-            .querySelector('#close-history-btn')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
+          <section>
+            <div class="ios-group app-sheet__fields">
+              ${debt.settled ? '' : actionRow('remind-debt-btn', isReceivable ? '傳訊息提醒對方' : '傳訊息告知對方')}
+              ${actionRow('edit-debt-btn', '編輯')}
+              ${actionRow('delete-debt-btn', '刪除', 'text-wabi-expense')}
+            </div>
+          </section>`,
         })
 
-        // 點擊明細跳轉到對應的記帳紀錄
+        const on = (selector, handler) =>
+            modal.querySelector(selector)?.addEventListener('click', handler)
+        on('#detail-pay-btn', () => {
+            close()
+            this.showPaymentModal(debtId)
+        })
+        on('.remind-debt-btn', () => {
+            close()
+            this.showReminderModal(debtId)
+        })
+        on('.edit-debt-btn', () => {
+            close()
+            this.showAddDebtModal(debt)
+        })
+        on('.delete-debt-btn', async e => {
+            const btn = e.currentTarget
+            await this._runConfirm(
+                btn,
+                async () => {
+                    if (await this._confirmDeleteDebt(debt)) close()
+                    else btn.disabled = false
+                },
+                '刪除欠款失敗'
+            )
+        })
         modal.querySelectorAll('.debt-record-link').forEach(el => {
             el.addEventListener('click', () => {
-                const recordId = el.dataset.recordId
-                if (recordId) {
-                    navigateTo(`#add?id=${recordId}`)
-                    closeModal()
-                }
+                close()
+                navigateTo(`#add?id=${el.dataset.recordId}`)
             })
         })
+    }
+
+    /** 刪除欠款（可選擇連同記帳紀錄）；使用者取消時回傳 false */
+    async _confirmDeleteDebt(debt) {
+        if (!(await customConfirm('確定要刪除這筆欠款嗎？', '刪除欠款')))
+            return false
+        await this.dataService.deleteDebt(debt.id)
+        if (debt.recordId) {
+            if (
+                await customConfirm(
+                    '這筆欠款有對應的記帳紀錄，要一起刪除嗎？',
+                    '刪除記帳紀錄'
+                )
+            ) {
+                await this.dataService.deleteRecord(debt.recordId)
+                showToast('欠款與記帳紀錄已刪除', 'success')
+            } else {
+                // 清除紀錄上的反向引用，避免留下孤立指標
+                await this.dataService.updateRecord(debt.recordId, {
+                    debtId: null,
+                })
+                showToast('已刪除欠款', 'success')
+            }
+        } else {
+            showToast('已刪除欠款', 'success')
+        }
+        await this.updateSummaryCards()
+        await this.loadDebtList()
+        return true
     }
 
     async showAddDebtModal(debtToEdit = null) {
         const isEdit = !!debtToEdit
         const contacts = await this.dataService.getContacts()
-
-        if (contacts.length === 0) {
-            customAlert('請先新增聯絡人')
-            navigateTo('#contacts')
-            return
-        }
-
-        const modal = document.createElement('div')
-        modal.id = 'add-debt-modal'
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-
-        const contactOptions = contacts
-            .map(
-                c =>
-                    `<option value="${c.id}" ${debtToEdit?.contactId === c.id ? 'selected' : ''}>${escapeHTML(c.name)}</option>`
-            )
-            .join('')
-
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-md w-full p-6">
-        <h3 class="text-lg font-semibold mb-4 text-wabi-primary">${isEdit ? '編輯欠款' : '新增欠款記錄'}</h3>
-        
-        <!-- Type Selector -->
-        <div class="mb-4">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">類型</label>
-          <div class="flex h-10 w-full items-center justify-center rounded-lg bg-wabi-bg/50 p-1">
-            <button id="debt-type-receivable" class="debt-type-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium ${!isEdit || debtToEdit?.type === 'receivable' ? 'bg-wabi-income text-wabi-surface' : 'text-wabi-text-secondary'}">應收款項</button>
-            <button id="debt-type-payable" class="debt-type-btn flex-1 h-full rounded-md px-3 py-1 text-sm font-medium ${isEdit && debtToEdit?.type === 'payable' ? 'bg-wabi-expense text-wabi-surface' : 'text-wabi-text-secondary'}">應付款項</button>
-          </div>
-        </div>
-
-        <!-- Contact -->
-        <div class="mb-4">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">聯絡人</label>
-          <select id="debt-contact" class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-            ${contactOptions}
-          </select>
-        </div>
-
-        <!-- Amount -->
-        <div class="mb-4">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">金額</label>
-          <input type="number" id="debt-amount" value="${escapeHTML(debtToEdit?.originalAmount ?? debtToEdit?.amount ?? '')}" min="0" step="1" placeholder="輸入金額"
-                 class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-        </div>
-
-        ${
-            !isEdit
-                ? `
-        <!-- 既有款項基線（借鏡 MOZE 既有款項登記）-->
-        <div class="mb-4">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">已還／已收金額（選填）</label>
-          <input type="number" id="debt-initial-paid" value="" min="0" step="1" placeholder="建立前已還款或已收款的金額"
-                 class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-          <p class="text-xs text-wabi-text-secondary mt-1">登記進行到一半的款項：不產生記帳明細、不影響資金帳戶，直接從剩餘金額開始追蹤</p>
-        </div>
-        `
-                : ''
-        }
-
-        <!-- Date -->
-        <div class="mb-4">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">日期</label>
-          <input type="date" id="debt-date" value="${escapeHTML(debtToEdit?.date || formatDateToString(new Date()))}"
-                 class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-        </div>
-
-        <!-- Description -->
-        <div class="mb-6">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">備註</label>
-          <input type="text" id="debt-description" value="${escapeHTML(debtToEdit?.description || '')}" placeholder="例如：午餐代墊"
-                 class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-        </div>
-
-        <!-- Buttons -->
-        <div class="flex space-x-3">
-          <button id="save-debt-btn" class="flex-1 bg-wabi-primary hover:bg-wabi-primary/90 text-wabi-surface font-bold py-3 rounded-lg transition-colors">
-            ${isEdit ? '儲存' : '新增'}
-          </button>
-          <button id="cancel-debt-btn" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-lg transition-colors">
-            取消
-          </button>
-        </div>
-      </div>
-    `
-
-        document.body.appendChild(modal)
-
+        const NEW_CONTACT = 'new'
         let selectedType = debtToEdit?.type || 'receivable'
+        const selectedContact =
+            debtToEdit?.contactId ??
+            this.currentContactFilter ??
+            contacts[0]?.id ??
+            NEW_CONTACT
 
-        // Type toggle
+        const { modal, close } = this._openSheet({
+            id: 'add-debt-modal',
+            title: isEdit ? '編輯欠款' : '新增欠款',
+            cancelId: 'cancel-debt-btn',
+            confirmId: 'save-debt-btn',
+            body: `
+          <section>
+            <div class="ios-segmented w-full" role="group" aria-label="誰欠誰">
+              <button type="button" class="debt-type-btn" data-type="receivable">別人欠我</button>
+              <button type="button" class="debt-type-btn" data-type="payable">我欠別人</button>
+            </div>
+          </section>
+          <section>
+            <div class="ios-group app-sheet__fields">
+              <label class="ios-row">
+                <span>對象</span>
+                <select id="debt-contact" class="app-sheet__field">
+                  ${contacts.map(c => `<option value="${c.id}" ${c.id === selectedContact ? 'selected' : ''}>${escapeHTML(c.name)}</option>`).join('')}
+                  <option value="${NEW_CONTACT}" ${selectedContact === NEW_CONTACT ? 'selected' : ''}>新增聯絡人…</option>
+                </select>
+              </label>
+              <label id="debt-new-contact-row" class="ios-row">
+                <span>對方名字</span>
+                <input type="text" id="debt-new-contact" class="app-sheet__field" placeholder="例如 小明" autocomplete="off">
+              </label>
+              <label class="ios-row">
+                <span>金額</span>
+                <input type="number" inputmode="decimal" id="debt-amount" class="app-sheet__field" min="0" step="any" placeholder="0" value="${escapeHTML(String(debtToEdit?.originalAmount ?? debtToEdit?.amount ?? ''))}">
+              </label>
+              <label class="ios-row">
+                <span>日期</span>
+                <input type="date" id="debt-date" class="app-sheet__field" value="${escapeHTML(debtToEdit?.date || formatDateToString(new Date()))}">
+              </label>
+              <label class="ios-row">
+                <span>備註</span>
+                <input type="text" id="debt-description" class="app-sheet__field" placeholder="例如 午餐代墊" value="${escapeHTML(debtToEdit?.description || '')}">
+              </label>
+            </div>
+          </section>
+          ${
+              isEdit
+                  ? ''
+                  : `<section>
+            <div class="ios-group app-sheet__fields">
+              <label class="ios-row">
+                <span id="debt-initial-paid-label"></span>
+                <input type="number" inputmode="decimal" id="debt-initial-paid" class="app-sheet__field" min="0" step="any" placeholder="選填">
+              </label>
+            </div>
+            <p class="app-sheet__footnote">已經還了一部分才開始記時填寫，不會產生記帳紀錄。</p>
+          </section>`
+          }`,
+        })
+
+        const contactSelect = modal.querySelector('#debt-contact')
+        const newContactRow = modal.querySelector('#debt-new-contact-row')
+        const updateUI = () => {
+            modal.querySelectorAll('.debt-type-btn').forEach(btn => {
+                const selected = btn.dataset.type === selectedType
+                btn.classList.toggle('is-selected', selected)
+                btn.setAttribute('aria-pressed', String(selected))
+            })
+            newContactRow.classList.toggle(
+                'hidden',
+                contactSelect.value !== NEW_CONTACT
+            )
+            const paidLabel = modal.querySelector('#debt-initial-paid-label')
+            if (paidLabel)
+                paidLabel.textContent =
+                    selectedType === 'receivable' ? '對方已還' : '我已還'
+        }
+        updateUI()
+        contactSelect.addEventListener('change', updateUI)
         modal.querySelectorAll('.debt-type-btn').forEach(btn => {
-            btn.addEventListener('click', _e => {
-                selectedType =
-                    btn.id === 'debt-type-receivable' ? 'receivable' : 'payable'
-                modal.querySelectorAll('.debt-type-btn').forEach(b => {
-                    b.classList.remove(
-                        'bg-wabi-income',
-                        'bg-wabi-expense',
-                        'text-wabi-surface'
-                    )
-                    b.classList.add('text-wabi-text-secondary')
-                })
-                if (selectedType === 'receivable') {
-                    btn.classList.add('bg-wabi-income', 'text-wabi-surface')
-                } else {
-                    btn.classList.add('bg-wabi-expense', 'text-wabi-surface')
-                }
-                btn.classList.remove('text-wabi-text-secondary')
+            btn.addEventListener('click', () => {
+                selectedType = btn.dataset.type
+                updateUI()
             })
         })
 
-        const closeModal = () => modal.remove()
+        const saveBtn = modal.querySelector('#save-debt-btn')
+        saveBtn.addEventListener('click', async () => {
+            const isNewContact = contactSelect.value === NEW_CONTACT
+            const newName = modal
+                .querySelector('#debt-new-contact')
+                .value.trim()
+            const amount = parseFloat(modal.querySelector('#debt-amount').value)
+            const date = modal.querySelector('#debt-date').value
+            const description = modal.querySelector('#debt-description').value
 
-        modal
-            .querySelector('#cancel-debt-btn')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
+            if (isNewContact && !newName)
+                return showToast('請輸入對方名字', 'error')
+            if (!(amount > 0)) return showToast('請輸入金額', 'error')
+            if (!date) return showToast('請選擇日期', 'error')
+
+            // 「既有款項」基線：不影響帳戶，只調整剩餘金額的起點
+            const initialPaidAmount = Math.max(
+                0,
+                parseFloat(modal.querySelector('#debt-initial-paid')?.value) ||
+                    0
+            )
+            if (initialPaidAmount > amount)
+                return showToast('已還金額不能大於欠款總額', 'error')
+
+            await this._runConfirm(
+                saveBtn,
+                async () => {
+                    const contactId = isNewContact
+                        ? await this._findOrCreateContact(newName, contacts)
+                        : parseInt(contactSelect.value, 10)
+                    const debtData = {
+                        type: selectedType,
+                        contactId,
+                        amount,
+                        date,
+                        description,
+                        ...(initialPaidAmount > 0 ? { initialPaidAmount } : {}),
+                    }
+
+                    if (isEdit) {
+                        // 依已還總額（既有款項基線 + payments）重算剩餘金額
+                        const paidAmount = roundMoney(
+                            (Number(debtToEdit.initialPaidAmount) || 0) +
+                                (debtToEdit.payments || []).reduce(
+                                    (sum, p) => sum + (Number(p.amount) || 0),
+                                    0
+                                )
+                        )
+                        const newRemaining = Math.max(
+                            0,
+                            roundMoney(amount - paidAmount)
+                        )
+                        debtData.originalAmount = amount
+                        debtData.remainingAmount = newRemaining
+                        // 餘額歸零改為已結清；已結清但餘額大於 0 則恢復未結清
+                        if (newRemaining <= 0 && !debtToEdit.settled) {
+                            debtData.settled = true
+                            debtData.settledAt = Date.now()
+                        } else if (newRemaining > 0 && debtToEdit.settled) {
+                            debtData.settled = false
+                            debtData.settledAt = null
+                        }
+                        await this.dataService.updateDebt(
+                            debtToEdit.id,
+                            debtData
+                        )
+                        showToast('已更新欠款', 'success')
+                    } else {
+                        await this.dataService.addDebt(debtData)
+                        showToast('已新增欠款', 'success')
+                    }
+
+                    close()
+                    if (isNewContact) await this._refreshContactFilter()
+                    await this.updateSummaryCards()
+                    await this.loadDebtList()
+                },
+                '儲存失敗'
+            )
         })
+    }
 
-        modal
-            .querySelector('#save-debt-btn')
-            .addEventListener('click', async () => {
-                const contactId = parseInt(
-                    modal.querySelector('#debt-contact').value
-                )
-                const amount = parseFloat(
-                    modal.querySelector('#debt-amount').value
-                )
-                const date = modal.querySelector('#debt-date').value
-                const description =
-                    modal.querySelector('#debt-description').value
+    /** 同名聯絡人直接沿用，否則新增；回傳聯絡人 id */
+    async _findOrCreateContact(name, contacts) {
+        const existing = contacts.find(
+            c => (c.name || '').trim().toLowerCase() === name.toLowerCase()
+        )
+        if (existing) return existing.id
+        return this.dataService.addContact({ name })
+    }
 
-                if (!contactId || !amount || amount <= 0 || !date) {
-                    customAlert('請填寫完整資料')
-                    return
-                }
-
-                // 新增模式：讀取「既有款項」基線（選填，不影響資金帳戶，僅調整剩餘追蹤起點）
-                let initialPaidAmount = 0
-                if (!isEdit) {
-                    const initialPaidInput =
-                        modal.querySelector('#debt-initial-paid')
-                    initialPaidAmount = initialPaidInput
-                        ? parseFloat(initialPaidInput.value) || 0
-                        : 0
-                    if (initialPaidAmount < 0) initialPaidAmount = 0
-                    if (initialPaidAmount > amount) {
-                        customAlert('已還／已收金額不能大於欠款總額')
-                        return
-                    }
-                }
-
-                const debtData = {
-                    type: selectedType,
-                    contactId,
-                    amount,
-                    date,
-                    description,
-                    ...(initialPaidAmount > 0 ? { initialPaidAmount } : {}),
-                }
-
-                if (isEdit) {
-                    // 編輯模式下，同步更新 originalAmount 並根據已還金額重新計算 remainingAmount
-                    // 已還總額 = 「既有款項」基線（initialPaidAmount，無記帳明細）+ payments 陣列
-                    debtData.originalAmount = amount
-                    const baselinePaid =
-                        Number(debtToEdit.initialPaidAmount) || 0
-                    const paidAmount = roundMoney(
-                        baselinePaid +
-                            (debtToEdit.payments || []).reduce(
-                                (sum, p) => sum + (Number(p.amount) || 0),
-                                0
-                            )
-                    )
-                    const newRemaining = Math.max(
-                        0,
-                        roundMoney(amount - paidAmount)
-                    )
-                    debtData.remainingAmount = newRemaining
-
-                    // 如果金額調整後導致餘額為 0，改為已結清；若餘額 > 0 且原本已結清則恢復為未結清
-                    if (newRemaining <= 0 && !debtToEdit.settled) {
-                        debtData.settled = true
-                        debtData.settledAt = Date.now()
-                    } else if (newRemaining > 0 && debtToEdit.settled) {
-                        debtData.settled = false
-                        debtData.settledAt = null
-                    }
-
-                    await this.dataService.updateDebt(debtToEdit.id, debtData)
-                    showToast('已更新欠款紀錄', 'success')
-                } else {
-                    await this.dataService.addDebt(debtData)
-                    showToast('已新增欠款紀錄', 'success')
-                }
-
-                closeModal()
-                // Maintain current filter state instead of full re-render
-                await this.updateSummaryCards()
-                await this.loadDebtList()
-            })
+    /** 新增聯絡人後，更新頁面上的「對象」選單 */
+    async _refreshContactFilter() {
+        const select = this.container?.querySelector('#contact-filter-select')
+        if (!select) return
+        const contacts = await this.dataService.getContacts()
+        select.innerHTML = `<option value="">所有人</option>${contacts.map(c => `<option value="${c.id}">${escapeHTML(c.name)}</option>`).join('')}`
+        select.value = this.currentContactFilter ?? ''
+        select.closest('.debt-contact-filter').classList.remove('hidden')
     }
 
     async showReminderModal(debtId) {
@@ -1867,44 +1391,26 @@ export class DebtManager {
             message = `嗨 ${contactName}，我還欠你${safeDateStr}${debt.description ? `「${debt.description}」` : ''} ${formatCurrency(remainingAmount)}，我會盡快還你的！`
         }
 
-        const modal = document.createElement('div')
-        modal.id = 'reminder-modal'
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-md w-full p-6">
-        <h3 class="text-lg font-semibold mb-4 text-wabi-primary">提醒訊息</h3>
-        <textarea id="reminder-text" class="w-full h-32 p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary resize-none mb-4"></textarea>
-        <div class="flex space-x-3">
-          <button id="copy-reminder-btn" class="flex-1 bg-wabi-primary hover:bg-wabi-primary/90 text-wabi-surface font-bold py-3 rounded-lg transition-colors">
-            <i class="fa-solid fa-copy mr-2"></i>複製
-          </button>
-          <button id="share-reminder-btn" class="flex-1 bg-wabi-income hover:bg-wabi-income/90 text-wabi-surface font-bold py-3 rounded-lg transition-colors">
-            <i class="fa-solid fa-share-nodes mr-2"></i>分享
-          </button>
-          <button id="close-reminder-btn" class="px-4 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-lg transition-colors">
-            關閉
-          </button>
-        </div>
-      </div>
-    `
+        const { modal, close: closeModal } = this._openSheet({
+            id: 'reminder-modal',
+            title: isReceivable ? '提醒對方' : '告知對方',
+            cancelId: 'close-reminder-btn',
+            body: `
+          <section>
+            <div class="ios-group"><textarea id="reminder-text" class="debt-textarea" rows="5" aria-label="訊息內容"></textarea></div>
+          </section>
+          <section>
+            <div class="ios-group debt-actions">
+              <button type="button" id="share-reminder-btn" class="ios-row ios-settings-link"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>分享</span></button>
+              <button type="button" id="copy-reminder-btn" class="ios-row ios-settings-link"><i class="fa-solid fa-copy" aria-hidden="true"></i><span>複製</span></button>
+            </div>
+          </section>`,
+        })
 
         const reminderTextarea = modal.querySelector('#reminder-text')
         if (reminderTextarea) {
             reminderTextarea.value = message
         }
-
-        document.body.appendChild(modal)
-
-        const closeModal = () => modal.remove()
-
-        modal
-            .querySelector('#close-reminder-btn')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
-        })
 
         modal
             .querySelector('#copy-reminder-btn')
@@ -2039,38 +1545,20 @@ export class DebtManager {
         const debts = await this.dataService.getDebts({ contactId })
         const text = this.buildContactDebtExportText(contact.name, debts)
 
-        const modal = document.createElement('div')
-        modal.id = 'contact-debt-export-modal'
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-md w-full p-6">
-        <h3 class="text-lg font-semibold mb-4 text-wabi-primary">匯出欠款 — ${escapeHTML(contact.name)}</h3>
-        <textarea id="export-debt-text" readonly class="w-full h-64 p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary text-sm resize-none mb-4 whitespace-pre-wrap">${escapeHTML(text)}</textarea>
-        <div class="flex space-x-3">
-          <button id="copy-export-debt-btn" class="flex-1 bg-wabi-primary hover:bg-wabi-primary/90 text-wabi-surface font-bold py-3 rounded-lg transition-colors">
-            <i class="fa-solid fa-copy mr-2"></i>複製
-          </button>
-          <button id="share-export-debt-btn" class="flex-1 bg-wabi-income hover:bg-wabi-income/90 text-wabi-surface font-bold py-3 rounded-lg transition-colors">
-            <i class="fa-solid fa-share-nodes mr-2"></i>分享
-          </button>
-          <button id="close-export-debt-btn" class="px-4 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-lg transition-colors">
-            關閉
-          </button>
-        </div>
-      </div>
-    `
-
-        document.body.appendChild(modal)
-
-        const closeModal = () => modal.remove()
-
-        modal
-            .querySelector('#close-export-debt-btn')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
+        const { modal, close: closeModal } = this._openSheet({
+            id: 'contact-debt-export-modal',
+            title: `${contact.name}的欠款明細`,
+            cancelId: 'close-export-debt-btn',
+            body: `
+          <section>
+            <div class="ios-group"><textarea id="export-debt-text" readonly class="debt-textarea" rows="12" aria-label="欠款明細">${escapeHTML(text)}</textarea></div>
+          </section>
+          <section>
+            <div class="ios-group debt-actions">
+              <button type="button" id="share-export-debt-btn" class="ios-row ios-settings-link"><i class="fa-solid fa-share-nodes" aria-hidden="true"></i><span>分享</span></button>
+              <button type="button" id="copy-export-debt-btn" class="ios-row ios-settings-link"><i class="fa-solid fa-copy" aria-hidden="true"></i><span>複製</span></button>
+            </div>
+          </section>`,
         })
 
         modal
@@ -2128,51 +1616,27 @@ export class DebtManager {
         const contacts = await this.dataService.getContacts()
 
         container.innerHTML = `
-      <div class="page active p-4 pb-24 md:pb-8 max-w-3xl mx-auto">
-        <!-- Header -->
+      <div class="page active ios-grouped-page debts-page px-4 py-4 pb-24 md:pb-8 max-w-3xl mx-auto">
         <div class="flex items-center justify-between mb-6">
-          <a href="#debts" class="text-wabi-text-secondary hover:text-wabi-primary">
-            <i class="fa-solid fa-chevron-left text-xl"></i>
-          </a>
-          <h1 class="text-xl font-bold text-wabi-primary">聯絡人管理</h1>
-          <button id="add-contact-btn" class="bg-wabi-primary text-wabi-surface rounded-full w-8 h-8 flex items-center justify-center">
-            <i class="fa-solid fa-plus"></i>
-          </button>
+          <a href="#debts" class="app-sheet__btn" aria-label="返回欠款"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
+          <h1 class="app-sheet__title">聯絡人</h1>
+          <button type="button" id="add-contact-btn" class="app-sheet__btn" aria-label="新增聯絡人"><i class="fa-solid fa-plus" aria-hidden="true"></i></button>
         </div>
-
-        <!-- Contact List -->
-        <div id="contact-list-container" class="space-y-2">
+        <div id="contact-list-container" class="ios-group">
           ${
               contacts.length === 0
-                  ? `
-            <div class="text-center py-8 text-wabi-text-secondary">
-              <i class="fa-solid fa-user-plus text-4xl mb-3"></i>
-              <p>尚未新增任何聯絡人</p>
-            </div>
-          `
+                  ? '<p class="app-sheet__empty">還沒有聯絡人</p>'
                   : contacts
                         .map(
                             contact => `
-            <div class="flex items-center justify-between bg-wabi-surface p-4 rounded-lg border border-wabi-border" data-contact-id="${contact.id}">
-              <div class="flex items-center gap-3">
-                <div class="contact-avatar flex items-center justify-center rounded-full bg-wabi-primary/20 text-wabi-primary size-10 overflow-hidden" data-avatar-id="${contact.avatarFileId || ''}">
-                  <i class="fa-solid fa-user"></i>
-                </div>
-                <span class="font-medium text-wabi-text-primary">${escapeHTML(contact.name)}</span>
-              </div>
-              <div class="flex gap-2">
-                <button class="export-debt-btn p-2" data-id="${contact.id}" title="匯出欠款">
-                  <i class="fa-solid fa-file-export text-wabi-text-secondary"></i>
-                </button>
-                <button class="edit-contact-btn p-2" data-id="${contact.id}">
-                  <i class="fa-solid fa-pen text-wabi-text-secondary"></i>
-                </button>
-                <button class="delete-contact-btn p-2" data-id="${contact.id}">
-                  <i class="fa-solid fa-trash-can text-wabi-expense"></i>
-                </button>
-              </div>
-            </div>
-          `
+            <div class="ios-row ios-settings-link debt-row" data-contact-id="${contact.id}" role="button" tabindex="0">
+              <span class="contact-avatar debt-avatar" data-avatar-id="${contact.avatarFileId || ''}">${escapeHTML([...(contact.name || '?')][0])}</span>
+              <span class="app-sheet__label truncate">${escapeHTML(contact.name)}</span>
+              <button type="button" class="export-debt-btn debt-icon-btn" data-id="${contact.id}" aria-label="分享${escapeHTML(contact.name)}的欠款明細">
+                <i class="fa-solid fa-share-nodes" aria-hidden="true"></i>
+              </button>
+              <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
+            </div>`
                         )
                         .join('')
           }
@@ -2198,29 +1662,22 @@ export class DebtManager {
             })
         })
 
-        // Edit buttons
-        container.querySelectorAll('.edit-contact-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const contactId = parseInt(btn.dataset.id)
-                const contact = await this.dataService.getContact(contactId)
-                this.showContactModal(contact)
+        // 點整列編輯（刪除在編輯面板內）
+        container.querySelectorAll('[data-contact-id]').forEach(row => {
+            const open = async () =>
+                this.showContactModal(
+                    await this.dataService.getContact(
+                        parseInt(row.dataset.contactId, 10)
+                    )
+                )
+            row.addEventListener('click', e => {
+                if (!e.target.closest('button')) open()
             })
-        })
-
-        // Delete buttons
-        container.querySelectorAll('.delete-contact-btn').forEach(btn => {
-            btn.addEventListener('click', async () => {
-                const contactId = parseInt(btn.dataset.id)
-                // Check if contact has debts
-                const debts = await this.dataService.getDebts({ contactId })
-                if (debts.length > 0) {
-                    customAlert('此聯絡人尚有關聯的欠款記錄，無法刪除。')
-                    return
-                }
-                if (await customConfirm('確定要刪除此聯絡人嗎？')) {
-                    await this.dataService.deleteContact(contactId)
-                    await this.renderContactsPage(container)
-                }
+            row.addEventListener('keydown', e => {
+                if (e.target !== row) return
+                if (e.key !== 'Enter' && e.key !== ' ') return
+                e.preventDefault()
+                open()
             })
         })
     }
@@ -2238,51 +1695,57 @@ export class DebtManager {
             }
         }
 
-        const modal = document.createElement('div')
-        modal.id = 'contact-modal'
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-sm w-full p-6">
-        <h3 class="text-lg font-semibold mb-4 text-wabi-primary">${isEdit ? '編輯聯絡人' : '新增聯絡人'}</h3>
-        
-        <!-- Avatar Upload -->
-        <div class="flex justify-center mb-4">
-          <label class="cursor-pointer">
-            <div id="avatar-preview" class="relative size-20 rounded-full bg-wabi-primary/20 flex items-center justify-center overflow-hidden border-2 border-dashed border-wabi-primary/50 hover:border-wabi-primary">
-              ${
+        const { modal, close: closeModal } = this._openSheet({
+            id: 'contact-modal',
+            title: isEdit ? '編輯聯絡人' : '新增聯絡人',
+            cancelId: 'cancel-contact-btn',
+            confirmId: 'save-contact-btn',
+            onClose: () => {
+                if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl)
+            },
+            body: `
+          <section>
+            <label class="contact-photo">
+              <span id="avatar-preview" class="contact-photo__preview">${
                   avatarPreviewUrl
-                      ? `<img src="${avatarPreviewUrl}" class="w-full h-full object-cover">`
-                      : `<i class="fa-solid fa-camera text-2xl text-wabi-primary/50"></i>`
-              }
-              <div class="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
-                <i class="fa-solid fa-pen text-wabi-surface"></i>
-              </div>
+                      ? `<img src="${avatarPreviewUrl}" alt="">`
+                      : '<i class="fa-solid fa-camera" aria-hidden="true"></i>'
+              }</span>
+              <span class="contact-photo__label">${avatarPreviewUrl ? '更換照片' : '加入照片'}</span>
+              <input type="file" id="avatar-input" accept="image/*" class="hidden">
+            </label>
+            <div class="ios-group app-sheet__fields">
+              <label class="ios-row">
+                <span>名字</span>
+                <input type="text" id="contact-name" class="app-sheet__field" placeholder="例如 小明" autocomplete="off" value="${escapeHTML(contactToEdit?.name || '')}">
+              </label>
             </div>
-            <input type="file" id="avatar-input" accept="image/*" class="hidden">
-          </label>
-        </div>
-        <p class="text-xs text-center text-wabi-text-secondary mb-4">點擊上傳頭像</p>
-        
-        <div class="mb-6">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">名稱</label>
-          <input type="text" id="contact-name" value="${escapeHTML(contactToEdit?.name || '')}" placeholder="輸入聯絡人名稱"
-                 class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-        </div>
+          </section>
+          ${
+              isEdit
+                  ? `<section>
+            <div class="ios-group"><button type="button" class="delete-contact-btn ios-row justify-center"><span class="text-wabi-expense">刪除聯絡人</span></button></div>
+          </section>`
+                  : ''
+          }`,
+        })
 
-        <div class="flex space-x-3">
-          <button id="save-contact-btn" class="flex-1 bg-wabi-primary hover:bg-wabi-primary/90 text-wabi-surface font-bold py-3 rounded-lg transition-colors">
-            ${isEdit ? '儲存' : '新增'}
-          </button>
-          <button id="cancel-contact-btn" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-lg transition-colors">
-            取消
-          </button>
-        </div>
-      </div>
-    `
-
-        document.body.appendChild(modal)
+        modal
+            .querySelector('.delete-contact-btn')
+            ?.addEventListener('click', async () => {
+                const debts = await this.dataService.getDebts({
+                    contactId: contactToEdit.id,
+                })
+                if (debts.length > 0) {
+                    customAlert('這位聯絡人還有欠款紀錄，無法刪除。')
+                    return
+                }
+                if (await customConfirm('確定要刪除此聯絡人嗎？')) {
+                    await this.dataService.deleteContact(contactToEdit.id)
+                    closeModal()
+                    await this.renderContactsPage(this.container)
+                }
+            })
 
         let newAvatarBlob = null
 
@@ -2295,31 +1758,9 @@ export class DebtManager {
             if (file && file.type.startsWith('image/')) {
                 newAvatarBlob = file
                 const url = URL.createObjectURL(file)
-                avatarPreview.innerHTML = `
-          <img src="${url}" class="w-full h-full object-cover">
-          <div class="absolute inset-0 bg-black/30 flex items-center justify-center opacity-0 hover:opacity-100 transition-opacity">
-            <i class="fa-solid fa-pen text-wabi-surface"></i>
-          </div>
-        `
+                avatarPreview.innerHTML = `<img src="${url}" alt="">`
             }
         })
-
-        const closeModal = () => {
-            if (avatarPreviewUrl) URL.revokeObjectURL(avatarPreviewUrl)
-            modal.remove()
-        }
-
-        modal
-            .querySelector('#cancel-contact-btn')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
-        })
-
-        // Focus input
-        setTimeout(() => {
-            modal.querySelector('#contact-name').focus()
-        }, 100)
 
         modal
             .querySelector('#save-contact-btn')
@@ -2458,251 +1899,75 @@ export class DebtManager {
 
     // ==================== Group Settlement Methods ====================
 
-    async showSettleGroupModal(groupId) {
-        const groupMeta = await this.dataService.getGroupMeta(groupId)
-        if (!groupMeta) return
-        const groupRecords = await this.dataService.getGroupRecords(groupId)
-        const { netAmount, totalExpense, totalIncome } =
-            this.dataService._calculateGroupNet(groupRecords)
-        // netAmount > 0: 群組欠我 (应收/代墊支出多) → 結清產生收入
-        // netAmount < 0: 我欠群組 (應付/收入多) → 結清產生支出
-        const netDirection =
-            netAmount > 0
-                ? `${escapeHTML(groupMeta.name)}欠我`
-                : netAmount < 0
-                  ? `我欠${escapeHTML(groupMeta.name)}`
-                  : '已平衡'
-
-        const advancedModeSetting = await this.dataService.getSetting(
-            'advancedAccountModeEnabled'
-        )
-        const isAdvancedMode = !!advancedModeSetting?.value
-        let accounts = []
-        let defaultAccountId = null
-        if (isAdvancedMode) {
-            accounts = await this.dataService.getAccounts()
-            // 結清無法入信用卡帳戶：預設現金/第一非信用卡帳戶
-            defaultAccountId =
-                await this.dataService.resolveDefaultSettleAccountId(null)
-            if (!defaultAccountId && accounts.length > 0)
-                defaultAccountId = accounts[0].id
-        }
-
-        const modal = document.createElement('div')
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-sm w-full p-6">
-        <h3 class="text-lg font-semibold mb-4 text-emerald-600">
-          <i class="fa-solid fa-layer-group mr-2"></i>群組一鍵結清
-        </h3>
-        <p class="text-sm text-wabi-text-secondary mb-2">${escapeHTML(groupMeta.name)}</p>
-        <div class="bg-wabi-bg rounded-lg p-3 mb-4 space-y-1">
-          <div class="flex justify-between text-sm"><span class="text-wabi-text-secondary">支出總額</span><span class="font-medium text-wabi-expense">${formatCurrency(totalExpense)}</span></div>
-          <div class="flex justify-between text-sm"><span class="text-wabi-text-secondary">收入總額</span><span class="font-medium text-wabi-income">${formatCurrency(totalIncome)}</span></div>
-          <div class="flex justify-between text-sm border-t border-wabi-border pt-1"><span class="text-wabi-text-secondary font-medium">淨額</span><span class="font-bold ${netAmount > 0 ? 'text-wabi-income' : netAmount < 0 ? 'text-wabi-expense' : 'text-wabi-text-secondary'}">${netDirection} ${formatCurrency(Math.abs(netAmount))}</span></div>
-        </div>
-        ${
-            isAdvancedMode
-                ? `
-        <div class="mb-4">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">${netAmount > 0 ? '入帳' : '出帳'}帳戶</label>
-          <select id="group-settle-account" class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-            ${accounts.map(acc => `<option value="${acc.id}" ${acc.id === defaultAccountId ? 'selected' : ''}>${escapeHTML(acc.name)}</option>`).join('')}
-          </select>
-        </div>
-        `
-                : ''
-        }
-        <div class="flex space-x-3">
-          <button id="confirm-settle-group" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-lg transition-colors">確認結清</button>
-          <button id="cancel-settle-group" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-lg transition-colors">取消</button>
-        </div>
-      </div>
-    `
-        document.body.appendChild(modal)
-        const closeModal = () => modal.remove()
-        modal
-            .querySelector('#cancel-settle-group')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
-        })
-
-        modal
-            .querySelector('#confirm-settle-group')
-            .addEventListener('click', async () => {
-                const btn = modal.querySelector('#confirm-settle-group')
-                if (btn.disabled) return
-                const originalText = btn.textContent.trim()
-                btn.disabled = true
-                btn.textContent = '處理中...'
-                btn.style.opacity = '0.6'
-
-                const accountSelect = modal.querySelector(
-                    '#group-settle-account'
-                )
-                const selectedAccountId = accountSelect
-                    ? parseInt(accountSelect.value)
-                    : null
-                try {
-                    await this.dataService.settleGroup(
-                        groupId,
-                        netAmount,
-                        selectedAccountId,
-                        new Date().toISOString().split('T')[0],
-                        '一鍵結清'
-                    )
-                    closeModal()
-                    showToast('群組已結清並產生結清紀錄', 'success')
-                    await this.updateSummaryCards()
-                    await this.loadDebtList()
-                } catch (e) {
-                    console.error('Failed to settle group:', e)
-                    customAlert('結清失敗，請稍後再試')
-                    btn.disabled = false
-                    btn.textContent = originalText
-                    btn.style.opacity = '1'
-                }
-            })
-    }
-
-    async showPartialSettleGroupModal(groupId) {
+    /** 群組收款／還款：全額即結清整組，否則記部分金額 */
+    async showGroupPaymentModal(groupId) {
         const groupMeta = await this.dataService.getGroupMeta(groupId)
         if (!groupMeta) return
         const groupRecords = await this.dataService.getGroupRecords(groupId)
         const { netAmount } =
             await this.dataService._calculateGroupNetAsync(groupRecords)
-        // netAmount > 0: 群組欠我 (應收) → 部分收款
-        // netAmount < 0: 我欠群組 (應付) → 部分還/退款
-        const netDirection =
-            netAmount > 0
-                ? `應收 ${escapeHTML(groupMeta.name)}`
-                : netAmount < 0
-                  ? `應付 ${escapeHTML(groupMeta.name)}`
-                  : '已平衡'
+        const isReceivable = netAmount >= 0
+        const actionLabel = isReceivable ? '收款' : '還款'
+        const today = formatDateToString(new Date())
 
-        const advancedModeSetting = await this.dataService.getSetting(
-            'advancedAccountModeEnabled'
-        )
-        const isAdvancedMode = !!advancedModeSetting?.value
-        let accounts = []
-        let defaultAccountId = null
-        if (isAdvancedMode) {
-            accounts = await this.dataService.getAccounts()
-            // 結清無法入信用卡帳戶：預設現金/第一非信用卡帳戶
-            defaultAccountId =
-                await this.dataService.resolveDefaultSettleAccountId(null)
-            if (!defaultAccountId && accounts.length > 0)
-                defaultAccountId = accounts[0].id
-        }
-
-        const actionLabel = netAmount > 0 ? '收款' : '付款'
-        const modal = document.createElement('div')
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-sm w-full p-6">
-        <h3 class="text-lg font-semibold mb-4 text-emerald-600">
-          <i class="fa-solid fa-layer-group mr-2"></i>群組部分${actionLabel}
-        </h3>
-        <p class="text-sm text-wabi-text-secondary mb-2">${escapeHTML(groupMeta.name)}</p>
-        <div class="bg-wabi-bg rounded-lg p-3 mb-4 space-y-1">
-          <div class="flex justify-between text-sm"><span class="text-wabi-text-secondary">淨額方向</span><span class="font-medium">${netDirection}</span></div>
-          <div class="flex justify-between text-sm"><span class="text-wabi-text-secondary">待結清</span><span class="font-bold">${formatCurrency(Math.abs(netAmount))}</span></div>
-        </div>
-        <div class="mb-4">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">${actionLabel}金額</label>
-          <input type="number" id="group-partial-amount" min="1" max="${Math.abs(netAmount)}" step="1" placeholder="輸入金額"
-                 class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-        </div>
-        ${
-            isAdvancedMode
-                ? `
-        <div class="mb-4">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">帳戶</label>
-          <select id="group-partial-account" class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-            ${accounts.map(acc => `<option value="${acc.id}" ${acc.id === defaultAccountId ? 'selected' : ''}>${escapeHTML(acc.name)}</option>`).join('')}
-          </select>
-        </div>
-        `
-                : ''
-        }
-        <div class="flex space-x-3">
-          <button id="confirm-partial-settle-group" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-lg transition-colors">確認</button>
-          <button id="cancel-partial-settle-group" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-lg transition-colors">取消</button>
-        </div>
-      </div>
-    `
-        document.body.appendChild(modal)
-        const closeModal = () => modal.remove()
-        modal
-            .querySelector('#cancel-partial-settle-group')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
-        })
-        setTimeout(
-            () => modal.querySelector('#group-partial-amount').focus(),
-            100
-        )
-
-        modal
-            .querySelector('#confirm-partial-settle-group')
-            .addEventListener('click', async () => {
-                const btn = modal.querySelector('#confirm-partial-settle-group')
-                if (btn.disabled) return
-                const originalText = btn.textContent.trim()
-                btn.disabled = true
-                btn.textContent = '處理中...'
-                btn.style.opacity = '0.6'
-
-                const amount = parseFloat(
-                    modal.querySelector('#group-partial-amount').value
+        // 已平衡：沒有金額可收付，確認後直接標記結清
+        if (netAmount === 0) {
+            if (
+                await customConfirm(
+                    `「${groupMeta.name}」收支已平衡，要結清嗎？還沒結清的欠款會各記一筆今天的紀錄。`,
+                    '結清群組'
                 )
-                if (!amount || amount <= 0) {
-                    customAlert('請輸入有效金額')
-                    btn.disabled = false
-                    btn.textContent = originalText
-                    btn.style.opacity = '1'
-                    return
-                }
-                if (amount > Math.abs(netAmount)) {
-                    customAlert(
-                        `金額不能超過淨額 ${formatCurrency(Math.abs(netAmount))}`
+            ) {
+                await this.dataService.settleGroup(
+                    groupId,
+                    0,
+                    null,
+                    today,
+                    '一鍵結清'
+                )
+                showToast('群組已結清', 'success')
+                await this.refreshCurrentView()
+            }
+            return
+        }
+
+        await this._openAmountSheet({
+            id: 'group-payment-modal',
+            title: `群組${actionLabel}`,
+            heading: isReceivable
+                ? `${groupMeta.name}欠我`
+                : `我欠${groupMeta.name}`,
+            remaining: Math.abs(netAmount),
+            actionLabel,
+            accountLabel: isReceivable ? '存入帳戶' : '付款帳戶',
+            footnote: '全額會結清整個群組。自動產生的收付紀錄日期是今天。',
+            onConfirm: async (amount, accountId, isFull) => {
+                if (isFull) {
+                    await this.dataService.settleGroup(
+                        groupId,
+                        netAmount,
+                        accountId,
+                        today,
+                        '一鍵結清'
                     )
-                    btn.disabled = false
-                    btn.textContent = originalText
-                    btn.style.opacity = '1'
-                    return
-                }
-                const accountSelect = modal.querySelector(
-                    '#group-partial-account'
-                )
-                const selectedAccountId = accountSelect
-                    ? parseInt(accountSelect.value)
-                    : null
-                try {
-                    const direction = netAmount >= 0 ? 'receivable' : 'payable'
+                    showToast('群組已結清', 'success')
+                } else {
                     await this.dataService.partialSettleGroup(
                         groupId,
                         amount,
-                        selectedAccountId,
-                        new Date().toISOString().split('T')[0],
-                        `部分${actionLabel}`,
-                        direction
+                        accountId,
+                        today,
+                        `部分${isReceivable ? '收款' : '付款'}`,
+                        isReceivable ? 'receivable' : 'payable'
                     )
-                    closeModal()
-                    showToast(`部分${actionLabel}已記錄`, 'success')
-                    await this.refreshCurrentView()
-                } catch (e) {
-                    console.error('Failed to partial settle group:', e)
-                    customAlert('操作失敗，請稍後再試')
-                    btn.disabled = false
-                    btn.textContent = originalText
-                    btn.style.opacity = '1'
+                    showToast(
+                        `已記下${actionLabel}，還剩 ${formatCurrency(roundMoney(Math.abs(netAmount) - amount))}`,
+                        'success'
+                    )
                 }
-            })
+                await this.refreshCurrentView()
+            },
+        })
     }
 
     async showGroupDetailsModal(groupId) {
@@ -2734,7 +1999,7 @@ export class DebtManager {
         })
 
         const netDirection =
-            netAmount > 0 ? `應收 ` : netAmount < 0 ? `應付 ` : '已平衡'
+            netAmount > 0 ? '別人欠我' : netAmount < 0 ? '我欠別人' : '已平衡'
 
         const uniqueContacts = [
             ...new Set(
@@ -2749,11 +2014,6 @@ export class DebtManager {
                     .filter(Boolean)
             ),
         ]
-
-        const modal = document.createElement('div')
-        modal.id = 'group-details-modal'
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
 
         const recordItemsHtml =
             groupRecords.length === 0
@@ -2807,174 +2067,81 @@ export class DebtManager {
                               contactName = debt.contactName
                           }
 
-                          // 判定是否有實際欠款 & 債務方向標籤 (專業用語)
-                          let hasDebt = false
-                          let debtTagHtml
-
-                          if (debt) {
-                              hasDebt = true
-                              if (debt.type === 'receivable') {
-                                  const label = isIncome
-                                      ? '待收收入'
-                                      : '墊付款 (應收)'
-                                  debtTagHtml = `<span class="text-[10px] whitespace-nowrap bg-emerald-500/10 text-emerald-600 px-1.5 py-0.5 rounded font-medium border border-emerald-500/20 shrink-0">${label}</span>`
-                              } else {
-                                  const label = isIncome
-                                      ? '預收款項 (應付)'
-                                      : '他人代墊 (應付)'
-                                  debtTagHtml = `<span class="text-[10px] whitespace-nowrap bg-rose-500/10 text-rose-600 px-1.5 py-0.5 rounded font-medium border border-rose-500/20 shrink-0">${label}</span>`
-                              }
-                          } else if (r.groupStatus === 'active' || r.isDebt) {
-                              hasDebt = true
-                              if (isIncome) {
-                                  debtTagHtml = `<span class="text-[10px] whitespace-nowrap bg-emerald-500/10 text-emerald-600 px-1.5 py-0.5 rounded font-medium border border-emerald-500/20 shrink-0">待收收入</span>`
-                              } else {
-                                  debtTagHtml = `<span class="text-[10px] whitespace-nowrap bg-emerald-500/10 text-emerald-600 px-1.5 py-0.5 rounded font-medium border border-emerald-500/20 shrink-0">墊付款 (應收)</span>`
-                              }
-                          } else {
-                              debtTagHtml = `<span class="text-[10px] whitespace-nowrap bg-wabi-text-secondary/10 text-wabi-text-secondary/70 px-1.5 py-0.5 rounded font-normal border border-wabi-border/60 shrink-0">一般消費</span>`
-                          }
+                          // 有關聯欠款（或未結清的代墊）才可單筆收付
+                          const hasDebt =
+                              !!debt || r.groupStatus === 'active' || !!r.isDebt
 
                           const contactRole =
                               debt?.type === 'payable' || (!debt && isIncome)
                                   ? '代墊人'
                                   : '欠款人'
-                          const contactTagHtml = contactName
-                              ? `<span class="text-[10px] whitespace-nowrap bg-blue-500/10 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded font-medium border border-blue-500/20 shrink-0 inline-flex items-center gap-1" title="${contactRole}：${escapeHTML(contactName)}"><i class="fa-solid fa-user text-[9px]"></i>${escapeHTML(contactName)}</span>`
-                              : ''
+                          const sub = [
+                              formatDate(r.date, 'short'),
+                              contactName
+                                  ? `${contactRole}：${contactName}`
+                                  : hasDebt
+                                    ? ''
+                                    : isIncome
+                                      ? '一般收入'
+                                      : '一般消費',
+                              isSettled ? '已結清' : '',
+                          ]
+                              .filter(Boolean)
+                              .join(' · ')
 
                           return `
-        <div class="flex items-center justify-between p-3 bg-wabi-surface rounded-xl border border-wabi-border gap-2">
-          <div class="flex items-center gap-2.5 min-w-0 flex-1">
-            <div class="flex items-center justify-center rounded-full size-9 shrink-0 text-white text-sm ${colorClass}" ${colorStyle}>
-              <i class="${getSafeIconClass(cat.icon, 'fa-solid fa-receipt')}"></i>
-            </div>
-            <div class="min-w-0 flex-1">
-              <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                <p class="font-medium text-wabi-text-primary text-sm truncate max-w-[110px] sm:max-w-[160px]">${escapeHTML(r.description || cat.name)}</p>
-                ${contactTagHtml}
-                ${debtTagHtml}
-                ${isSettled ? `<span class="text-[10px] whitespace-nowrap bg-emerald-500/10 text-emerald-600 px-1.5 py-0.5 rounded font-medium shrink-0">已結清</span>` : ''}
-              </div>
-              <p class="text-xs text-wabi-text-secondary mt-0.5 truncate">${escapeHTML(formatDate(r.date, 'short'))} · ${escapeHTML(cat.name)}${contactName ? ` · <span class="text-wabi-text-primary font-medium">${contactRole}：${escapeHTML(contactName)}</span>` : ''}</p>
-            </div>
-          </div>
-          <div class="flex items-center gap-2 shrink-0 ml-1">
-            <div class="text-right">
-              <p class="font-bold text-sm whitespace-nowrap ${isIncome ? 'text-wabi-income' : 'text-wabi-expense'}">
-                ${isIncome ? '+' : '-'}${formatCurrency(r.amount)}
-              </p>
-            </div>
+        <div class="ios-row debt-group-record">
+          <span class="ios-row-icon ${colorClass}" ${colorStyle}><i class="${getSafeIconClass(cat.icon, 'fa-solid fa-receipt')}" aria-hidden="true"></i></span>
+          <span class="app-sheet__label">
+            <span class="debt-row__name truncate">${escapeHTML(r.description || cat.name)}</span>
+            <span class="debt-row__sub truncate">${escapeHTML(sub)}</span>
+          </span>
+          <span class="debt-row__right">
+            <span class="ios-tabular ${isIncome ? 'text-wabi-income' : 'text-wabi-expense'}">${isIncome ? '+' : '-'}${formatCurrency(r.amount)}</span>
             ${
                 !isSettled && hasDebt
                     ? `
-              <button class="settle-record-btn px-2.5 py-1 text-xs font-medium text-emerald-600 border border-emerald-600 rounded-lg hover:bg-emerald-50 transition-colors whitespace-nowrap shrink-0" data-record-id="${r.id}">
-                個別還
-              </button>
+              <button type="button" class="settle-record-btn debt-pay-btn" data-record-id="${r.id}">${debt?.type === 'payable' || (!debt && isIncome) ? '還款' : '收款'}</button>
             `
-                    : !isSettled && !hasDebt
-                      ? `
-              <button disabled class="px-2.5 py-1 text-xs font-medium text-wabi-text-secondary/40 border border-wabi-border bg-wabi-surface/50 rounded-lg cursor-not-allowed opacity-50 whitespace-nowrap shrink-0" title="此項目非待結算欠款，無需還款">
-                個別還
-              </button>
-            `
-                      : ''
+                    : ''
             }
             ${
                 isSettled
                     ? `
-              <button class="unsettle-record-btn px-2.5 py-1 text-xs font-medium text-amber-600 border border-amber-600 rounded-lg hover:bg-amber-50 transition-colors whitespace-nowrap shrink-0" data-record-id="${r.id}">
-                還原
-              </button>
+              <button type="button" class="unsettle-record-btn debt-pay-btn" data-record-id="${r.id}">還原</button>
             `
                     : ''
             }
-          </div>
+          </span>
         </div>
       `
                       })
                       .join('')
 
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-2xl max-w-lg w-full p-4 sm:p-6 max-h-[88vh] flex flex-col shadow-2xl">
-        <div class="flex items-center justify-between pb-3 border-b border-wabi-border mb-3">
-          <div>
-            <h3 class="text-lg font-bold text-wabi-primary flex items-center gap-2">
-              <i class="fa-solid fa-layer-group text-emerald-600"></i>
-              ${escapeHTML(groupMeta.name)}
-            </h3>
-            <p class="text-xs text-wabi-text-secondary mt-0.5">群組明細細部內容 (${groupRecords.length} 筆)</p>
-          </div>
-          <button id="close-group-details" class="text-wabi-text-secondary hover:text-wabi-primary p-1">
-            <i class="fa-solid fa-xmark text-xl"></i>
-          </button>
-        </div>
-
-        <div class="bg-wabi-surface rounded-xl p-3.5 mb-3 border border-wabi-border space-y-1.5 shadow-sm">
-          <div class="flex justify-between items-baseline gap-2">
-            <span class="text-xs text-wabi-text-secondary font-medium shrink-0">待結清淨額</span>
-            <span class="font-bold text-sm sm:text-base ${netAmount > 0 ? 'text-wabi-income' : netAmount < 0 ? 'text-wabi-expense' : 'text-wabi-text-secondary'} truncate text-right">${netDirection} ${formatCurrency(Math.abs(netAmount))}</span>
-          </div>
-          <div class="flex justify-between items-center text-xs text-wabi-text-secondary pt-1.5 border-t border-wabi-border/50">
-            <span>總支出: <strong class="text-wabi-expense font-semibold">${formatCurrency(totalExpense)}</strong></span>
-            <span>總收入: <strong class="text-wabi-income font-semibold">${formatCurrency(totalIncome)}</strong></span>
-          </div>
+        const { modal, close: closeModal } = this._openSheet({
+            id: 'group-details-modal',
+            title: groupMeta.name,
+            cancelId: 'close-group-details',
+            body: `
+          <section class="debt-hero">
+            <p class="debt-summary__label">${netDirection}</p>
+            <p class="debt-hero__amount ios-tabular ${netAmount > 0 ? 'text-wabi-income' : netAmount < 0 ? 'text-wabi-expense' : ''}">${formatCurrency(Math.abs(netAmount))}</p>
+            <p class="debt-summary__label">總支出 ${formatCurrency(totalExpense)} · 總收入 ${formatCurrency(totalIncome)}</p>
+            ${uniqueContacts.length > 0 ? `<p class="debt-summary__label">群組成員：${uniqueContacts.map(name => escapeHTML(name)).join('、')}</p>` : ''}
+            ${groupMeta.settled ? '' : `<button type="button" id="modal-settle-group-btn" class="debt-primary-btn">${netAmount > 0 ? '收款' : netAmount < 0 ? '還款' : '結清群組'}</button>`}
+          </section>
+          <section>
+            <h4 class="ios-section-header">明細 ${groupRecords.length} 筆</h4>
+            <div class="ios-group">${recordItemsHtml}</div>
+          </section>
           ${
-              uniqueContacts.length > 0
-                  ? `
-            <div class="flex items-center gap-1.5 text-xs text-wabi-text-secondary pt-1.5 border-t border-wabi-border/50 flex-wrap">
-              <span class="shrink-0"><i class="fa-solid fa-users text-[11px] mr-1 text-wabi-text-secondary"></i>群組成員:</span>
-              <div class="flex items-center gap-1 flex-wrap">
-                ${uniqueContacts.map(name => `<span class="bg-blue-500/10 text-blue-600 dark:text-blue-400 px-1.5 py-0.5 rounded text-[11px] font-medium border border-blue-500/20">${escapeHTML(name)}</span>`).join('')}
-              </div>
-            </div>
-          `
+              groupMeta.settled
+                  ? `<section>
+            <div class="ios-group"><button type="button" id="modal-unsettle-group-btn" class="ios-row ios-settings-link justify-center"><span class="text-wabi-accent">還原為未結清</span></button></div>
+            <p class="app-sheet__footnote">這個群組已全部結清。還原會刪除結清時自動記下的紀錄。</p>
+          </section>`
                   : ''
-          }
-        </div>
-
-        <div class="flex-1 overflow-y-auto space-y-2 pr-1 mb-4">
-          ${recordItemsHtml}
-        </div>
-
-        <div class="pt-3 border-t border-wabi-border flex gap-2">
-          ${
-              !groupMeta.settled
-                  ? `
-            <button id="modal-settle-group-btn" class="flex-1 py-2.5 bg-emerald-600 hover:bg-emerald-700 text-white font-bold text-xs sm:text-sm rounded-xl transition-colors shadow-sm whitespace-nowrap">
-              一鍵結清整組
-            </button>
-            <button id="modal-partial-settle-btn" class="px-3 sm:px-4 py-2.5 border border-emerald-600 text-emerald-600 font-medium text-xs sm:text-sm rounded-xl hover:bg-emerald-50 transition-colors whitespace-nowrap shrink-0">
-              ${netAmount > 0 ? '部分收款' : netAmount < 0 ? '部分付款' : '部分結清'}
-            </button>
-          `
-                  : `
-            <div class="flex-1 text-center py-2 text-xs sm:text-sm text-wabi-income font-medium bg-wabi-income/10 rounded-xl flex items-center justify-center">
-              <i class="fa-solid fa-check-circle mr-1"></i>此群組已全部結清
-            </div>
-            <button id="modal-unsettle-group-btn" class="px-3 sm:px-4 py-2.5 bg-amber-600 hover:bg-amber-700 text-white font-medium text-xs sm:text-sm rounded-xl transition-colors whitespace-nowrap shrink-0">
-              還原全組
-            </button>
-          `
-          }
-          <button id="modal-close-group-btn" class="px-4 sm:px-5 py-2.5 bg-wabi-surface text-wabi-text-secondary hover:bg-wabi-bg border border-wabi-border text-xs sm:text-sm font-medium rounded-xl transition-colors whitespace-nowrap shrink-0">
-            關閉
-          </button>
-        </div>
-      </div>
-    `
-
-        document.body.appendChild(modal)
-
-        const closeModal = () => modal.remove()
-        modal
-            .querySelector('#close-group-details')
-            .addEventListener('click', closeModal)
-        modal
-            .querySelector('#modal-close-group-btn')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
+          }`,
         })
 
         modal.querySelectorAll('.settle-record-btn').forEach(btn => {
@@ -3034,14 +2201,7 @@ export class DebtManager {
             .querySelector('#modal-settle-group-btn')
             ?.addEventListener('click', async () => {
                 closeModal()
-                await this.showSettleGroupModal(groupId)
-            })
-
-        modal
-            .querySelector('#modal-partial-settle-btn')
-            ?.addEventListener('click', async () => {
-                closeModal()
-                await this.showPartialSettleGroupModal(groupId)
+                await this.showGroupPaymentModal(groupId)
             })
 
         const unsettleGroupBtn = modal.querySelector(
@@ -3134,81 +2294,37 @@ export class DebtManager {
             contactName = associatedDebt.contactName
         }
 
-        const advancedModeSetting = await this.dataService.getSetting(
-            'advancedAccountModeEnabled'
-        )
-        const isAdvancedMode = !!advancedModeSetting?.value
-        let accounts = []
-        let defaultAccountId = null
-        if (isAdvancedMode) {
-            accounts = await this.dataService.getAccounts()
-            // 結清無法入信用卡帳戶：以該筆紀錄帳戶為偏好，信用卡會轉導
-            defaultAccountId =
-                await this.dataService.resolveDefaultSettleAccountId(
-                    record.accountId || null
-                )
-            if (!defaultAccountId && accounts.length > 0)
-                defaultAccountId = accounts[0].id
-        }
-
         const isExpense = record.type === 'expense'
-        const actionText = isExpense ? '收回款項 (入帳)' : '退還款項 (出帳)'
+        const actionLabel = isExpense ? '收款' : '還款'
+        const accountRow = await this._accountRow(
+            'record-settle-account',
+            isExpense ? '存入帳戶' : '付款帳戶',
+            record.accountId || null
+        )
         const contactRole =
             associatedDebt?.type === 'payable' ||
             (!associatedDebt && !isExpense)
                 ? '代墊人'
                 : '欠款人'
 
-        const modal = document.createElement('div')
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center p-4'
-        modal.innerHTML = `
-      <div class="bg-wabi-bg rounded-lg max-w-sm w-full p-6">
-        <h3 class="text-lg font-semibold mb-3 text-emerald-600">
-          <i class="fa-solid fa-handshake mr-2"></i>單筆明細個別還款
-        </h3>
-        <div class="bg-wabi-surface p-3.5 rounded-xl border border-wabi-border mb-4 shadow-sm">
-          <div class="flex items-center justify-between gap-2 mb-1">
-            <p class="font-medium text-wabi-text-primary text-sm truncate">${escapeHTML(record.description || '單筆紀錄')}</p>
-            ${
-                contactName
-                    ? `
-              <span class="text-xs whitespace-nowrap bg-blue-500/10 text-blue-600 dark:text-blue-400 px-2 py-0.5 rounded-full font-medium border border-blue-500/20 shrink-0 inline-flex items-center gap-1">
-                <i class="fa-solid fa-user text-[10px]"></i>${escapeHTML(contactName)}
-              </span>
-            `
-                    : ''
-            }
-          </div>
-          <p class="text-xs text-wabi-text-secondary mt-0.5">${escapeHTML(formatDate(record.date, 'short'))}${contactName ? ` · ${contactRole}：<span class="font-medium text-wabi-text-primary">${escapeHTML(contactName)}</span>` : ''} · 金額：<span class="font-bold ${isExpense ? 'text-wabi-expense' : 'text-wabi-income'}">${formatCurrency(record.amount)}</span></p>
-        </div>
-        <p class="text-xs text-wabi-text-secondary mb-4">這將建立一筆「${actionText}」沖銷紀錄，並標記此明細為已結清。</p>
-        ${
-            isAdvancedMode
-                ? `
-        <div class="mb-4">
-          <label class="text-sm font-medium text-wabi-text-primary mb-2 block">結清帳戶</label>
-          <select id="record-settle-account" class="w-full p-3 bg-wabi-surface border border-wabi-border rounded-lg text-wabi-text-primary">
-            ${accounts.map(acc => `<option value="${acc.id}" ${acc.id === defaultAccountId ? 'selected' : ''}>${escapeHTML(acc.name)}</option>`).join('')}
-          </select>
-        </div>
-        `
-                : ''
-        }
-        <div class="flex space-x-3">
-          <button id="confirm-settle-record" class="flex-1 bg-emerald-600 hover:bg-emerald-700 text-white font-bold py-3 rounded-lg transition-colors">確認還款</button>
-          <button id="cancel-settle-record" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-lg transition-colors">取消</button>
-        </div>
-      </div>
-    `
-
-        document.body.appendChild(modal)
-        const closeModal = () => modal.remove()
-        modal
-            .querySelector('#cancel-settle-record')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
+        const infoRow = (title, value) =>
+            `<div class="ios-row"><span>${title}</span><span class="app-sheet__field">${value}</span></div>`
+        const { modal, close: closeModal } = this._openSheet({
+            title: `單筆${actionLabel}`,
+            cancelId: 'cancel-settle-record',
+            confirmId: 'confirm-settle-record',
+            confirmLabel: `確認${actionLabel}`,
+            zClass: 'z-[60]',
+            body: `
+          <section>
+            <div class="ios-group app-sheet__fields">
+              ${infoRow('項目', escapeHTML(record.description || '單筆紀錄'))}
+              ${contactName ? infoRow(contactRole, escapeHTML(contactName)) : ''}
+              ${infoRow('金額', formatCurrency(record.amount))}
+              ${accountRow}
+            </div>
+            <p class="app-sheet__footnote">會自動記一筆今天的${actionLabel}紀錄，並把這筆標為已結清。</p>
+          </section>`,
         })
 
         const confirmSettleBtn = modal.querySelector('#confirm-settle-record')

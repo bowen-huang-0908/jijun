@@ -1891,6 +1891,279 @@ body.is-typing-item #bottom-nav {
     color-scheme: dark;
 }
 
+/* ---------- 欠款頁 ---------- */
+.app-sheet__btn-spacer {
+    width: 44px;
+}
+.app-sheet__btn:disabled {
+    opacity: 0.35;
+}
+.debt-summary {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+}
+.debt-summary__cell {
+    min-width: 0;
+    padding: 16px;
+}
+.debt-summary__cell + .debt-summary__cell {
+    border-left: 0.5px solid rgb(var(--theme-text-primary) / 0.15);
+}
+.debt-summary__label {
+    font-size: 15px;
+    color: rgb(var(--theme-text-secondary));
+}
+.debt-summary__amount {
+    font-size: 24px;
+    line-height: 32px;
+    font-weight: 700;
+    overflow-wrap: anywhere;
+}
+.debt-summary__group {
+    grid-column: 1 / -1;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 12px 16px;
+    font-size: 15px;
+    color: rgb(var(--theme-text-secondary));
+    border-top: 0.5px solid rgb(var(--theme-text-primary) / 0.15);
+}
+.debt-summary__group.hidden {
+    display: none;
+}
+.debts-page .app-sheet__fields .app-sheet__field {
+    flex: 1;
+    min-width: 0;
+    padding: 4px 24px 4px 0;
+    border: 0;
+    background-color: transparent;
+    background-position: right -4px center;
+    box-shadow: none;
+    outline: none;
+    font-size: 17px;
+    text-align: right;
+    text-align-last: right;
+    color: rgb(var(--theme-text-secondary));
+}
+.debt-section-header {
+    margin-top: 28px;
+}
+.debt-empty {
+    margin-top: 20px;
+}
+.debts-page .ios-row {
+    font-size: 17px;
+    color: rgb(var(--theme-text-primary));
+}
+.debts-page .debt-link-row {
+    --ios-separator-inset: 16px;
+    justify-content: space-between;
+    width: 100%;
+    min-height: 52px;
+}
+.debt-row {
+    --ios-separator-inset: 68px;
+    min-height: 64px;
+    cursor: pointer;
+}
+.debt-row.is-highlighted {
+    background-color: rgb(var(--theme-accent) / 0.12);
+}
+.debt-avatar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+    width: 40px;
+    height: 40px;
+    border-radius: 999px;
+    overflow: hidden;
+    font-size: 17px;
+    font-weight: 600;
+    background-color: rgb(var(--theme-text-secondary) / 0.18);
+    color: rgb(var(--theme-text-secondary));
+}
+.debt-row__name,
+.debt-row__sub {
+    display: block;
+}
+.debt-row__sub {
+    font-size: 13px;
+    line-height: 18px;
+    color: rgb(var(--theme-text-secondary));
+}
+.debt-row__settled {
+    color: rgb(var(--theme-text-secondary));
+}
+.debt-row__right {
+    display: flex;
+    flex-direction: column;
+    align-items: flex-end;
+    flex-shrink: 0;
+    gap: 4px;
+    font-weight: 600;
+}
+.debt-row__right .debt-row__sub {
+    font-weight: 400;
+}
+.debt-pay-btn {
+    position: relative;
+    min-width: 60px;
+    height: 30px;
+    padding: 0 14px;
+    border-radius: 999px;
+    font-size: 15px;
+    font-weight: 600;
+    background-color: rgb(var(--theme-accent) / 0.14);
+    color: rgb(var(--theme-accent));
+}
+/* 視覺高度 30，可點範圍補到 44 */
+.debt-pay-btn::after {
+    content: '';
+    position: absolute;
+    inset: -7px -6px;
+}
+.debt-pay-btn:active,
+.debt-primary-btn:active,
+.debt-chip:active {
+    opacity: 0.6;
+}
+.debt-progress {
+    display: block;
+    height: 4px;
+    margin: 6px 0 2px;
+    border-radius: 999px;
+    overflow: hidden;
+    background-color: rgb(var(--theme-text-secondary) / 0.2);
+}
+.debt-progress > span {
+    display: block;
+    height: 100%;
+    border-radius: 999px;
+}
+.debt-pagination {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 20px;
+    margin-top: 20px;
+    font-size: 15px;
+    color: rgb(var(--theme-text-secondary));
+}
+.debt-icon-btn {
+    width: 44px;
+    height: 44px;
+    margin: -6px 0;
+    color: rgb(var(--theme-accent));
+}
+.debt-hero {
+    text-align: center;
+}
+.debt-hero__amount {
+    font-size: 40px;
+    line-height: 48px;
+    font-weight: 700;
+    color: rgb(var(--theme-text-primary));
+}
+.debt-hero__amount.text-wabi-income {
+    color: rgb(var(--theme-income));
+}
+.debt-hero__amount.text-wabi-expense {
+    color: rgb(var(--theme-expense));
+}
+.debt-hero .debt-progress {
+    max-width: 240px;
+    margin: 10px auto 6px;
+}
+.debt-primary-btn {
+    width: 100%;
+    height: 50px;
+    margin-top: 16px;
+    border-radius: 999px;
+    font-size: 17px;
+    font-weight: 600;
+    background-color: rgb(var(--theme-accent));
+    color: #fff;
+}
+.debt-sheet-heading {
+    padding: 0 16px 10px;
+    font-size: 15px;
+    color: rgb(var(--theme-text-secondary));
+}
+.debt-sheet-heading:empty {
+    display: none;
+}
+.debt-chips {
+    display: flex;
+    gap: 8px;
+    margin: 12px 0 8px;
+}
+.debt-chip {
+    flex: 1;
+    height: 44px;
+    border-radius: 999px;
+    font-size: 15px;
+    background-color: rgb(var(--theme-surface));
+    color: rgb(var(--theme-text-primary));
+}
+.debt-chip.is-selected {
+    font-weight: 600;
+    background-color: rgb(var(--theme-accent) / 0.16);
+    color: rgb(var(--theme-accent));
+}
+.debt-plain-rows,
+.debt-actions {
+    --ios-separator-inset: 16px !important;
+}
+.debt-actions i {
+    width: 24px;
+    text-align: center;
+    color: rgb(var(--theme-accent));
+}
+.debt-textarea {
+    display: block;
+    width: 100%;
+    padding: 14px 16px;
+    border: 0;
+    outline: none;
+    box-shadow: none;
+    resize: none;
+    font-size: 17px;
+    line-height: 24px;
+    background-color: transparent;
+    color: rgb(var(--theme-text-primary));
+}
+.contact-photo {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    gap: 8px;
+    margin-bottom: 20px;
+    cursor: pointer;
+}
+.contact-photo__preview {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    width: 88px;
+    height: 88px;
+    border-radius: 999px;
+    overflow: hidden;
+    font-size: 28px;
+    background-color: rgb(var(--theme-text-secondary) / 0.18);
+    color: rgb(var(--theme-text-secondary));
+}
+.contact-photo__preview img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+}
+.contact-photo__label {
+    font-size: 15px;
+    color: rgb(var(--theme-accent));
+}
+
 /* ---------- 訂閱頁 ---------- */
 .subscriptions-page .ios-group {
     --ios-separator-inset: 64px;

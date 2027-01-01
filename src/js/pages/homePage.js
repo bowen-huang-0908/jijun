@@ -453,12 +453,12 @@ export class HomePage {
                     </div>
                     <div class="flex items-center gap-4 text-right">
                         <div>
-                            <p class="text-xs text-wabi-text-secondary">他人欠我</p>
+                            <p class="text-xs text-wabi-text-secondary">別人欠我</p>
                             <p class="text-sm font-bold text-wabi-income">${formatCurrency(totalReceivable)}</p>
                         </div>
                         <div class="w-px h-8 bg-wabi-border"></div>
                         <div>
-                            <p class="text-xs text-wabi-text-secondary">我欠他人</p>
+                            <p class="text-xs text-wabi-text-secondary">我欠別人</p>
                             <p class="text-sm font-bold text-wabi-expense">${formatCurrency(totalPayable)}</p>
                         </div>
                     </div>
