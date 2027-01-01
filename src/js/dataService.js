@@ -10,6 +10,18 @@ import {
     roundMoney,
     safeJsonParse,
 } from './utils.js'
+import { getCategoryById } from './categories.js'
+
+/** 收款／還款紀錄的標題；沒有備註時不留多餘的「 - 」，舊資料存的分類代號換成名稱 */
+function debtPaymentTitle(debt, contactName) {
+    const prefix = debt.type === 'receivable' ? '收回欠款' : '還款'
+    const note = (debt.description || '').trim()
+    const label =
+        getCategoryById('expense', note)?.name ||
+        getCategoryById('income', note)?.name ||
+        note
+    return `${prefix}：${contactName}${label ? ` - ${label}` : ''}`
+}
 
 const openDB =
     idbOpenDB ||
@@ -780,9 +792,7 @@ class DataService {
                                     amount: payment.amount,
                                     date: paymentDate,
                                     description:
-                                        debt.type === 'receivable'
-                                            ? `收回欠款：${contactName} - ${debt.description || ''}`
-                                            : `還款：${contactName} - ${debt.description || ''}`,
+                                        debtPaymentTitle(debt, contactName),
                                     ledgerId: debt.ledgerId || 1,
                                     debtId: debt.id,
                                     ...(recordAccountId
@@ -7588,9 +7598,8 @@ unbilledStartDate = new Date(lastStatementEndDate)
                     amount: amount,
                     date: formatDateToString(new Date()),
                     description:
-                        debt.type === 'receivable'
-                            ? `收回欠款：${contactName} - ${debt.description}${!isFullySettled ? ` (部分)` : ''}`
-                            : `還款：${contactName} - ${debt.description}${!isFullySettled ? ` (部分)` : ''}`,
+                        debtPaymentTitle(debt, contactName) +
+                        (isFullySettled ? '' : ' (部分)'),
                     ledgerId: debt.ledgerId,
                     debtId: id,
                     ...(recordAccountId ? { accountId: recordAccountId } : {}),
@@ -7639,6 +7648,35 @@ unbilledStartDate = new Date(lastStatementEndDate)
     // ==================== 欠款紀錄完整性修復 ====================
     // 快速判斷是否需要執行欠款紀錄修復（不建立任何紀錄，僅掃描）。
     // 用於決定是否需要在啟動時顯示轉換提示 Modal。
+    /**
+     * 清掉欠款已被刪除、卻還留著的收款／還款紀錄。
+     * 共用帳本的欠款可能只是還沒同步到，不處理。
+     * @returns {Promise<number>} 刪除的筆數
+     */
+    async removeOrphanedDebtPayments() {
+        // 直接讀 db：getDebts() 失敗時會回傳空陣列，會誤判成全部都是殘留
+        const debts = await this.db.getAll('debts')
+        const ids = new Set(debts.map(d => String(d.id)))
+        const uuids = new Set(debts.map(d => d.uuid).filter(Boolean))
+        const sharedLedgers = new Set(
+            (await this.db.getAll('ledgers'))
+                .filter(l => l.type === 'shared')
+                .map(l => l.id)
+        )
+        const orphans = (await this.db.getAll('records')).filter(
+            r =>
+                (r.category === 'debt_collection' ||
+                    r.category === 'debt_repayment') &&
+                r.debtId !== null &&
+                r.debtId !== undefined &&
+                !ids.has(String(r.debtId)) &&
+                !uuids.has(r.debtUuid) &&
+                !sharedLedgers.has(r.ledgerId)
+        )
+        for (const record of orphans) await this.deleteRecord(record.id)
+        return orphans.length
+    }
+
     async needsDebtRepair() {
         try {
             const debts = await this.getDebts({ allLedgers: true })
@@ -7768,9 +7806,7 @@ for (const accounts of accountMap.values()) {
                             date:
                                 payment.date || formatDateToString(new Date()),
                             description:
-                                debt.type === 'receivable'
-                                    ? `收回欠款：${contactName} - ${debt.description || ''}`
-                                    : `還款：${contactName} - ${debt.description || ''}`,
+                                debtPaymentTitle(debt, contactName),
                             ledgerId: debt.ledgerId || this.activeLedgerId,
                             debtId: debt.id,
                             // 預先產生 uuid，addRecord 沿用，免於補建後再查回紀錄

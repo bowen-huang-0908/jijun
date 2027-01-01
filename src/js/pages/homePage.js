@@ -461,7 +461,7 @@ export class HomePage {
                 .querySelector('#home-add-debt-btn')
                 .addEventListener('click', () => {
                     const dm = this.app.debtManager
-                    dm.onChange = () => this.loadDebtSummary()
+                    dm.onChange = () => this.loadHomePageData()
                     dm.showAddDebtModal()
                 })
         } catch (e) {

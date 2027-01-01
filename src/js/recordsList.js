@@ -1179,7 +1179,11 @@ export class RecordsListManager {
 
         const hasDescription = record.description && record.description.trim() !== ''
         // 只顯示「圖示＋項目」：分類名稱改由圖示表示；沒有項目（或欄位設定隱藏項目）時才顯示分類名稱
-        const primaryText = hasDescription && showDescription ? record.description.trim() : name
+        // 舊的收款／還款紀錄在欠款沒寫備註時，標題會留下多餘的「 -」
+        const description = isDebtSettlement
+            ? (record.description || '').trim().replace(/\s+-$/, '')
+            : (record.description || '').trim()
+        const primaryText = hasDescription && showDescription ? description : name
 
         const debtLinkAttr =
             debtBadge &&

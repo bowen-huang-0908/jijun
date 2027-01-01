@@ -1795,7 +1795,13 @@ export class AddPage {
                             contactId: debtContactId,
                             amount: amount,
                             date: currentDate,
-                            description: noteInput.value || selectedCategory,
+                            description:
+                                noteInput.value ||
+                                this.app.categoryManager.getCategoryById(
+                                    currentType,
+                                    selectedCategory
+                                )?.name ||
+                                '',
                             recordId: numericId,
                         })
                         await this.app.dataService.updateRecord(numericId, {
@@ -1839,7 +1845,13 @@ export class AddPage {
                         contactId: debtContactId,
                         amount: amount,
                         date: currentDate,
-                        description: noteInput.value || selectedCategory,
+                        description:
+                                noteInput.value ||
+                                this.app.categoryManager.getCategoryById(
+                                    currentType,
+                                    selectedCategory
+                                )?.name ||
+                                '',
                         recordId: newRecordId,
                     })
                     await this.app.dataService.updateRecord(newRecordId, {

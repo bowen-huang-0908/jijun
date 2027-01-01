@@ -12,7 +12,7 @@ import {
     getSafeIconClass,
     getSafeBgColorStyle,
 } from './utils.js'
-import { getCategoryById } from './categories.js'
+import { CATEGORIES, getCategoryById } from './categories.js'
 import {
     deleteDebtWithPayments,
     describePaymentRecords,
@@ -403,6 +403,7 @@ export class DebtManager {
         )
         if (!setting?.value) return ''
         const accounts = await this.dataService.getAccounts()
+        if (!accounts.length) return ''
         // 還款無法入信用卡帳戶：信用卡會轉導至自動扣繳帳戶／現金
         const defaultId =
             (await this.dataService.resolveDefaultSettleAccountId(
@@ -1191,6 +1192,13 @@ export class DebtManager {
             ? this.currentContactFilter
             : null
         const selectedContact = debtToEdit?.contactId ?? filteredContact
+        // 新增欠款會同時記一筆明細（與記帳頁相同），需要分類與付款帳戶
+        const categories = isEdit
+            ? []
+            : this._expenseCategories()
+        const accountRow = isEdit
+            ? ''
+            : await this._accountRow('debt-account', '付款帳戶')
 
         const { modal, close } = this._openSheet({
             id: 'add-debt-modal',
@@ -1216,9 +1224,20 @@ export class DebtManager {
                 <input type="date" id="debt-date" class="app-sheet__field" value="${escapeHTML(debtToEdit?.date || formatDateToString(new Date()))}">
               </label>
               <label class="ios-row">
-                <span>備註</span>
-                <input type="text" id="debt-description" class="app-sheet__field" placeholder="例如 午餐代墊" value="${escapeHTML(debtToEdit?.description || '')}">
+                <span>項目</span>
+                <input type="text" id="debt-description" class="app-sheet__field" placeholder="例如 晚餐" value="${escapeHTML(debtToEdit?.description || '')}">
               </label>
+              ${
+                  isEdit
+                      ? ''
+                      : `<label class="ios-row">
+                <span>分類</span>
+                <select id="debt-category" class="app-sheet__field">
+                  ${categories.map(c => `<option value="${escapeHTML(c.id)}">${escapeHTML(c.name)}</option>`).join('')}
+                </select>
+              </label>
+              ${accountRow}`
+              }
             </div>
           </section>
           ${
@@ -1231,7 +1250,7 @@ export class DebtManager {
                 <input type="number" inputmode="decimal" id="debt-initial-paid" class="app-sheet__field" min="0" step="any" placeholder="選填">
               </label>
             </div>
-            <p class="app-sheet__footnote">已經還了一部分才開始記時填寫，不會產生記帳紀錄。</p>
+            <p class="app-sheet__footnote">以前就欠、已經還了一部分才填。填了只追蹤剩下的錢，不會記進明細。</p>
           </section>`
           }`,
         })
@@ -1255,6 +1274,11 @@ export class DebtManager {
             if (paidLabel)
                 paidLabel.textContent =
                     selectedType === 'receivable' ? '對方已還' : '我已還'
+            // 別人先付的錢不會動到我的帳戶
+            modal
+                .querySelector('#debt-account')
+                ?.closest('.ios-row')
+                .classList.toggle('hidden', selectedType === 'payable')
         }
         updateUI()
         modal.querySelectorAll('.debt-type-btn').forEach(btn => {
@@ -1324,9 +1348,21 @@ export class DebtManager {
                             debtToEdit.id,
                             debtData
                         )
+                        await this._syncLinkedRecord(debtToEdit, debtData)
                         showToast('已更新欠款', 'success')
                     } else {
-                        await this.dataService.addDebt(debtData)
+                        if (initialPaidAmount > 0)
+                            await this.dataService.addDebt(debtData)
+                        else
+                            await this._addDebtWithRecord(debtData, {
+                                category:
+                                    modal.querySelector('#debt-category').value,
+                                accountId:
+                                    Number(
+                                        modal.querySelector('#debt-account')
+                                            ?.value
+                                    ) || null,
+                            })
                         showToast('已新增欠款', 'success')
                     }
 
@@ -1338,6 +1374,55 @@ export class DebtManager {
                 '儲存失敗'
             )
         })
+    }
+
+    /** 新增欠款可選的支出分類（不含收付欠款用的系統分類） */
+    _expenseCategories() {
+        const all =
+            this.app?.categoryManager?.getAllCategories('expense') ||
+            CATEGORIES.expense
+        return all.filter(
+            c => !['debt_repayment', 'balance_adjustment'].includes(c.id)
+        )
+    }
+
+    /** 記一筆支出並掛上欠款，結果與記帳頁開啟欠款時相同 */
+    async _addDebtWithRecord(debtData, { category, accountId }) {
+        const recordId = await this.dataService.addRecord({
+            type: 'expense',
+            category,
+            amount: debtData.amount,
+            date: debtData.date,
+            description: debtData.description,
+            accountId,
+        })
+        if (!recordId) throw new Error('紀錄未建立')
+        const categoryName = this._expenseCategories().find(
+            c => c.id === category
+        )?.name
+        const debtId = await this.dataService.addDebt({
+            ...debtData,
+            description: debtData.description || categoryName || '',
+            recordId,
+        })
+        await this.dataService.updateRecord(recordId, {
+            debtId,
+            contactId: debtData.contactId,
+        })
+    }
+
+    /** 編輯欠款後，原本與欠款一致的紀錄欄位一起更新 */
+    async _syncLinkedRecord(oldDebt, newData) {
+        if (!oldDebt.recordId) return
+        const record = await this.dataService.getRecord(oldDebt.recordId)
+        if (!record) return
+        const updates = { contactId: newData.contactId }
+        if (record.amount === (oldDebt.originalAmount ?? oldDebt.amount))
+            updates.amount = newData.amount
+        if (record.date === oldDebt.date) updates.date = newData.date
+        if (record.description && record.description === oldDebt.description)
+            updates.description = newData.description
+        await this.dataService.updateRecord(record.id, updates)
     }
 
     /** 新增聯絡人後，更新頁面上的「對象」選單 */

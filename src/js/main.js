@@ -162,6 +162,13 @@ export class EasyAccountingApp {
         } catch (e) {
             console.error('欠款紀錄完整性檢查失敗:', e)
         }
+        try {
+            const removed = await this.dataService.removeOrphanedDebtPayments()
+            if (removed > 0)
+                showToast(`已清掉 ${removed} 筆欠款已刪除的收款／還款紀錄`)
+        } catch (e) {
+            console.error('整理欠款與群組紀錄失敗:', e)
+        }
 
         // 並行初始化無相依關係的核心模組與服務（單一服務失敗不阻塞路由啟動）
         const initResults = await Promise.allSettled([

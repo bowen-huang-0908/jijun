@@ -1918,6 +1918,30 @@ describe('DebtManager - 既有款項登記基線', () => {
         expect(ds.addDebt).toHaveBeenCalledWith(expect.objectContaining({ contactId: 50, amount: 50 }))
     })
 
+    it('新增欠款同時記一筆明細，與記帳頁相同；填了已還金額則不記', async () => {
+        await ds.addContact({ name: '小明' })
+        ds.addRecord = vi.fn().mockResolvedValue(900)
+        const save = async paid => {
+            await dm.showAddDebtModal()
+            const modal = document.querySelector('#add-debt-modal')
+            modal.querySelector('#debt-new-contact').value = '小明'
+            modal.querySelector('#debt-amount').value = '50'
+            modal.querySelector('#debt-initial-paid').value = paid
+            modal.querySelector('#save-debt-btn').click()
+            await flush()
+            document.querySelector('#add-debt-modal')?.remove()
+        }
+        await save('')
+        expect(ds.addRecord).toHaveBeenCalledWith(
+            expect.objectContaining({ type: 'expense', category: 'food', amount: 50 })
+        )
+        expect(ds.addDebt).toHaveBeenLastCalledWith(
+            expect.objectContaining({ recordId: 900, description: '飲食' })
+        )
+        await save('10')
+        expect(ds.addRecord).toHaveBeenCalledTimes(1)
+    })
+
     it('從其他頁開啟新增欠款，存檔後通知來源頁重整', async () => {
         await ds.addContact({ name: '小明' })
         dm.onChange = vi.fn()
