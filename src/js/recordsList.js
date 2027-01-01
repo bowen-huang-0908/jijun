@@ -17,6 +17,14 @@ import {
 import { createDateRangeModal } from './datePickerModal.js'
 import { attachSwipeToDelete } from './swipeActions.js'
 import { deleteRecordWithConfirm } from './recordActions.js'
+import { openAppSheet } from './appSheet.js'
+import {
+    NO_GROUP,
+    isAutoGroupPeriod,
+    loadFilterGroups,
+    matchesGroup,
+    switchGroup,
+} from './groupFilter.js'
 
 let isAppFirstLoaded = true
 
@@ -175,12 +183,15 @@ export class RecordsListManager {
             type: 'all',
             categories: new Set(),
             accounts: new Set(), // Add accounts filter
+            groupId: null,
+            groupPeriod: null,
             customStartDate: null,
             customEndDate: null,
             searchQuery: '',
         }
 
         this.highlightGroupId = null
+        this.groups = []
 
         // 明細欄位管理器：目前可見欄位（init 時從 per-ledger setting 載入）
         this.visibleFields = [...RECORD_FIELD_IDS]
@@ -266,6 +277,20 @@ export class RecordsListManager {
                 .classList.remove('hidden')
         }
 
+        try {
+            this.groups = await loadFilterGroups(this.dataService)
+        } catch (err) {
+            console.warn('Failed to load groups for records filter:', err)
+        }
+        // 篩選中的群組已被刪除或換了帳本：取消篩選
+        if (
+            this.filters.groupId &&
+            !this.groups.some(g => g.id === this.filters.groupId) &&
+            !(this.filters.groupId === NO_GROUP && this.groups.length)
+        ) {
+            await switchGroup(this.dataService, this.filters, null)
+        }
+
         this.modalsContainer = this.container.querySelector(
             '#records-modals-container'
         )
@@ -287,6 +312,8 @@ export class RecordsListManager {
                     type: this.filters.type,
                     categories: Array.from(this.filters.categories),
                     accounts: Array.from(this.filters.accounts),
+                    groupId: this.filters.groupId,
+                    groupPeriod: this.filters.groupPeriod,
                     customStartDate: this.filters.customStartDate,
                     customEndDate: this.filters.customEndDate,
                     searchQuery: this.filters.searchQuery,
@@ -308,6 +335,8 @@ export class RecordsListManager {
                 type: data.type || 'all',
                 categories: new Set(data.categories || []),
                 accounts: new Set(data.accounts || []),
+                groupId: data.groupId || null,
+                groupPeriod: data.groupPeriod || null,
                 customStartDate: data.customStartDate || null,
                 customEndDate: data.customEndDate || null,
                 searchQuery: data.searchQuery || '',
@@ -322,6 +351,7 @@ export class RecordsListManager {
     _restoreFilterUI() {
         this.updatePeriodButtons()
         this.updateTypeButtons()
+        this._updateGroupButton()
         this.updateHeaderTitle()
         // Restore search input
         const searchInput = this.container.querySelector(
@@ -341,13 +371,17 @@ export class RecordsListManager {
     }
 
     async _saveLastPeriodState() {
+        // 選群組自動帶入的日期不算使用者選的期間
+        const state = isAutoGroupPeriod(this.filters)
+            ? this.filters.groupPeriod.previous
+            : this.filters
         try {
             await this.dataService.saveSetting({
                 key: 'lastRecordsPeriodState',
                 value: {
-                    period: this.filters.period,
-                    customStartDate: this.filters.customStartDate,
-                    customEndDate: this.filters.customEndDate,
+                    period: state.period,
+                    customStartDate: state.customStartDate,
+                    customEndDate: state.customEndDate,
                 },
             })
         } catch (error) {
@@ -459,6 +493,10 @@ export class RecordsListManager {
                     this.showAccountFilterModal()
                 })
         }
+
+        this.container
+            .querySelector('#records-group-filter-btn')
+            ?.addEventListener('click', () => this.showGroupFilterSheet())
 
         const fieldsBtn = this.container.querySelector('#records-fields-btn')
         if (fieldsBtn)
@@ -740,6 +778,9 @@ export class RecordsListManager {
             )
         }
 
+        const inGroup = r => matchesGroup(r, this.filters.groupId)
+        baseFilteredRecords = baseFilteredRecords.filter(inGroup)
+
         if (this.filters.searchQuery) {
             const query = this.filters.searchQuery
             // Check if any group names match the search query
@@ -767,7 +808,7 @@ export class RecordsListManager {
                 const matchedIds = new Set(matchedRecords.map(r => r.id))
                 // Add any records from matched groups that weren't already included
                 this.records.forEach(r => {
-                    if (r.groupId && matchedGroupIds.has(r.groupId) && !matchedIds.has(r.id)) {
+                    if (r.groupId && matchedGroupIds.has(r.groupId) && !matchedIds.has(r.id) && inGroup(r)) {
                         baseFilteredRecords.push(r)
                     }
                 })
@@ -902,8 +943,10 @@ export class RecordsListManager {
                 const recordsOnDate = groupedByDate[date]
 
                 // Separate grouped and non-grouped records
-                const groupedRecords = recordsOnDate.filter(r => r.groupId)
-                const standaloneRecords = recordsOnDate.filter(r => !r.groupId)
+                // 已篩選單一群組時，不必每天重複顯示群組名稱
+                const showGroupBlocks = this.filters.groupId === null
+                const groupedRecords = recordsOnDate.filter(r => showGroupBlocks && r.groupId)
+                const standaloneRecords = recordsOnDate.filter(r => !showGroupBlocks || !r.groupId)
 
                 // Group by groupId
                 const byGroupId = groupedRecords.reduce((acc, r) => {
@@ -1537,6 +1580,60 @@ export class RecordsListManager {
                 }
             })
         }
+    }
+
+    /** 群組膠囊：沒有群組時隱藏，篩選中顯示群組名稱；「欄位」改為只留圖示以騰出空間 */
+    _updateGroupButton() {
+        const btn = this.container.querySelector('#records-group-filter-btn')
+        if (!btn) return
+        const { groupId } = this.filters
+        btn.classList.toggle('hidden', this.groups.length === 0)
+        btn.classList.toggle('is-filtering', groupId !== null)
+        btn.querySelector('p').textContent =
+            groupId === null
+                ? '群組'
+                : groupId === NO_GROUP
+                  ? '不含群組'
+                  : this.groups.find(g => g.id === groupId)?.name || '群組'
+        this.container
+            .querySelector('#records-fields-btn p')
+            ?.classList.toggle('hidden', this.groups.length > 0)
+    }
+
+    showGroupFilterSheet() {
+        const options = [
+            { id: null, name: '全部紀錄' },
+            { id: NO_GROUP, name: '不含群組' },
+        ]
+        const row = ({ id, name }) => `
+            <button type="button" class="ios-row ios-settings-link group-filter-option" data-group-id="${escapeHTML(id ?? '')}" aria-pressed="${id === this.filters.groupId}">
+                <span class="truncate">${escapeHTML(name)}</span>
+                ${id === this.filters.groupId ? '<i class="fa-solid fa-check" aria-hidden="true"></i>' : ''}
+            </button>`
+        const { modal, close } = openAppSheet({
+            id: 'group-filter-modal',
+            title: '篩選群組',
+            cancelId: 'close-group-filter',
+            body: `
+                <div class="ios-group">${options.map(row).join('')}</div>
+                <h4 class="ios-section-header">群組</h4>
+                <div class="ios-group">${this.groups.map(row).join('')}</div>
+                <p class="app-sheet__footnote">選了群組，會改看它從第一筆到最後一筆的整段日期。</p>`,
+        })
+        modal.querySelectorAll('.group-filter-option').forEach(btn =>
+            btn.addEventListener('click', async () => {
+                close()
+                await switchGroup(
+                    this.dataService,
+                    this.filters,
+                    btn.dataset.groupId || null
+                )
+                this._saveSessionFilters()
+                this.updatePeriodButtons()
+                this._updateGroupButton()
+                await this.loadAndRenderRecords()
+            })
+        )
     }
 
     /**

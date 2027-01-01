@@ -11,6 +11,7 @@ import {
     safeJsonParse,
 } from './utils.js'
 import { getCategoryById } from './categories.js'
+import { matchesGroup } from './groupFilter.js'
 
 /** 收款／還款紀錄的標題；沒有備註時不留多餘的「 - 」，舊資料存的分類代號換成名稱 */
 function debtPaymentTitle(debt, contactName) {
@@ -1742,13 +1743,16 @@ class DataService {
         endDate,
         accountId = null,
         offsetTransfers = false,
-        contactId = null
+        contactId = null,
+        groupId = null
     ) {
         const filters = { startDate, endDate }
         if (accountId) {
             filters.accountId = accountId
         }
-        let records = await this.getRecords(filters)
+        let records = (await this.getRecords(filters)).filter(r =>
+            matchesGroup(r, groupId)
+        )
 
         if (offsetTransfers) {
             records = records.filter(r => r.category !== 'transfer')

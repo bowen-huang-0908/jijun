@@ -1936,7 +1936,8 @@ body.is-typing-item #bottom-nav {
 .debt-summary__group.hidden {
     display: none;
 }
-.debts-page .app-sheet__fields .app-sheet__field {
+.debts-page .app-sheet__fields .app-sheet__field,
+.stats-filters .app-sheet__fields .app-sheet__field {
     flex: 1;
     min-width: 0;
     padding: 4px 24px 4px 0;
@@ -3030,4 +3031,31 @@ button.record-tag:active {
 }
 .pace__legend i.is-budget {
     border-top: 2px dashed rgb(var(--theme-text-secondary));
+}
+
+/* ---------- 群組篩選 ---------- */
+.stats-filters .ios-group,
+#group-filter-modal .ios-group {
+    --ios-separator-inset: 16px;
+}
+#group-filter-modal .ios-row {
+    width: 100%;
+    text-align: left;
+}
+#group-filter-modal .ios-row > span {
+    flex: 1;
+    min-width: 0;
+}
+#group-filter-modal .fa-check {
+    color: rgb(var(--theme-accent));
+}
+#records-group-filter-btn.is-filtering {
+    border-color: transparent;
+    background-color: rgb(var(--theme-accent) / 0.16);
+}
+#records-group-filter-btn.is-filtering > * {
+    color: rgb(var(--theme-accent));
+}
+#group-filter-modal .ios-section-header {
+    margin-top: 24px;
 }

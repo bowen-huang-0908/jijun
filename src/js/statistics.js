@@ -4,6 +4,13 @@ import { zhTW } from 'date-fns/locale'
 import { formatCurrency, getDateRange, escapeHTML, getSafeIconClass, isSafeHexColor } from './utils.js'
 import { createDateRangeModal } from './datePickerModal.js'
 import { computeNetCashflowBalance } from './dataService.js'
+import {
+    NO_GROUP,
+    isAutoGroupPeriod,
+    loadFilterGroups,
+    matchesGroup,
+    switchGroup,
+} from './groupFilter.js'
 import { themedColor, categoryChartColor } from './chartTheme.js'
 
 Chart.register(...registerables)
@@ -19,12 +26,15 @@ export class StatisticsManager {
         this.advancedModeEnabled = false
         this.contacts = []
         this.debtModeEnabled = false
+        this.groups = []
         this.filters = {
             period: 'month',
             customStartDate: null,
             customEndDate: null,
             selectedAccountId: null, // null means all accounts
             selectedContactId: null, // null means all contacts (#MOZE-TGT)
+            groupId: null,
+            groupPeriod: null,
         }
     }
 
@@ -71,26 +81,6 @@ export class StatisticsManager {
             )
             .join('')
 
-        const accountFilterHTML = this.advancedModeEnabled
-            ? `
-
-                    <div class="mb-4">
-
-                        <label for="stats-account-filter" class="text-sm text-wabi-text-secondary">帳戶</label>
-
-                        <select id="stats-account-filter" class="w-full mt-1 py-2 px-4 rounded-full border-wabi-border bg-wabi-surface focus:ring-wabi-accent focus:border-wabi-accent">
-
-                            <option value="all">所有帳戶</option>
-
-                            ${accountFilterOptions}
-
-                        </select>
-
-                    </div>
-
-                `
-            : ''
-
         const contactFilterOptions = this.contacts
             .map(
                 c =>
@@ -98,31 +88,62 @@ export class StatisticsManager {
             )
             .join('')
 
-        const contactFilterHTML =
-            this.debtModeEnabled && this.contacts.length > 0
-                ? `
-                    <div class="mb-4">
-                        <label for="stats-contact-filter" class="text-sm text-wabi-text-secondary">對象</label>
-                        <select id="stats-contact-filter" class="w-full mt-1 py-2 px-4 rounded-full border-wabi-border bg-wabi-surface focus:ring-wabi-accent focus:border-wabi-accent">
-                            <option value="all">所有對象</option>
-                            ${contactFilterOptions}
-                        </select>
-                        <p class="text-xs text-wabi-text-secondary mt-1">僅統計與該對象欠款相關的紀錄</p>
-                    </div>
-                `
-                : ''
+        try {
+            this.groups = await loadFilterGroups(this.dataService)
+        } catch (e) {
+            console.warn('Failed to load groups for stats:', e)
+            this.groups = []
+        }
+
+        const filterRow = (id, label, allLabel, options) => `
+            <label class="ios-row">
+                <span>${label}</span>
+                <select id="${id}" class="app-sheet__field">
+                    <option value="all">${allLabel}</option>
+                    ${options}
+                </select>
+            </label>`
+        const filterRows = [
+            this.advancedModeEnabled &&
+                filterRow(
+                    'stats-account-filter',
+                    '帳戶',
+                    '所有帳戶',
+                    accountFilterOptions
+                ),
+            this.debtModeEnabled &&
+                this.contacts.length > 0 &&
+                filterRow(
+                    'stats-contact-filter',
+                    '對象',
+                    '所有對象',
+                    contactFilterOptions
+                ),
+            this.groups.length > 0 &&
+                filterRow(
+                    'stats-group-filter',
+                    '群組',
+                    '所有紀錄',
+                    `<option value="${NO_GROUP}">不含群組</option>` +
+                        this.groups
+                            .map(
+                                g =>
+                                    `<option value="${escapeHTML(g.id)}">${escapeHTML(g.name)}</option>`
+                            )
+                            .join('')
+                ),
+        ].filter(Boolean)
+        const filtersHTML = filterRows.length
+            ? `<div class="stats-filters mb-6">
+                <div class="ios-group app-sheet__fields">${filterRows.join('')}</div>
+                <p id="stats-filter-note" class="app-sheet__footnote hidden"></p>
+            </div>`
+            : ''
 
         this.container.innerHTML = `
+            ${filtersHTML}
 
-        
-
-                            ${accountFilterHTML}
-
-                            ${contactFilterHTML}
-
-        
-
-                            <!-- Time Range Selector -->
+            <!-- Time Range Selector -->
             <div class="flex h-10 w-full items-center justify-center rounded-full bg-gray-200/50 p-1 mb-6">
                 <button data-period="week" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">週</button>
                 <button data-period="month" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">月</button>
@@ -245,6 +266,18 @@ export class StatisticsManager {
             }
         }
 
+        this.container
+            .querySelector('#stats-group-filter')
+            ?.addEventListener('change', async e => {
+                await switchGroup(
+                    this.dataService,
+                    this.filters,
+                    e.target.value === 'all' ? null : e.target.value
+                )
+                this.updatePeriodButtons()
+                await this.loadStatisticsData()
+            })
+
         if (this.debtModeEnabled && this.contacts.length > 0) {
             const contactFilter = this.container.querySelector(
                 '#stats-contact-filter'
@@ -263,6 +296,23 @@ export class StatisticsManager {
                 })
             }
         }
+    }
+
+    /** 說明目前的篩選實際看的範圍 */
+    _updateFilterNote() {
+        const note = this.container.querySelector('#stats-filter-note')
+        if (!note) return
+        const { selectedContactId, customStartDate, customEndDate } =
+            this.filters
+        const lines = []
+        if (selectedContactId !== null)
+            lines.push('只統計與該對象欠款相關的紀錄。')
+        if (isAutoGroupPeriod(this.filters))
+            lines.push(
+                `群組整段日期：${customStartDate.replaceAll('-', '/')}–${customEndDate.replaceAll('-', '/')}`
+            )
+        note.innerHTML = lines.join('<br>')
+        note.classList.toggle('hidden', lines.length === 0)
     }
 
     updatePeriodButtons() {
@@ -286,6 +336,7 @@ export class StatisticsManager {
     }
 
     async loadStatisticsData() {
+        this._updateFilterNote()
         const dateRange =
             this.filters.period === 'custom' && this.filters.customStartDate
                 ? {
@@ -300,7 +351,8 @@ export class StatisticsManager {
             dateRange.endDate,
             this.filters.selectedAccountId,
             offsetTransfers,
-            this.filters.selectedContactId ?? null
+            this.filters.selectedContactId ?? null,
+            this.filters.groupId ?? null
         )
 
         // Handle Account Balance display (#BAL-DRY：統一委派全站帳戶餘額單一真相源，與帳戶管理頁語意一致)
@@ -745,6 +797,7 @@ export class StatisticsManager {
         const dailyCounts = {}
         let maxAmount = 0
         records.forEach(r => {
+            if (!matchesGroup(r, this.filters.groupId)) return
             const date = r.date // YYYY-MM-DD
             dailyCounts[date] = (dailyCounts[date] || 0) + r.amount
             if (dailyCounts[date] > maxAmount) maxAmount = dailyCounts[date]

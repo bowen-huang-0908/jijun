@@ -189,7 +189,9 @@ describe('StatisticsManager constructor', () => {
             customStartDate: null,
             customEndDate: null,
             selectedAccountId: null,
-            selectedContactId: null
+            selectedContactId: null,
+            groupId: null,
+            groupPeriod: null
         })
     })
 
@@ -742,6 +744,7 @@ describe('StatisticsManager.loadStatisticsData', () => {
             expected.endDate,
             null,
             true,
+            null,
             null
         )
     })
@@ -757,6 +760,7 @@ describe('StatisticsManager.loadStatisticsData', () => {
             '2026-06-15',
             null,
             true,
+            null,
             null
         )
     })
