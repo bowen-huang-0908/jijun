@@ -17,22 +17,6 @@ export class StatsPage {
                     <h1 class="text-lg font-bold text-wabi-primary flex-1 text-center">收支分析</h1>
                 </header>
                 <main class="flex-1 p-4 pb-24">
-                    <a href="#comparison" class="flex items-center gap-3 p-4 rounded-3xl bg-wabi-accent/10 border border-wabi-accent/30 mb-6 hover:bg-wabi-accent/20 transition-colors">
-                        <i class="fa-solid fa-chart-column text-wabi-accent text-lg"></i>
-                        <div class="flex-1">
-                            <p class="text-sm font-bold text-wabi-accent">跨月比較報表</p>
-                            <p class="text-xs text-wabi-text-secondary">選擇 2-4 個月/年度，對比收支與分類支出變化</p>
-                        </div>
-                        <i class="fa-solid fa-chevron-right text-wabi-text-secondary"></i>
-                    </a>
-                    <a href="#retirement" class="flex items-center gap-3 p-4 rounded-3xl bg-wabi-surface border border-wabi-border mb-6 hover:bg-wabi-bg transition-colors">
-                        <i class="fa-solid fa-umbrella-beach text-wabi-primary text-lg"></i>
-                        <div class="flex-1">
-                            <p class="text-sm font-bold text-wabi-text-primary">退休分析 <span class="text-[10px] px-1.5 py-0.5 rounded-full bg-amber-500/15 text-amber-600 dark:text-amber-500 align-middle">實驗性</span></p>
-                            <p class="text-xs text-wabi-text-secondary">Monte Carlo 模擬：估算現有儲蓄能撐到目標年數的機率</p>
-                        </div>
-                        <i class="fa-solid fa-chevron-right text-wabi-text-secondary"></i>
-                    </a>
                     <div id="stats-container"></div>
                     <div id="stats-calendar-container" class="mt-6"></div>
                 </main>

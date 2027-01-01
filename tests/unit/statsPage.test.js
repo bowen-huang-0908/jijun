@@ -76,12 +76,12 @@ describe('StatsPage.render() — 頁面骨架', () => {
         expect(h1.textContent).toContain('收支分析')
     })
 
-    it('渲染跨月比較報表入口連結 (#comparison)', async () => {
+    it('不顯示跨月比較與退休分析入口', async () => {
         const page = new StatsPage(makeApp())
         await page.render()
-        const link = page.app.appContainer.querySelector('a[href="#comparison"]')
-        expect(link).toBeTruthy()
-        expect(link.textContent).toContain('跨月比較報表')
+        const el = page.app.appContainer
+        expect(el.querySelector('a[href="#comparison"]')).toBeNull()
+        expect(el.querySelector('a[href="#retirement"]')).toBeNull()
     })
 
     it('渲染 #stats-container 與 #stats-calendar-container 容器', async () => {
