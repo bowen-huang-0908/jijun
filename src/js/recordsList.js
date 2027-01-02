@@ -1458,7 +1458,7 @@ export class RecordsListManager {
             cancelId: 'close-acc-modal',
             confirmId: 'apply-acc-filter',
             confirmLabel: '套用',
-            body: `<div class="ios-group records-sheet__plain">${this.accounts
+            body: `<div class="ios-group app-sheet__plain">${this.accounts
                 .map(
                     account => `
                 <label class="ios-row app-sheet__option">
@@ -1617,7 +1617,7 @@ export class RecordsListManager {
             <label class="ios-row app-sheet__option ${fieldAvailable ? '' : 'opacity-50'}">
                 <span class="app-sheet__label">
                     <span class="block">${escapeHTML(def.label)}</span>
-                    <span class="records-sheet__hint">${escapeHTML(hint)}</span>
+                    <span class="app-sheet__hint">${escapeHTML(hint)}</span>
                 </span>
                 <input type="checkbox" data-field-id="${def.id}" ${checked ? 'checked' : ''} ${fieldAvailable ? '' : 'disabled'}>
                 <i class="fa-solid fa-check app-sheet__check" aria-hidden="true"></i>
@@ -1631,7 +1631,7 @@ export class RecordsListManager {
             cancelId: 'close-fields-modal',
             confirmId: 'apply-fields-btn',
             confirmLabel: '套用',
-            body: `<div class="ios-group records-sheet__plain">${rowsHtml}</div>
+            body: `<div class="ios-group app-sheet__plain">${rowsHtml}</div>
                 <p class="app-sheet__footnote">圖示與金額永遠顯示。</p>`,
         })
 

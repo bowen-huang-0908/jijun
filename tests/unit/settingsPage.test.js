@@ -140,16 +140,47 @@ describe('SettingsPage - render() 頁面骨架', () => {
         page = new SettingsPage(app)
     })
 
-    it('渲染四大區塊標題與 GitHub 連結', async () => {
+    it('渲染四個區塊標題與 GitHub 連結', async () => {
         await page.render()
         const html = app.appContainer.innerHTML
-        for (const t of ['設定', '應用程式', '資料管理', '關於', '贊助作者', '實驗功能']) {
+        for (const t of ['設定', '記帳工具', '備份與資料', '外觀與偏好', '關於', '贊助作者']) {
             expect(html).toContain(t)
         }
         expect(modalOf('github-repo-link')).not.toBeNull()
         expect(modalOf('github-repo-link').getAttribute('href')).toBe(
             'https://github.com/ADT109119/jijun'
         )
+    })
+
+    it('功能開關收在面板內，並顯示已開啟的數量', async () => {
+        app = makeApp({ settings: { debtManagementEnabled: true, groupManagementEnabled: true } }).app
+        page = new SettingsPage(app)
+        await page.render()
+        await flushAll()
+        const sheet = modalOf('feature-toggles-sheet')
+        expect(sheet.classList.contains('hidden')).toBe(true)
+        expect(modalOf('feature-toggles-count').textContent).toBe('已開 2 / 4')
+        expect(modalOf('manage-debts-link-container').classList.contains('hidden')).toBe(false)
+        expect(modalOf('manage-amortizations-link-container').classList.contains('hidden')).toBe(true)
+
+        modalOf('feature-toggles-btn').click()
+        expect(sheet.classList.contains('hidden')).toBe(false)
+        modalOf('debt-management-toggle').click()
+        await flushAll()
+        expect(modalOf('feature-toggles-count').textContent).toBe('已開 1 / 4')
+        expect(modalOf('manage-debts-link-container').classList.contains('hidden')).toBe(true)
+
+        sheet.click()
+        expect(sheet.classList.contains('hidden')).toBe(true)
+    })
+
+    it('「更多」面板可開啟並以 ✕ 關閉', async () => {
+        await page.render()
+        const sheet = modalOf('about-more-sheet')
+        modalOf('about-more-btn').click()
+        expect(sheet.classList.contains('hidden')).toBe(false)
+        modalOf('close-about-more').click()
+        expect(sheet.classList.contains('hidden')).toBe(true)
     })
 
     it('顯示最新版本號（來自 changelogManager）', async () => {
@@ -184,7 +215,7 @@ describe('SettingsPage - render() 頁面骨架', () => {
         const rewardBtn = modalOf('sponsor-reward-ad-btn')
         expect(rewardBtn).not.toBeNull()
         // iOS 分組：區段標題在卡片外、同一個 <section> 內
-        expect(rewardBtn.closest('section').querySelector('h3').textContent).toBe('系統偏好')
+        expect(rewardBtn.closest('section').querySelector('h3').textContent).toBe('外觀與偏好')
     })
 
     it('Android APK 時顯示發票載具設定項', async () => {

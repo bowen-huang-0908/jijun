@@ -11,177 +11,101 @@ export class PreferencesPage {
                              window.Capacitor.isNativePlatform?.() && 
                              window.Capacitor.getPlatform?.() === 'android';
 
+        const icon = (iconClass, color) =>
+            `<div class="ios-settings-icon" style="background-color: ${color}"><i class="fa-solid ${iconClass}" aria-hidden="true"></i></div>`
+        const toggleRow = (iconClass, color, title, subtitle, inputId) => `
+            <div class="ios-row ios-settings-row">
+                ${icon(iconClass, color)}
+                <div class="flex-1 min-w-0">
+                    <p class="ios-settings-title">${title}</p>
+                    <p class="ios-settings-subtitle">${subtitle}</p>
+                </div>
+                <label class="ios-switch"><input type="checkbox" id="${inputId}" role="switch" aria-label="${title}"><span class="ios-switch-track" aria-hidden="true"></span></label>
+            </div>`
+
         this.app.appContainer.innerHTML = `
-            <div class="page active max-w-3xl mx-auto">
-                <!-- Top Header -->
-                <div class="flex items-center p-4 pb-2 justify-between bg-wabi-bg sticky top-0 z-10">
-                    <a href="#settings" class="text-wabi-text-secondary hover:text-wabi-primary transition-colors p-1" title="返回設定">
-                        <i class="fa-solid fa-chevron-left text-xl"></i>
-                    </a>
-                    <h2 class="text-wabi-primary text-lg font-bold flex-1 text-center">記帳與偏好設定</h2>
-                    <div class="w-8"></div>
+            <div class="page active ios-grouped-page ios-settings preferences-page px-5 py-4 pb-24 md:pb-8 max-w-3xl mx-auto">
+                <div class="flex items-center justify-between mb-6">
+                    <a href="#settings" class="app-sheet__btn" aria-label="返回設定"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
+                    <h1 class="app-sheet__title">記帳與提醒</h1>
+                    <span class="app-sheet__btn-spacer"></span>
                 </div>
 
-                <div class="p-4 space-y-6">
-                    <!-- Keypad & Input Preferences -->
-                    <div class="bg-wabi-surface rounded-xl overflow-hidden shadow-sm">
-                        <h3 class="text-wabi-primary text-base font-bold px-4 pb-2 pt-4">記帳小鍵盤</h3>
-                        
-                        <!-- Calculator Mode Toggle -->
-                        <div class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-calculator"></i>
-                                </div>
-                                <div>
-                                    <p class="text-wabi-text-primary text-base font-normal">關閉計算機功能</p>
-                                    <p class="text-xs text-wabi-text-secondary">記帳小鍵盤不顯示加減乘除與等於鍵</p>
-                                </div>
-                            </div>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" id="calculator-mode-toggle" class="sr-only peer">
-                                <div class="w-11 h-6 bg-wabi-bg border border-wabi-border rounded-full peer peer-focus:ring-4 peer-focus:ring-wabi-accent/30 peer-checked:bg-wabi-primary peer-checked:border-wabi-primary transition-colors"></div>
-                                <span class="absolute left-1 top-1 w-4 h-4 bg-wabi-surface rounded-full transition-transform peer-checked:translate-x-full"></span>
-                            </label>
-                        </div>
-                        <div id="calculator-mode-info" class="hidden px-4 pb-4 border-b border-wabi-border/50 bg-wabi-bg/30">
-                            <p class="text-xs text-wabi-text-secondary mt-2"><i class="fa-solid fa-circle-info mr-1"></i>啟用此選項後，記帳小鍵盤將隱藏 ＋、−、×、÷ 與 ＝ 按鈕，僅作為標準數字輸入鍵盤使用。</p>
-                        </div>
+                <section>
+                    <h3 class="ios-section-header">記帳與明細</h3>
+                    <div class="ios-group">
+                        ${toggleRow('fa-calculator', '#FF9500', '隱藏運算鍵', '小鍵盤不顯示加減乘除與等於', 'calculator-mode-toggle')}
+                        <label class="ios-row ios-settings-row">
+                            ${icon('fa-clock-rotate-left', '#007AFF')}
+                            <span class="ios-settings-title shrink-0">明細預設期間</span>
+                            <select id="default-period-select" class="app-sheet__field">
+                                <option value="week">本週</option>
+                                <option value="month">本月</option>
+                                <option value="today">今天</option>
+                                <option value="last7days">近 7 天</option>
+                                <option value="last30days">近 30 天</option>
+                                <option value="last">上次的期間</option>
+                            </select>
+                        </label>
                     </div>
+                    <p id="calculator-mode-info" class="ios-section-footer hidden">運算鍵已隱藏，小鍵盤只用來輸入數字。</p>
+                </section>
 
-                    <!-- Records Display Preferences -->
-                    <div class="bg-wabi-surface rounded-xl overflow-hidden shadow-sm">
-                        <h3 class="text-wabi-primary text-base font-bold px-4 pb-2 pt-4">明細瀏覽</h3>
-                        
-                        <!-- Default Records Period -->
-                        <div class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between border-b border-wabi-border/50">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-clock-rotate-left"></i>
-                                </div>
-                                <div>
-                                    <p class="text-wabi-text-primary text-base font-normal">明細預設時間範圍</p>
-                                    <p class="text-xs text-wabi-text-secondary">進入明細頁面時預設顯示的時間範圍</p>
-                                </div>
-                            </div>
-                        </div>
-                        <div id="default-period-container" class="px-4 pb-4 pt-2 bg-wabi-bg/30">
-                            <div class="mt-2">
-                                <select id="default-period-select" class="bg-wabi-surface border border-wabi-border text-wabi-text-primary text-sm rounded-lg focus:ring-wabi-primary focus:border-wabi-primary w-full p-2 outline-none appearance-none">
-                                    <option value="week">本週</option>
-                                    <option value="month">本月</option>
-                                    <option value="today">今天</option>
-                                    <option value="last7days">近 7 天</option>
-                                    <option value="last30days">近 30 天</option>
-                                    <option value="last">上次時間範圍</option>
+                <section>
+                    <h3 class="ios-section-header">提醒</h3>
+                    <div class="ios-group">
+                        ${toggleRow('fa-bell', '#FF3B30', '每日提醒', '定時通知你記帳', 'reminder-toggle')}
+                        <div id="reminder-settings-container" class="hidden">
+                            <label class="ios-row ios-settings-row">
+                                <span class="ios-settings-title shrink-0">時間</span>
+                                <input type="time" id="reminder-time" class="app-sheet__field">
+                            </label>
+                            <label class="ios-row ios-settings-row">
+                                <span class="ios-settings-title shrink-0">條件</span>
+                                <select id="reminder-condition" class="app-sheet__field">
+                                    <option value="always">每天都提醒</option>
+                                    <option value="no_records">當天沒記帳才提醒</option>
                                 </select>
-                            </div>
+                            </label>
                         </div>
                     </div>
+                </section>
 
-                    <!-- Reminders & Notifications -->
-                    <div class="bg-wabi-surface rounded-xl overflow-hidden shadow-sm">
-                        <h3 class="text-wabi-primary text-base font-bold px-4 pb-2 pt-4">提醒與通知</h3>
-                        
-                        <!-- Daily Reminder Feature -->
-                        <div class="w-full flex items-center gap-4 bg-transparent px-4 py-3.5 justify-between border-b border-wabi-border/50">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-bell"></i>
-                                </div>
-                                <div>
-                                    <p class="text-wabi-text-primary text-base font-normal">每日提醒</p>
-                                    <p class="text-xs text-wabi-text-secondary">定時發送推播提醒記帳</p>
-                                </div>
-                            </div>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" id="reminder-toggle" class="sr-only peer">
-                                <div class="w-11 h-6 bg-wabi-bg border border-wabi-border rounded-full peer peer-focus:ring-4 peer-focus:ring-wabi-accent/30 peer-checked:bg-wabi-primary peer-checked:border-wabi-primary transition-colors"></div>
-                                <span class="absolute left-1 top-1 w-4 h-4 bg-wabi-surface rounded-full transition-transform peer-checked:translate-x-full"></span>
-                            </label>
-                        </div>
-                        <div id="reminder-settings-container" class="hidden px-4 pb-4 border-b border-wabi-border/50 bg-wabi-bg/30">
-                            <div class="mt-4 flex items-center justify-between">
-                                <label class="text-sm font-medium text-wabi-text-primary">提醒時間</label>
-                                <input type="time" id="reminder-time" class="bg-wabi-surface border border-wabi-border text-wabi-text-primary text-sm rounded-lg focus:ring-wabi-primary focus:border-wabi-primary p-2 outline-none">
-                            </div>
-                            <div class="mt-4">
-                                <label class="text-sm font-medium text-wabi-text-primary block mb-2">提醒條件</label>
-                                <select id="reminder-condition" class="bg-wabi-surface border border-wabi-border text-wabi-text-primary text-sm rounded-lg focus:ring-wabi-primary focus:border-wabi-primary w-full p-2 outline-none appearance-none">
-                                    <option value="always">時間到一律提醒</option>
-                                    <option value="no_records">當日尚未記帳才提醒</option>
-                                </select>
-                            </div>
-                        </div>
-
-                        <!-- Low Balance Warning Toggle -->
-                        <div class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-triangle-exclamation"></i>
-                                </div>
-                                <div>
-                                    <p class="text-wabi-text-primary text-base font-normal">餘額不足提醒</p>
-                                    <p class="text-xs text-wabi-text-secondary">支出存入後帳戶透支或信用卡超出額度時警示（需開啟多帳戶模式）</p>
-                                </div>
-                            </div>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" id="low-balance-warning-toggle" class="sr-only peer">
-                                <div class="w-11 h-6 bg-wabi-bg border border-wabi-border rounded-full peer peer-focus:ring-4 peer-focus:ring-wabi-accent/30 peer-checked:bg-wabi-primary peer-checked:border-wabi-primary transition-colors"></div>
-                                <span class="absolute left-1 top-1 w-4 h-4 bg-wabi-surface rounded-full transition-transform peer-checked:translate-x-full"></span>
-                            </label>
-                        </div>
-                        <div id="low-balance-warning-info" class="hidden px-4 pb-4 border-b border-wabi-border/50 bg-wabi-bg/30">
-                            <p class="text-xs text-wabi-text-secondary mt-2"><i class="fa-solid fa-circle-info mr-1"></i>記帳時若該筆支出使一般帳戶餘額轉為負值、或信用卡欠款超出額度，會以黃色警示提示（不阻擋記帳）。</p>
-                        </div>
-
-                        <!-- Calendar Bill Dots Toggle -->
-                        <div class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-calendar-day"></i>
-                                </div>
-                                <div>
-                                    <p class="text-wabi-text-primary text-base font-normal">行事曆繳款圓點</p>
-                                    <p class="text-xs text-wabi-text-secondary">收支分析月曆標示信用卡繳款日（紅點）與出帳日（藍點）（需開啟多帳戶模式）</p>
-                                </div>
-                            </div>
-                            <label class="relative inline-flex items-center cursor-pointer">
-                                <input type="checkbox" id="calendar-bill-dots-toggle" class="sr-only peer">
-                                <div class="w-11 h-6 bg-wabi-bg border border-wabi-border rounded-full peer peer-focus:ring-4 peer-focus:ring-wabi-accent/30 peer-checked:bg-wabi-primary peer-checked:border-wabi-primary transition-colors"></div>
-                                <span class="absolute left-1 top-1 w-4 h-4 bg-wabi-surface rounded-full transition-transform peer-checked:translate-x-full"></span>
-                            </label>
-                        </div>
-                        <div id="calendar-bill-dots-info" class="hidden px-4 pb-4 border-b border-wabi-border/50 bg-wabi-bg/30">
-                            <p class="text-xs text-wabi-text-secondary mt-2"><i class="fa-solid fa-circle-info mr-1"></i>停用後，收支分析的行事曆金流檢視將不再標示信用卡繳款日（紅點）與出帳日（藍點）。</p>
-                        </div>
+                <section>
+                    <h3 class="ios-section-header">帳戶與信用卡</h3>
+                    <div class="ios-group">
+                        ${toggleRow('fa-triangle-exclamation', '#FFCC00', '餘額不足提醒', '透支或刷卡超額時警示', 'low-balance-warning-toggle')}
+                        ${toggleRow('fa-calendar-day', '#AF52DE', '行事曆繳款圓點', '標示繳款日與出帳日', 'calendar-bill-dots-toggle')}
                     </div>
+                    <p class="ios-section-footer">需要先在「功能開關」開啟多帳戶。</p>
+                    <p id="low-balance-warning-info" class="ios-section-footer hidden">餘額不足時只會警示，不會阻擋記帳。</p>
+                    <p id="calendar-bill-dots-info" class="ios-section-footer hidden">圓點已關閉，收支分析的行事曆不會標示繳款日與出帳日。</p>
+                </section>
 
-                    ${isAndroidApk ? `
-                    <!-- Android Carrier Settings -->
-                    <div class="bg-wabi-surface rounded-xl overflow-hidden shadow-sm">
-                        <h3 class="text-wabi-primary text-base font-bold px-4 pb-2 pt-4">電子發票</h3>
-                        <button id="set-invoice-carrier-btn" class="w-full flex items-center gap-4 bg-transparent px-4 min-h-14 justify-between hover:bg-wabi-bg/50">
-                            <div class="flex items-center gap-4">
-                                <div class="text-wabi-primary flex items-center justify-center rounded-lg bg-wabi-primary/10 shrink-0 size-10">
-                                    <i class="fa-solid fa-barcode"></i>
-                                </div>
-                                <div class="text-left">
-                                    <p class="text-wabi-text-primary text-base font-normal">設定發票載具</p>
-                                    <p id="current-invoice-carrier-text" class="text-xs text-wabi-text-secondary">點擊設定或修改發票手機條碼</p>
-                                </div>
+                ${isAndroidApk ? `
+                <section>
+                    <h3 class="ios-section-header">電子發票</h3>
+                    <div class="ios-group">
+                        <button type="button" id="set-invoice-carrier-btn" class="ios-row ios-settings-row ios-settings-link w-full text-left">
+                            ${icon('fa-barcode', '#8E8E93')}
+                            <div class="flex-1 min-w-0">
+                                <p class="ios-settings-title">設定發票載具</p>
+                                <p id="current-invoice-carrier-text" class="ios-settings-subtitle">點擊設定或修改發票手機條碼</p>
                             </div>
-                            <div class="shrink-0 text-wabi-text-secondary">
-                                <i class="fa-solid fa-chevron-right"></i>
-                            </div>
+                            <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
                         </button>
                     </div>
-                    ` : ''}
-
-                    <div class="pb-24"></div>
-                </div>
+                </section>
+                ` : ''}
             </div>
         `
+
+        // 初始狀態套用後才開啟開關動畫
+        setTimeout(() => {
+            this.app.appContainer
+                .querySelector('.preferences-page')
+                ?.classList.add('is-ready')
+        }, 50)
 
         await this.setupPreferencesListeners(isAndroidApk)
     }

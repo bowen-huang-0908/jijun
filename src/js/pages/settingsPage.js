@@ -10,6 +10,7 @@ import {
 } from '../utils.js'
 import { THEME_MODES } from '../themeManager.js'
 import { setupLargeTitle } from '../iosNavBar.js'
+import { openAppSheet, staticSheetHtml, toggleStaticSheet } from '../appSheet.js'
 import { backupWithUI, getLastBackupAt, formatLastBackup } from '../backupService.js'
 import { isEncryptedBackup, decryptBackup, getCloudConfig } from '../cloudBackup.js'
 import { showCloudBackupModal, cloudBackupSubtitle, promptPassphrase } from '../cloudBackupModal.js'
@@ -52,7 +53,7 @@ export class SettingsPage {
                     <p class="ios-settings-title">${title}</p>
                     ${subtitle ? `<p class="ios-settings-subtitle">${subtitle}</p>` : ''}
                 </div>
-                ${this._switch(inputId)}
+                ${this._switch(inputId, title)}
             </div>`
 
         this.app.appContainer.innerHTML = `
@@ -63,70 +64,53 @@ export class SettingsPage {
                 </div>
                 <h1 id="settings-large-title" class="ios-large-title mt-6 mb-2">設定</h1>
 
-                <!-- 1. 帳務功能模組 (原實驗功能成熟移出) -->
+                <!-- 1. 記帳工具：只列出已開啟的功能，開關收在「功能開關」面板 -->
                 <section>
-                    <h3 class="ios-section-header pt-4">帳務功能</h3>
+                    <h3 class="ios-section-header pt-4">記帳工具</h3>
                     <div class="ios-group bg-wabi-surface">
-                        ${toggleRow('fa-solid fa-wallet', C.blue, '多帳戶模式', '管理現金、銀行、信用卡與轉帳', 'advanced-account-mode-toggle')}
                         <div id="manage-accounts-link-container" class="hidden">
-                            ${this.createSettingItem('fa-solid fa-credit-card', '帳戶管理', 'manage-accounts-btn', '', C.blue)}
+                            ${this.createSettingItem('fa-solid fa-wallet', '帳戶', 'manage-accounts-btn', '', C.blue)}
                         </div>
-                        ${this.createSettingItem('fa-solid fa-calendar-check', '訂閱', 'manage-subscriptions-btn', '每月或每年固定扣款，自動記帳', C.red)}
-                        ${this.createSettingItem('fa-solid fa-gift', '願望清單', 'manage-wishlist-btn', '想買的東西，買到時順手記帳', C.pink)}
-                        ${this.createSettingItem('fa-solid fa-repeat', '週期性交易', 'manage-recurring-btn', '定時自動記帳與固定收支', C.green)}
-                        ${toggleRow('fa-solid fa-chart-gantt', C.orange, '攤提/分期管理', '大額消費分期付款與資產折舊追蹤', 'amortization-management-toggle')}
-                        <div id="manage-amortizations-link-container" class="hidden">
-                            ${this.createSettingItem('fa-solid fa-chart-gantt', '攤提/分期計畫管理', 'manage-amortizations-btn', '', C.orange)}
-                        </div>
-                        ${toggleRow('fa-solid fa-handshake', C.teal, '欠款管理', '借出、借入與聯絡人帳務記錄', 'debt-management-toggle')}
+                        ${this.createSettingItem('fa-solid fa-calendar-check', '訂閱', 'manage-subscriptions-btn', '', C.red)}
+                        ${this.createSettingItem('fa-solid fa-repeat', '週期性交易', 'manage-recurring-btn', '', C.green)}
                         <div id="manage-debts-link-container" class="hidden">
-                            ${this.createSettingItem('fa-solid fa-receipt', '欠款與還款管理', 'manage-debts-btn', '', C.teal)}
+                            ${this.createSettingItem('fa-solid fa-handshake', '欠款與還款', 'manage-debts-btn', '', C.teal)}
                         </div>
-                        ${toggleRow('fa-solid fa-layer-group', C.indigo, '群組功能', '分帳、專案與活動收支分組', 'group-management-toggle')}
                         <div id="manage-groups-link-container" class="hidden">
-                            ${this.createSettingItem('fa-solid fa-layer-group', '群組與專案管理', 'manage-groups-btn', '', C.indigo)}
+                            ${this.createSettingItem('fa-solid fa-layer-group', '群組', 'manage-groups-btn', '', C.indigo)}
                         </div>
+                        <div id="manage-amortizations-link-container" class="hidden">
+                            ${this.createSettingItem('fa-solid fa-chart-gantt', '攤提／分期', 'manage-amortizations-btn', '', C.orange)}
+                        </div>
+                        ${this.createSettingItem('fa-solid fa-gift', '願望清單', 'manage-wishlist-btn', '', C.pink)}
+                        ${this.createSettingItem('fa-solid fa-book-bookmark', '帳本', 'manage-ledgers-btn', '', C.orange)}
+                        ${this.createSettingItem('fa-solid fa-toggle-on', '功能開關', 'feature-toggles-btn', '', C.gray, '<span id="feature-toggles-count"></span>')}
                     </div>
-                    <p class="ios-section-footer">進階帳務與資金追蹤管理工具，開啟後會在記帳時出現對應選項。</p>
                 </section>
 
-                <!-- 2. 系統偏好設定 -->
+                <!-- 2. 備份與資料 -->
                 <section>
-                    <h3 class="ios-section-header pt-4">系統偏好</h3>
+                    <h3 class="ios-section-header pt-4">備份與資料</h3>
                     <div class="ios-group bg-wabi-surface">
-                        ${this.createSettingItem('fa-solid fa-sliders', '記帳與偏好設定', 'preferences-btn', '計算機小鍵盤、明細預設範圍、每日提醒、餘額警示', C.gray)}
-                        ${isAndroidApk ? this.createSettingItem('fa-solid fa-barcode', '設定發票載具', 'set-invoice-carrier-btn', '', C.gray) : ''}
-                        ${
-                            this.app.rewardService?.isAdsEnabled?.()
-                                ? isAdFree
-                                  ? this.createSettingItem(
-                                        'fa-solid fa-shield-heart',
-                                        `已啟用無廣告模式 <span class="text-[13px] text-wabi-income font-medium ml-1">(${adFreeRemaining})</span>`,
-                                        'sponsor-reward-ad-btn',
-                                        '',
-                                        C.green
-                                    )
-                                  : this.createSettingItem(
-                                        'fa-solid fa-rectangle-ad',
-                                        '觀看廣告以移除廣告 7 天',
-                                        'sponsor-reward-ad-btn',
-                                        '觀看一則獎勵廣告可暫時停用應用程式內廣告',
-                                        C.gray
-                                    )
-                                : ''
-                        }
+                        ${this.createSettingItem('fa-solid fa-cloud-arrow-up', '立即備份到 iCloud', 'backup-now-btn', this._backupSubtitle(), C.blue)}
+                        ${this.createSettingItem('fa-solid fa-server', '自動備份到 Cloudflare', 'cloud-backup-btn', cloudBackupSubtitle(), C.orange)}
+                        ${this.createSettingItem('fa-solid fa-cloud', '雲端同步', 'cloud-sync-btn', 'Google Drive 或自架伺服器', C.cyan)}
+                        ${this.createSettingItem('fa-solid fa-download', '匯出資料', 'export-data-btn', '', C.green)}
+                        ${this.createSettingItem('fa-solid fa-upload', '匯入資料', 'import-data-btn', '', C.blue)}
                     </div>
+                    <input type="file" id="import-file-input" accept=".json" class="hidden">
+                    <p class="ios-section-footer">資料只存在這台裝置上，從主畫面移除 App 可能會一併刪除。超過 7 天沒備份時，首頁會提醒你。</p>
                 </section>
 
-                <!-- 3. 外觀與個人化 -->
+                <!-- 3. 外觀與偏好 -->
                 <section>
-                    <h3 class="ios-section-header pt-4">外觀與個人化</h3>
+                    <h3 class="ios-section-header pt-4">外觀與偏好</h3>
                     <div class="ios-group bg-wabi-surface">
                         <div class="ios-row ios-settings-row flex-wrap">
                             ${this._settingIcon('fa-solid fa-circle-half-stroke', C.blue, 'theme-mode-main-icon')}
                             <div class="flex-1 min-w-0">
                                 <p class="ios-settings-title">外觀模式</p>
-                                <p id="theme-mode-desc-text" class="ios-settings-subtitle">配合系統設定自動切換深淺色</p>
+                                <p id="theme-mode-desc-text" class="ios-settings-subtitle hidden"></p>
                             </div>
                             <div class="ios-segmented w-full mt-1" id="theme-mode-segmented" role="group" aria-label="外觀模式">
                                 <button type="button" data-mode="system" class="theme-mode-btn" title="跟隨系統設定自動切換深淺色">跟隨系統</button>
@@ -134,83 +118,93 @@ export class SettingsPage {
                                 <button type="button" data-mode="dark" class="theme-mode-btn" title="固定使用深色模式">深色</button>
                             </div>
                         </div>
-                        ${this.createSettingItem('fa-solid fa-palette', '外觀主題', 'manage-themes-btn', '切換自訂主題配色風格', C.pink)}
-                        ${this.createSettingItem('fa-solid fa-puzzle-piece', '擴充功能管理', 'manage-plugins-btn', '管理自訂外觀與擴充模組', C.purple)}
-                    </div>
-                </section>
-
-                <!-- 4. 資料管理 -->
-                <section>
-                    <h3 class="ios-section-header pt-4">資料管理</h3>
-                    <div class="ios-group bg-wabi-surface">
-                        ${this.createSettingItem('fa-solid fa-cloud-arrow-up', '立即備份到 iCloud', 'backup-now-btn', `上次備份：${formatLastBackup(getLastBackupAt())}・選「儲存到檔案」`, C.blue)}
-                        ${this.createSettingItem('fa-solid fa-server', '自動備份到 Cloudflare', 'cloud-backup-btn', cloudBackupSubtitle(), C.orange)}
-                        ${this.createSettingItem('fa-solid fa-book-bookmark', '帳本管理', 'manage-ledgers-btn', '切換、建立或管理多人共用帳本', C.orange)}
-                        ${this.createSettingItem('fa-solid fa-cloud', '雲端備份&同步', 'cloud-sync-btn', 'Google Drive 與自架伺服器同步設定', C.cyan)}
-                        ${this.createSettingItem('fa-solid fa-download', '匯出資料', 'export-data-btn', '備份收支紀錄與帳戶設定為 JSON', C.green)}
-                        ${this.createSettingItem('fa-solid fa-upload', '匯入資料', 'import-data-btn', '從備份檔案還原資料', C.blue)}
-                    </div>
-                    <input type="file" id="import-file-input" accept=".json" class="hidden">
-                    <p class="ios-section-footer">資料只存在這台裝置上，從主畫面移除 App 可能會一併刪除。超過 7 天沒備份時，首頁會提醒你。</p>
-                </section>
-
-                <!-- 5. 實驗室 (Lab) -->
-                <section>
-                    <h3 class="ios-section-header pt-4">實驗室 (Lab)</h3>
-                    <div class="ios-group bg-wabi-surface">
+                        ${this.createSettingItem('fa-solid fa-palette', '主題配色', 'manage-themes-btn', '', C.pink)}
+                        ${this.createSettingItem('fa-solid fa-sliders', '記帳與提醒', 'preferences-btn', '', C.gray)}
+                        ${this.createSettingItem('fa-solid fa-puzzle-piece', '擴充功能', 'manage-plugins-btn', '', C.purple)}
                         <div class="ios-row ios-settings-row">
                             ${this._settingIcon('fa-solid fa-microchip', C.purple)}
                             <div class="flex-1 min-w-0">
-                                <p class="ios-settings-title">AI 離線記帳語音助手</p>
-                                <p class="ios-settings-subtitle">端側 58M LLM 離線解析口語與語音記帳</p>
-                                <button id="ai-model-select-btn" class="mt-1.5 inline-flex items-center gap-1.5 px-2.5 py-0.5 text-xs font-semibold rounded-full bg-wabi-primary/10 text-wabi-primary transition-colors cursor-pointer" title="點擊設定或更新 AI 模型量化版本">
-                                    <span>模型</span>
+                                <p class="ios-settings-title">AI 語音記帳</p>
+                                <button type="button" id="ai-model-select-btn" class="settings-ai-model" title="設定或更新 AI 模型">
+                                    <span>離線模型</span>
                                     <span id="ai-model-badge-text">Q4_0</span>
-                                    <span id="ai-model-update-tag" class="hidden px-1.5 py-0.5 text-[10px] font-bold bg-amber-500 text-white rounded-full">新版本</span>
+                                    <span id="ai-model-update-tag" class="settings-ai-model__new hidden">新版本</span>
+                                    <i class="fa-solid fa-chevron-right" aria-hidden="true"></i>
                                 </button>
                             </div>
-                            ${this._switch('ai-experimental-toggle')}
+                            ${this._switch('ai-experimental-toggle', 'AI 語音記帳')}
                         </div>
+                        ${isAndroidApk ? this.createSettingItem('fa-solid fa-barcode', '設定發票載具', 'set-invoice-carrier-btn', '', C.gray) : ''}
+                        ${
+                            this.app.rewardService?.isAdsEnabled?.()
+                                ? isAdFree
+                                  ? this.createSettingItem('fa-solid fa-shield-heart', '無廣告模式', 'sponsor-reward-ad-btn', '', C.green, escapeHTML(String(adFreeRemaining)))
+                                  : this.createSettingItem('fa-solid fa-rectangle-ad', '觀看廣告以移除廣告 7 天', 'sponsor-reward-ad-btn', '', C.gray)
+                                : ''
+                        }
                     </div>
                 </section>
 
-                <!-- 6. 關於與系統 -->
+                <!-- 4. 關於 -->
                 <section>
-                    <h3 class="ios-section-header pt-4">關於與系統</h3>
+                    <h3 class="ios-section-header pt-4">關於</h3>
                     <div class="ios-group bg-wabi-surface">
-                        ${this.createSettingItem('fa-solid fa-arrows-rotate', '檢查更新', 'check-update-btn', '', C.gray)}
-                        ${this.createSettingItem('fa-solid fa-cloud-arrow-down', '強制更新', 'force-update-btn', '清除快取並重新載入最新版本', C.gray)}
+                        ${this.createSettingItem('fa-solid fa-arrows-rotate', '檢查更新', 'check-update-btn', '', C.gray, '<span id="version-info"></span>')}
                         ${this.createSettingItem('fa-solid fa-file-lines', '更新日誌', 'changelog-btn', '', C.gray)}
                         ${this.createSettingItem('fa-solid fa-share-nodes', '分享此 App', 'share-app-btn', '', C.blue)}
                         <div id="install-pwa-btn-container" class="hidden">
                             ${this.createSettingItem('fa-solid fa-mobile-screen-button', '安裝為應用程式', 'install-pwa-btn', '', C.blue)}
                         </div>
-                        ${this.createSettingItem('fa-solid fa-shield-halved', '隱私權政策', 'privacy-btn', '', C.gray)}
-                        ${this.createSettingItem('fa-solid fa-scale-balanced', '授權條款', 'license-btn', '', C.gray)}
-                        <a id="github-repo-link" href="https://github.com/ADT109119/jijun" target="_blank" rel="noopener noreferrer" class="ios-row ios-settings-row ios-settings-link">
-                            ${this._settingIcon('fa-brands fa-github', C.dark)}
-                            <p class="ios-settings-title flex-1">GitHub 儲存庫</p>
-                            <span id="github-stars" class="flex items-center gap-1 text-wabi-text-secondary text-[15px] shrink-0">
-                                <svg width="13" height="13" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M12 .587l3.668 7.568 8.332 1.151-6.064 5.828 1.48 8.279-7.416-3.967-7.417 3.967 1.481-8.279-6.064-5.828 8.332-1.151z"/></svg>
-                                <span id="star-count">載入中...</span>
-                            </span>
-                            <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
-                        </a>
+                        ${this.createSettingItem('fa-solid fa-ellipsis', '更多', 'about-more-btn', '', C.gray)}
                     </div>
-                    <div id="version-info" class="ios-section-footer text-center"></div>
                 </section>
 
-                <!-- 7. 贊助作者 -->
-                <section>
-                    <h3 class="ios-section-header pt-4">贊助作者</h3>
-                    <div class="ios-group bg-wabi-surface">
-                        <a href="https://buymeacoffee.com/thewalkingfish" target="_blank" rel="noopener noreferrer" class="ios-row ios-settings-row ios-settings-link">
-                            ${this._settingIcon('fa-solid fa-mug-hot', C.orange)}
-                            <p class="ios-settings-title flex-1">Buy me a Coffee</p>
-                            <i class="fa-solid fa-arrow-up-right-from-square ios-chevron" aria-hidden="true"></i>
-                        </a>
-                    </div>
-                </section>
+                ${staticSheetHtml({
+                    id: 'feature-toggles-sheet',
+                    title: '功能開關',
+                    cancelId: 'close-feature-toggles',
+                    body: `
+                        <div class="ios-group">
+                            ${toggleRow('fa-solid fa-wallet', C.blue, '多帳戶', '現金、銀行、信用卡與轉帳', 'advanced-account-mode-toggle')}
+                            ${toggleRow('fa-solid fa-handshake', C.teal, '欠款', '借出、借入與還款紀錄', 'debt-management-toggle')}
+                            ${toggleRow('fa-solid fa-layer-group', C.indigo, '群組', '分帳、旅行與專案收支', 'group-management-toggle')}
+                            ${toggleRow('fa-solid fa-chart-gantt', C.orange, '攤提／分期', '分期付款與資產折舊', 'amortization-management-toggle')}
+                        </div>
+                        <p class="app-sheet__footnote">開啟後會出現在「記帳工具」，記帳時也會多出對應選項。關閉不會刪除資料；切換多帳戶會重新載入 App。</p>`,
+                })}
+
+                ${staticSheetHtml({
+                    id: 'about-more-sheet',
+                    title: '更多',
+                    cancelId: 'close-about-more',
+                    body: `
+                        <section>
+                            <div class="ios-group">
+                                ${this.createSettingItem('fa-solid fa-shield-halved', '隱私權政策', 'privacy-btn', '', C.gray)}
+                                ${this.createSettingItem('fa-solid fa-scale-balanced', '授權條款', 'license-btn', '', C.gray)}
+                                <a id="github-repo-link" href="https://github.com/ADT109119/jijun" target="_blank" rel="noopener noreferrer" class="ios-row ios-settings-row ios-settings-link">
+                                    ${this._settingIcon('fa-brands fa-github', C.dark)}
+                                    <p class="ios-settings-title flex-1">GitHub 儲存庫</p>
+                                    <span id="github-stars" class="settings-value">
+                                        <i class="fa-solid fa-star" aria-hidden="true"></i>
+                                        <span id="star-count">載入中...</span>
+                                    </span>
+                                    <i class="fa-solid fa-arrow-up-right-from-square ios-chevron" aria-hidden="true"></i>
+                                </a>
+                                <a href="https://buymeacoffee.com/thewalkingfish" target="_blank" rel="noopener noreferrer" class="ios-row ios-settings-row ios-settings-link">
+                                    ${this._settingIcon('fa-solid fa-mug-hot', C.orange)}
+                                    <p class="ios-settings-title flex-1">贊助作者</p>
+                                    <i class="fa-solid fa-arrow-up-right-from-square ios-chevron" aria-hidden="true"></i>
+                                </a>
+                            </div>
+                        </section>
+                        <section>
+                            <div class="ios-group">
+                                ${this.createSettingItem('fa-solid fa-cloud-arrow-down', '強制更新', 'force-update-btn', '', C.gray)}
+                            </div>
+                            <p class="app-sheet__footnote">畫面異常或一直停在舊版時使用。會清除快取並重新載入，記帳資料不受影響。</p>
+                        </section>`,
+                })}
 
                 <!-- Banner Ad（AD_FREE build 不渲染） -->
                 ${
@@ -341,11 +335,12 @@ export class SettingsPage {
     }
 
     /** iOS 開關（checkbox 仍以 id 讀寫 checked，事件邏輯不變） */
-    _switch(inputId) {
-        return `<label class="ios-switch"><input type="checkbox" id="${inputId}" role="switch"><span class="ios-switch-track" aria-hidden="true"></span></label>`
+    _switch(inputId, label = '') {
+        return `<label class="ios-switch"><input type="checkbox" id="${inputId}" role="switch" ${label ? `aria-label="${label}"` : ''}><span class="ios-switch-track" aria-hidden="true"></span></label>`
     }
 
-    createSettingItem(icon, text, id, subtitle = '', color = '#8E8E93') {
+    /** 一列連結；value 為右側灰字（內部固定 HTML，動態內容需先跳脫） */
+    createSettingItem(icon, text, id, subtitle = '', color = '#8E8E93', value = '') {
         return `
             <button id="${id}" class="ios-row ios-settings-row ios-settings-link w-full text-left">
                 ${this._settingIcon(icon, color)}
@@ -353,9 +348,53 @@ export class SettingsPage {
                     <p class="ios-settings-title">${text}</p>
                     ${subtitle ? `<p class="ios-settings-subtitle">${subtitle}</p>` : ''}
                 </div>
+                ${value ? `<span class="settings-value ios-tabular">${value}</span>` : ''}
                 <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
             </button>
         `.trim()
+    }
+
+    _backupSubtitle() {
+        return `上次備份：${formatLastBackup(getLastBackupAt())}・選「儲存到檔案」`
+    }
+
+    /** 「功能開關」與「更多」面板，以及已開啟的功能數 */
+    _setupSheets() {
+        for (const [btnId, sheetId, closeId] of [
+            ['feature-toggles-btn', 'feature-toggles-sheet', 'close-feature-toggles'],
+            ['about-more-btn', 'about-more-sheet', 'close-about-more'],
+        ]) {
+            const sheet = document.getElementById(sheetId)
+            const open = show => toggleStaticSheet(sheet, show)
+            document.getElementById(btnId).addEventListener('click', () => open(true))
+            document.getElementById(closeId).addEventListener('click', () => open(false))
+            sheet.addEventListener('click', e => {
+                if (e.target === sheet) open(false)
+            })
+        }
+
+        const toggles = [
+            ...document.querySelectorAll('#feature-toggles-sheet input[type="checkbox"]'),
+        ]
+        const showCount = count => {
+            const el = document.getElementById('feature-toggles-count')
+            if (el) el.textContent = `已開 ${count} / ${toggles.length}`
+        }
+        Promise.all(
+            [
+                'advancedAccountModeEnabled',
+                'debtManagementEnabled',
+                'groupManagementEnabled',
+                'amortizationEnabled',
+            ].map(key => this.app.dataService.getSetting(key))
+        )
+            .then(settings => showCount(settings.filter(s => s?.value).length))
+            .catch(e => console.warn('讀取功能開關失敗:', e))
+        document
+            .getElementById('feature-toggles-sheet')
+            .addEventListener('change', () =>
+                showCount(toggles.filter(t => t.checked).length)
+            )
     }
 
     /** 加密備份檔（jijun-encrypted-backup）→ 詢問密碼並解密；一般 JSON 原樣回傳；取消回傳 null */
@@ -421,13 +460,14 @@ export class SettingsPage {
     }
 
     async setupSettingsPageListeners() {
+        this._setupSheets()
         document
             .getElementById('backup-now-btn')
             ?.addEventListener('click', async () => {
                 const ok = await backupWithUI(this.app.dataService, { showToast, customConfirm })
                 if (ok) {
                     const sub = document.querySelector('#backup-now-btn .ios-settings-subtitle')
-                    if (sub) sub.textContent = `上次備份：${formatLastBackup(getLastBackupAt())}・選「儲存到檔案」`
+                    if (sub) sub.textContent = this._backupSubtitle()
                 }
             })
 
@@ -570,8 +610,9 @@ export class SettingsPage {
                     btn.classList.toggle('is-selected', isActive)
                 })
 
-            // 更新說明文字與圖示
+            // 更新說明文字與圖示；只有自訂主題（三顆按鈕都沒選中）時才需要顯示說明
             if (iconEl && descEl) {
+                descEl.classList.toggle('hidden', currentMode !== THEME_MODES.CUSTOM)
                 if (currentMode === THEME_MODES.SYSTEM) {
                     iconEl.className = 'fa-solid fa-circle-half-stroke'
                     descEl.textContent = `跟隨系統自動切換 (目前：${isDark ? '深色' : '淺色'})`
@@ -888,75 +929,30 @@ export class SettingsPage {
         )
         const showAccountOption = !!advancedModeEnabled?.value
 
-        const modal = document.createElement('div')
-        modal.id = 'export-options-modal'
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-        modal.innerHTML = `
-            <div class="bg-wabi-bg rounded-[32px] max-w-sm w-full p-6">
-                <h3 class="text-lg font-bold text-wabi-primary mb-4">匯出資料選項</h3>
-                <div class="space-y-3 mb-6">
-                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-2xl border border-wabi-border cursor-pointer">
-                        <input type="checkbox" id="export-records" checked class="w-5 h-5 rounded border-wabi-border text-wabi-primary focus:ring-wabi-primary">
-                        <div>
-                            <p class="font-medium text-wabi-text-primary">記帳紀錄</p>
-                            <p class="text-xs text-wabi-text-secondary">所有收支紀錄</p>
-                        </div>
-                    </label>
-                    ${
-                        showAccountOption
-                            ? `
-                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-2xl border border-wabi-border cursor-pointer">
-                        <input type="checkbox" id="export-accounts" checked class="w-5 h-5 rounded border-wabi-border text-wabi-primary focus:ring-wabi-primary">
-                        <div>
-                            <p class="font-medium text-wabi-text-primary">帳戶</p>
-                            <p class="text-xs text-wabi-text-secondary">多帳戶設定及餘額</p>
-                        </div>
-                    </label>
-                    `
-                            : ''
-                    }
-                    ${
-                        showDebtOption
-                            ? `
-                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-2xl border border-wabi-border cursor-pointer">
-                        <input type="checkbox" id="export-debts" checked class="w-5 h-5 rounded border-wabi-border text-wabi-primary focus:ring-wabi-primary">
-                        <div>
-                            <p class="font-medium text-wabi-text-primary">欠款資料</p>
-                            <p class="text-xs text-wabi-text-secondary">聯絡人及欠款紀錄</p>
-                        </div>
-                    </label>
-                    `
-                            : ''
-                    }
-                    <label class="flex items-center gap-3 p-3 bg-wabi-surface rounded-2xl border border-wabi-border cursor-pointer">
-                        <input type="checkbox" id="export-categories" checked class="w-5 h-5 rounded border-wabi-border text-wabi-primary focus:ring-wabi-primary">
-                        <div>
-                            <p class="font-medium text-wabi-text-primary">自訂分類</p>
-                            <p class="text-xs text-wabi-text-secondary">自訂的收支分類</p>
-                        </div>
-                    </label>
+        const option = (id, title, hint) => `
+            <label class="ios-row app-sheet__option">
+                <span class="app-sheet__label">
+                    <span class="block">${title}</span>
+                    <span class="app-sheet__hint">${hint}</span>
+                </span>
+                <input type="checkbox" id="${id}" checked>
+                <i class="fa-solid fa-check app-sheet__check" aria-hidden="true"></i>
+            </label>`
+        const { modal, close } = openAppSheet({
+            id: 'export-options-modal',
+            title: '匯出資料',
+            cancelId: 'cancel-export-btn',
+            confirmId: 'confirm-export-btn',
+            confirmIcon: 'fa-arrow-up-from-bracket',
+            confirmLabel: '匯出',
+            body: `
+                <div class="ios-group app-sheet__plain">
+                    ${option('export-records', '記帳紀錄', '所有收支紀錄')}
+                    ${showAccountOption ? option('export-accounts', '帳戶', '多帳戶設定及餘額') : ''}
+                    ${showDebtOption ? option('export-debts', '欠款資料', '聯絡人及欠款紀錄') : ''}
+                    ${option('export-categories', '自訂分類', '自訂的收支分類')}
                 </div>
-                <div class="flex space-x-3">
-                    <button id="confirm-export-btn" class="flex-1 bg-wabi-primary hover:bg-wabi-primary-hover text-wabi-surface font-bold py-3 rounded-full transition-colors shadow-sm">
-                        <i class="fa-solid fa-download mr-2"></i>匯出
-                    </button>
-                    <button id="cancel-export-btn" class="px-6 bg-wabi-surface border border-wabi-border hover:bg-wabi-bg text-wabi-text-primary py-3 rounded-full transition-colors">
-                        取消
-                    </button>
-                </div>
-            </div>
-        `
-
-        document.body.appendChild(modal)
-
-        const closeModal = () => modal.remove()
-
-        modal
-            .querySelector('#cancel-export-btn')
-            .addEventListener('click', closeModal)
-        modal.addEventListener('click', e => {
-            if (e.target === modal) closeModal()
+                <p class="app-sheet__footnote">會產生一個 JSON 備份檔，之後可用「匯入資料」還原。</p>`,
         })
 
         modal
@@ -975,7 +971,7 @@ export class SettingsPage {
                         true,
                 }
 
-                closeModal()
+                close()
                 await backupWithUI(this.app.dataService, { showToast, customConfirm }, options)
             })
     }

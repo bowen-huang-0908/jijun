@@ -3581,10 +3581,10 @@ button.record-tag:active {
     font-size: 15px;
     color: rgb(var(--theme-text-secondary));
 }
-.app-sheet .ios-group.records-sheet__plain {
+.app-sheet .ios-group.app-sheet__plain {
     --ios-separator-inset: 16px;
 }
-.records-sheet__hint {
+.app-sheet__hint {
     display: block;
     font-size: 13px;
     line-height: 18px;
@@ -3634,4 +3634,69 @@ button.record-tag:active {
     flex-shrink: 0;
     font-size: 11px;
     transition: transform 0.2s;
+}
+
+/* ---------- 設定 ---------- */
+.settings-value {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+    font-size: 15px;
+    color: rgb(var(--theme-text-secondary));
+}
+.settings-value > i {
+    font-size: 12px;
+}
+/* 第一個功能未開啟（容器隱藏）時，下一列就是第一列，不畫分隔線 */
+.ios-settings .ios-group > .hidden:first-child + .ios-settings-row::before {
+    display: none;
+}
+.settings-ai-model {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    font-size: 13px;
+    line-height: 18px;
+    color: rgb(var(--theme-accent));
+}
+.settings-ai-model::after {
+    content: '';
+    position: absolute;
+    inset: -4px -8px -10px;
+}
+.settings-ai-model > i {
+    font-size: 10px;
+}
+.settings-ai-model__new {
+    padding: 0 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    background-color: rgb(var(--theme-accent) / 0.16);
+}
+.settings-ai-model__new.hidden {
+    display: none;
+}
+.ios-settings .app-sheet .ios-row {
+    padding: 10px 18px;
+}
+.preferences-page select.app-sheet__field,
+.preferences-page input.app-sheet__field {
+    flex: 0 1 auto;
+    min-width: 0;
+    margin-left: auto;
+    padding: 4px 24px 4px 0;
+    border: 0;
+    background-color: transparent;
+    background-position: right -4px center;
+    box-shadow: none;
+    outline: none;
+    font-size: 17px;
+    text-align: right;
+    text-align-last: right;
+    color: rgb(var(--theme-text-secondary));
+}
+.preferences-page input.app-sheet__field {
+    padding-right: 0;
 }

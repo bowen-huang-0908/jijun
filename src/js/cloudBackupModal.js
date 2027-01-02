@@ -14,7 +14,7 @@ import { formatLastBackup } from './backupService.js'
 
 export function cloudBackupSubtitle() {
     const cfg = getCloudConfig()
-    if (!isCloudReady(cfg)) return '未開啟・每天自動加密備份，可搭配捷徑存到 iCloud'
+    if (!isCloudReady(cfg)) return '未開啟・每天自動加密備份'
     return `已開啟・上次上傳：${formatLastBackup(getCloudLastAt())}`
 }
 
