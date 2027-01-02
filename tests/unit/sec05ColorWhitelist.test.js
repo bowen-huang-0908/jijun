@@ -8,7 +8,7 @@
 //   debtManager 群組詳情 / addPage 分類格 + 選中 UI / statistics 圖例 /
 //   ledgerManager 入庫端（createLedger/updateLedger）
 
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach } from 'vitest'
 
 // chart.js 在 jsdom 無 canvas，mock 掉避免 getContext 噪音（同 statistics.test.js）
 vi.mock('chart.js', () => {
@@ -397,60 +397,30 @@ describe('LedgerManager - #SEC05 顏色入庫端白名單', () => {
     })
 })
 
-// ==================== 7. Statistics 圖例 ====================
-// renderExpenseDonutChart 的顏色映射：髒 hex 過 isSafeHexColor 白名單，
-// 非法值退回 colorMap/預設灰，圖例 style 不再直接嵌入歷史髒值。
+// ==================== 7. Statistics 分類占比 ====================
+// 髒 color 過白名單，非法值退回灰色 class，不嵌入 style。
 
-import { StatisticsManager } from '../../src/js/statistics.js'
+import { renderCategories } from '../../src/js/statsCharts.js'
 
-describe('StatisticsManager - #SEC05 圖例髒 color 退回預設灰', () => {
-    let sm, container
+describe('收支分析分類占比 - #SEC05 髒 color 退回預設灰', () => {
+    const render = color => {
+        const el = document.createElement('div')
+        renderCategories(el, { food: 500 }, () => ({
+            name: '餐飲',
+            icon: 'fa-solid fa-tag',
+            color,
+        }))
+        return el.innerHTML
+    }
 
-    beforeEach(() => {
-        container = document.createElement('div')
-        container.innerHTML = `
-            <div id="stats-expense-donut-container"></div>
-            <div id="stats-income-donut-container"></div>
-        `
-        const categoryManager = {
-            getCategoryById: vi.fn(() => ({
-                name: '髒分類',
-                icon: 'fa-solid fa-tag',
-                color: INJECT_HEX,
-            })),
-        }
-        sm = new StatisticsManager({}, categoryManager)
-        sm.container = container
-        sm.charts = {}
-    })
-
-    afterEach(() => {
-        try {
-            sm.destroy()
-        } catch (_) {
-            /* noop */
-        }
-    })
-
-    it('圖例 style 使用白名單外的預設灰，不含注入內容', () => {
-        sm.renderExpenseDonutChart({ evilcat: 500 })
-        const el = container.querySelector('#stats-expense-donut-container')
-        expect(el.innerHTML).not.toContain('background-image')
-        expect(el.innerHTML).not.toContain('url(evil)')
-        // 圖例圓點退回 Tailwind 灰（colorMap fallback '#9ca3af'）
-        expect(el.innerHTML).toContain('#9ca3af')
+    it('非法顏色使用預設灰，不含注入內容', () => {
+        const html = render(INJECT_HEX)
+        expect(html).not.toContain('background-image')
+        expect(html).not.toContain('url(evil)')
+        expect(html).toContain('bg-gray-400')
     })
 
     it('合法 hex 分類色照常輸出（零影響）', () => {
-        sm.categoryManager = {
-            getCategoryById: vi.fn(() => ({
-                name: '餐飲',
-                icon: 'fa-solid fa-utensils',
-                color: '#FF5733',
-            })),
-        }
-        sm.renderExpenseDonutChart({ food: 500 })
-        const el = container.querySelector('#stats-expense-donut-container')
-        expect(el.innerHTML).toContain('#FF5733')
+        expect(render('#FF5733')).toContain('#FF5733')
     })
 })

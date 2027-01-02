@@ -137,7 +137,6 @@ describe('群組篩選', () => {
     it('收支分析可選群組；沒有群組時不顯示', async () => {
         const sm = new StatisticsManager(ds, categoryManager)
         const host = document.getElementById('app-container')
-        sm.renderTrendChart = sm.renderExpenseDonutChart = sm.renderIncomeDonutChart = vi.fn()
         await sm.renderStatisticsPage(host)
         const select = host.querySelector('#stats-group-filter')
         select.value = 'g1'

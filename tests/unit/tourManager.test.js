@@ -346,7 +346,7 @@ describe('GuideManager', () => {
         it('首次進入統計頁觸發統計導覽', async () => {
             gm.markVersionCompleted('2.1.7.3')
             const el = document.createElement('div')
-            el.id = 'stats-expense-donut-container'
+            el.id = 'stats-period-label'
             document.body.appendChild(el)
             gm.checkFeatureTour('stats')
             await new Promise(r => setTimeout(r, 400))

@@ -20,17 +20,14 @@ export class StatsPage {
                     <h1 class="text-lg font-bold text-wabi-primary flex-1 text-center">收支分析</h1>
                 </header>
                 <main class="flex-1 p-4 pb-24">
-                    <div id="stats-pace-container" class="mb-6"></div>
                     <div id="stats-container"></div>
-                    <div id="stats-calendar-container" class="mt-6"></div>
+                    <section id="stats-calendar-section">
+                        <p class="ios-section-header">月曆</p>
+                        <div id="stats-calendar-container"></div>
+                    </section>
                 </main>
             </div>
         `
-
-        // 不等它完成，避免拖慢其他圖表
-        this._renderPace(
-            this.app.appContainer.querySelector('#stats-pace-container')
-        )
 
         const calendarContainer = this.app.appContainer.querySelector('#stats-calendar-container')
         this.calendarInstance = new CalendarCashFlow(
@@ -54,8 +51,10 @@ export class StatsPage {
 
         const statisticsManager = new StatisticsManager(
             this.app.dataService,
-            this.app.categoryManager
+            this.app.categoryManager,
+            view => this._syncView(view)
         )
+        this.statisticsManager = statisticsManager
         const groupId = params?.get('groupId')
         if (groupId)
             await switchGroup(
@@ -68,18 +67,41 @@ export class StatsPage {
         )
     }
 
+    /** 月曆與花費步調跟著上面選的期間與篩選走 */
+    _syncView({ calendarMonth, isCalendarSynced, filters, showPace }) {
+        const root = this.app.appContainer
+        const section = root.querySelector('#stats-calendar-section')
+        section?.classList.toggle('hidden', !calendarMonth)
+        section?.classList.toggle('is-synced', isCalendarSynced)
+        if (calendarMonth) this.calendarInstance?.showMonth(calendarMonth, filters)
+
+        const pace = root.querySelector('#stats-pace-container')
+        if (!pace) return
+        if (showPace) this._renderPace(pace)
+        else {
+            this._paceLoad = null
+            pace.innerHTML = ''
+        }
+    }
+
     async _renderPace(container) {
+        const load = (this._paceLoad = {})
         try {
-            renderPace(
-                container,
-                await loadPace(this.app.dataService, this.app.budgetManager)
+            const pace = await loadPace(
+                this.app.dataService,
+                this.app.budgetManager
             )
+            // 讀取時已切到別的期間就不畫
+            if (this._paceLoad === load) renderPace(container, pace)
         } catch (e) {
             console.warn('[Stats] 花費步調載入失敗:', e)
         }
     }
 
     destroy() {
+        this._paceLoad = null
+        this.statisticsManager?.destroy?.()
+        this.statisticsManager = null
         if (this.calendarInstance && typeof this.calendarInstance.destroy === 'function') {
             this.calendarInstance.destroy()
             this.calendarInstance = null

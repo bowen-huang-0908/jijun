@@ -100,10 +100,9 @@ export function renderPace(container, pace) {
         .join('，')
 
     container.innerHTML = `
+      <p class="ios-section-header">花費步調</p>
       <section class="ios-group pace">
-        <p class="pace__title">本月已花</p>
-        <p class="pace__amount ios-tabular">${formatCurrency(spent)}</p>
-        ${compare ? `<p class="pace__sub">${compare}</p>` : ''}
+        ${compare ? `<p class="pace__headline ios-tabular">${compare}</p>` : ''}
         ${budgetText ? `<p class="pace__sub ${isOver ? 'is-over' : ''}">${budgetText}</p>` : ''}
         <svg class="pace__chart" viewBox="0 0 ${W} ${H}" role="img" aria-label="${label}">
           <line class="pace__axis" x1="0" y1="${BOTTOM}" x2="${W}" y2="${BOTTOM}"/>

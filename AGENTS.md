@@ -13,9 +13,10 @@ src/js/
 ├── groupManager.js      # 群組分帳管理商業邏輯 (建立、刪除群組、一鍵結清與單筆明細個別還款 settleGroupRecord)
 ├── categories.js        # 分類常數與工具函數
 ├── categoryManager.js   # 分類管理 UI 邏輯
-├── statistics.js        # 統計分析頁面 (包含跨月比較報表等功能)
+├── statistics.js        # 收支分析頁 (期間切換、總覽、支出/收入切換、分類占比、最高金額)
+├── statsCharts.js       # 收支分析的期間計算與圖表 (長條圖、分類占比、年度熱力圖，純 HTML/CSS)
 ├── comparisonReport.js   # 跨月比較報表與 CSV 匯出 (包含結構比例、日均支出、儲蓄率)
-├── calendarCashFlow.js   # 行事曆金流檢視 (月曆網格、Top 3 支出標籤、每日明細 Modal)
+├── calendarCashFlow.js   # 行事曆金流檢視 (月曆網格、當日收支總額、每日明細 Modal；月份與篩選跟著收支分析頁)
 ├── recordsList.js       # 記帳紀錄列表
 ├── budgetManager.js     # 預算管理
 ├── quickSelectManager.js# 快速選擇管理

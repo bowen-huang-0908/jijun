@@ -4,21 +4,6 @@ import { computeNetCashflowBalance } from '../../src/js/dataService.js'
 import { getDateRange } from '../../src/js/utils.js'
 import { createDateRangeModal } from '../../src/js/datePickerModal.js'
 
-// Mock chart.js：jsdom 沒有 canvas，new Chart() 不需真實實作。
-// 此 mock 為 hoisted，對整份檔案生效，但現有測試（getChartTimeUnit/constructor/destroy）
-// 都不會真正實體化 Chart，因此安全。
-vi.mock('chart.js', () => {
-    const mockChart = vi.fn(function () {
-        return { destroy: vi.fn() }
-    })
-    mockChart.register = vi.fn()
-    return { Chart: mockChart, registerables: [] }
-})
-
-// chartjs-adapter-date-fns 內部 import chart.js 的 _adapters 並呼叫 override，
-// 會在 chart.js 被 mock 後直接拋錯，因此一併 mock。
-vi.mock('chartjs-adapter-date-fns', () => ({}))
-
 vi.mock('../../src/js/datePickerModal.js', () => ({
     createDateRangeModal: vi.fn(() => {
         const modal = document.createElement('div')
@@ -27,50 +12,24 @@ vi.mock('../../src/js/datePickerModal.js', () => ({
     }),
 }))
 
-/**
- * 建立測試用的最小 DOM container + mock dataService/categoryManager + StatisticsManager
- * 結構對應 renderStatisticsPage 產出的關鍵元素（節錄）。
- */
-function createTestHarness() {
-    const container = document.createElement('div')
-    container.innerHTML = `
-        <div class="period-bar">
-            <button data-period="week" class="period-btn">週</button>
-            <button data-period="month" class="period-btn">月</button>
-            <button data-period="year" class="period-btn">年</button>
-            <button data-period="custom" class="period-btn">自訂</button>
-        </div>
-        <div id="stats-total-income"></div>
-        <div id="stats-total-expense"></div>
-        <div id="stats-net-balance"></div>
-        <div id="stats-account-balance-card" class="hidden">
-            <p id="stats-account-balance"></p>
-        </div>
-        <div id="stats-expense-donut-container"></div>
-        <div id="stats-income-donut-container"></div>
-        <canvas id="stats-trend-chart"></canvas>
-        <div id="stats-heatmap-container"></div>
-        <div id="stats-top-expenses-list"></div>
-        <div id="stats-modals-container"></div>
-        <select id="stats-account-filter">
-            <option value="all">所有帳戶</option>
-        </select>
-    `
+const EMPTY_STATS = {
+    totalIncome: 0,
+    totalExpense: 0,
+    expenseByCategory: {},
+    incomeByCategory: {},
+    dailyTotals: {},
+    records: [],
+}
 
+/** 用真正的頁面骨架建立 StatisticsManager，但先不載入資料 */
+async function createTestHarness(onViewChange) {
+    const container = document.createElement('div')
     const dataService = {
         getSetting: vi.fn().mockResolvedValue(null),
         getAccounts: vi.fn().mockResolvedValue([]),
-        getStatistics: vi.fn().mockResolvedValue({
-            totalIncome: 0,
-            totalExpense: 0,
-            expenseByCategory: {},
-            incomeByCategory: {},
-            dailyTotals: {},
-            records: [],
-        }),
+        getStatistics: vi.fn().mockResolvedValue(EMPTY_STATS),
         getRecords: vi.fn().mockResolvedValue([]),
     }
-
     const categoryManager = {
         getCategoryById: vi.fn((type, id) => ({
             name: `分類${id}`,
@@ -78,98 +37,18 @@ function createTestHarness() {
             color: '#000000',
         })),
     }
-
-    const sm = new StatisticsManager(dataService, categoryManager)
-    sm.container = container
-    sm.modalsContainer = container.querySelector('#stats-modals-container')
+    const sm = new StatisticsManager(dataService, categoryManager, onViewChange)
+    const load = vi.spyOn(sm, 'loadStatisticsData').mockResolvedValue()
+    await sm.renderStatisticsPage(container)
+    load.mockRestore()
     return { sm, container, dataService, categoryManager }
 }
 
-/**
- * statistics.js 單元測試
- * 測試 getChartTimeUnit、filters 初始化、renderTopExpenses 邏輯
- *
- * 注意：renderTrendChart / renderExpenseDonutChart 等 Chart.js 渲染函數
- * 需要真實 canvas DOM，適合放在整合測試而非單元測試。
- */
-
-// ==================== getChartTimeUnit ====================
-
-describe('StatisticsManager.getChartTimeUnit', () => {
-    /**
-     * 建立最小 StatisticsManager 以測試 getChartTimeUnit
-     * 不需要真實 dataService/categoryManager
-     */
-    let sm
-
-    beforeEach(() => {
-        const mockDS = {
-            getSetting: vi.fn().mockResolvedValue(null),
-            getAccounts: vi.fn().mockResolvedValue([]),
-        }
-        const mockCM = {
-            getCategoryById: vi.fn().mockReturnValue(null),
-        }
-        sm = new StatisticsManager(mockDS, mockCM)
-    })
-
-    it('14 天以內回傳 day', () => {
-        const range = { startDate: '2026-06-01', endDate: '2026-06-10' }
-        expect(sm.getChartTimeUnit(range)).toBe('day')
-    })
-
-    it('恰好 14 天回傳 day', () => {
-        const range = { startDate: '2026-06-01', endDate: '2026-06-14' }
-        expect(sm.getChartTimeUnit(range)).toBe('day')
-    })
-
-    it('15 天回傳 week', () => {
-        const range = { startDate: '2026-06-01', endDate: '2026-06-16' }
-        expect(sm.getChartTimeUnit(range)).toBe('week')
-    })
-
-    it('90 天以內回傳 week', () => {
-        const range = { startDate: '2026-01-01', endDate: '2026-03-31' }
-        expect(sm.getChartTimeUnit(range)).toBe('week')
-    })
-
-    it('恰好 90 天回傳 week', () => {
-        const range = { startDate: '2026-01-01', endDate: '2026-04-01' }
-        // Jan(31) + Feb(28) + Mar(31) + Apr 1 = 91 days
-        // Let's be precise: 2026-01-01 to 2026-04-01 = 90 days
-        expect(sm.getChartTimeUnit(range)).toBe('week')
-    })
-
-    it('91 天以上回傳 month', () => {
-        const range = { startDate: '2026-01-01', endDate: '2026-04-02' }
-        expect(sm.getChartTimeUnit(range)).toBe('month')
-    })
-
-    it('全年範圍回傳 month', () => {
-        const range = { startDate: '2026-01-01', endDate: '2026-12-31' }
-        expect(sm.getChartTimeUnit(range)).toBe('month')
-    })
-
-    it('跨年範圍回傳 month', () => {
-        const range = { startDate: '2025-06-01', endDate: '2026-06-01' }
-        expect(sm.getChartTimeUnit(range)).toBe('month')
-    })
-
-    it('同一天回傳 day', () => {
-        const range = { startDate: '2026-06-15', endDate: '2026-06-15' }
-        expect(sm.getChartTimeUnit(range)).toBe('day')
-    })
-
-    it('兩天一回傳 day', () => {
-        const range = { startDate: '2026-06-15', endDate: '2026-06-16' }
-        expect(sm.getChartTimeUnit(range)).toBe('day')
-    })
-
-    it('7 天(一週)回傳 day', () => {
-        const range = { startDate: '2026-06-01', endDate: '2026-06-07' }
-        expect(sm.getChartTimeUnit(range)).toBe('day')
-    })
-})
+const show = (sm, stats, range = { startDate: '2026-06-01', endDate: '2026-06-30' }) => {
+    sm.stats = { ...EMPTY_STATS, ...stats }
+    sm.range = range
+    sm.renderDetails()
+}
 
 // ==================== 建構與 filters 預設值 ====================
 
@@ -193,15 +72,6 @@ describe('StatisticsManager constructor', () => {
             groupId: null,
             groupPeriod: null
         })
-    })
-
-    it('charts 物件初始為空', () => {
-        const mockDS = {
-            getSetting: vi.fn().mockResolvedValue(null),
-            getAccounts: vi.fn().mockResolvedValue([]),
-        }
-        const sm = new StatisticsManager(mockDS, { getCategoryById: vi.fn() })
-        expect(sm.charts).toEqual({})
     })
 
     it('dataService 和 categoryManager 正確保存', () => {
@@ -231,202 +101,60 @@ describe('StatisticsManager constructor', () => {
     })
 })
 
-// ==================== destroy ====================
+// ==================== 最高金額 ====================
 
-describe('StatisticsManager.destroy', () => {
-    it('destroy 清空 charts 物件', () => {
-        const mockDS = { getSetting: vi.fn(), getAccounts: vi.fn() }
-        const sm = new StatisticsManager(mockDS, { getCategoryById: vi.fn() })
-        sm.charts.trend = { destroy: vi.fn() }
-        sm.charts.expenseDonut = { destroy: vi.fn() }
-        sm.charts.incomeDonut = { destroy: vi.fn() }
-
-        sm.destroy()
-
-        expect(sm.charts).toEqual({})
-    })
-
-    it('destroy 呼叫每個 chart 的 destroy', () => {
-        const mockDS = { getSetting: vi.fn(), getAccounts: vi.fn() }
-        const sm = new StatisticsManager(mockDS, { getCategoryById: vi.fn() })
-        const mockChart = { destroy: vi.fn() }
-        sm.charts.trend = mockChart
-
-        sm.destroy()
-
-        expect(mockChart.destroy).toHaveBeenCalled()
-    })
-
-    it('destroy 沒有 chart 時不拋錯', () => {
-        const mockDS = { getSetting: vi.fn(), getAccounts: vi.fn() }
-        const sm = new StatisticsManager(mockDS, { getCategoryById: vi.fn() })
-
-        expect(() => sm.destroy()).not.toThrow()
-    })
-
-    it('destroy 可以呼叫多次不拋錯', () => {
-        const mockDS = { getSetting: vi.fn(), getAccounts: vi.fn() }
-        const sm = new StatisticsManager(mockDS, { getCategoryById: vi.fn() })
-
-        sm.destroy()
-        expect(() => sm.destroy()).not.toThrow()
-    })
-})
-
-// ==================== renderTopExpenses ====================
-
-describe('StatisticsManager.renderTopExpenses', () => {
+describe('StatisticsManager.renderTopRecords', () => {
     let sm, container, categoryManager
-
-    beforeEach(() => {
-        const h = createTestHarness()
-        sm = h.sm
-        container = h.container
-        categoryManager = h.categoryManager
+    const list = () => container.querySelector('#stats-top-list')
+    const record = extra => ({
+        type: 'expense',
+        amount: 100,
+        category: 'food',
+        date: '2026-06-01',
+        description: null,
+        ...extra,
     })
 
-    afterEach(() => sm.destroy())
-
-    it('空紀錄時顯示「無消費紀錄」', () => {
-        sm.renderTopExpenses([])
-        expect(
-            container.querySelector('#stats-top-expenses-list').textContent
-        ).toContain('無消費紀錄')
+    beforeEach(async () => {
+        ;({ sm, container, categoryManager } = await createTestHarness())
     })
 
-    it('只有 income 紀錄時顯示「無消費紀錄」', () => {
-        sm.renderTopExpenses([
-            {
-                type: 'income',
-                amount: 100,
-                category: 'salary',
-                date: '2026-06-01',
-                description: '薪水',
-            },
-        ])
-        expect(
-            container.querySelector('#stats-top-expenses-list').textContent
-        ).toContain('無消費紀錄')
-    })
-
-    it('超過 5 筆支出時僅顯示前 5 筆且按金額降冪排列', () => {
-        categoryManager.getCategoryById.mockReturnValue({
-            name: '食物',
-            icon: 'fa-solid fa-utensils',
-            color: '#aaaaaa',
-        })
-        const records = Array.from({ length: 7 }, (_, i) => ({
-            type: 'expense',
-            amount: (i + 1) * 100,
-            category: 'food',
-            date: '2026-06-01',
-            description: null,
-        }))
-        sm.renderTopExpenses(records)
-        const rows = container.querySelectorAll(
-            '#stats-top-expenses-list > div'
+    it('只取前 5 筆、由大到小，並依類型過濾', () => {
+        const records = Array.from({ length: 7 }, (_, i) =>
+            record({ id: i, amount: (i + 1) * 100 })
         )
-        expect(rows.length).toBe(5)
-        expect(rows[0].textContent).toContain('700')
-        expect(rows[4].textContent).toContain('300')
+        sm.renderTopRecords([...records, record({ type: 'income', amount: 9999 })])
+        const rows = [...list().children]
+        expect(rows).toHaveLength(5)
+        expect(rows[0].textContent).toContain('$700')
+        expect(rows[4].textContent).toContain('$300')
+        expect(rows[0].getAttribute('href')).toBe('#add?id=6')
     })
 
-    it('有 description 時顯示 description，無 description 時顯示分類名稱', () => {
-        categoryManager.getCategoryById.mockReturnValue({
-            name: '交通',
-            icon: 'fa-solid fa-car',
-            color: '#111111',
-        })
-        const records = [
-            {
-                type: 'expense',
-                amount: 100,
-                category: 'transport',
-                date: '2026-06-01',
-                description: '捷運票',
-            },
-            {
-                type: 'expense',
-                amount: 200,
-                category: 'transport',
-                date: '2026-06-02',
-                description: null,
-            },
-        ]
-        sm.renderTopExpenses(records)
-        const listHtml = container.querySelector('#stats-top-expenses-list')
-            .innerHTML
-        expect(listHtml).toContain('捷運票')
-        expect(listHtml).toContain('交通')
+    it('有備註顯示備註，沒有就顯示分類；轉帳不能點', () => {
+        sm.renderTopRecords([
+            record({ id: 1, description: '捷運票' }),
+            record({ id: 2, category: 'transfer' }),
+        ])
+        expect(list().textContent).toContain('捷運票')
+        expect(list().children[1].tagName).toBe('DIV')
     })
 
-    it('未知 category id 顯示原始 id（others 顯示「其他」）並用問號 icon', () => {
+    it('未知分類顯示原始 id（others 顯示「其他」）並用問號圖示', () => {
         categoryManager.getCategoryById.mockReturnValue(null)
-        const records = [
-            {
-                type: 'expense',
-                amount: 100,
-                category: 'some_custom',
-                date: '2026-06-01',
-                description: null,
-            },
-            {
-                type: 'expense',
-                amount: 50,
-                category: 'others',
-                date: '2026-06-02',
-                description: null,
-            },
-        ]
-        sm.renderTopExpenses(records)
-        const listHtml = container.querySelector('#stats-top-expenses-list')
-            .innerHTML
-        expect(listHtml).toContain('some_custom')
-        expect(listHtml).toContain('其他')
-        expect(listHtml).toContain('fa-solid fa-question')
+        sm.renderTopRecords([
+            record({ category: 'some_custom' }),
+            record({ category: 'others' }),
+        ])
+        expect(list().innerHTML).toContain('some_custom')
+        expect(list().innerHTML).toContain('其他')
+        expect(list().innerHTML).toContain('fa-solid fa-question')
     })
 
-    it('description 含 script 標籤時不會以原始 HTML 注入（XSS 防護）', () => {
-        categoryManager.getCategoryById.mockReturnValue({
-            name: '食物',
-            icon: 'fa-solid fa-utensils',
-            color: '#aaaaaa',
-        })
-        const payload = '<script>alert(1)</script>'
-        const records = [
-            {
-                type: 'expense',
-                amount: 100,
-                category: 'food',
-                date: '2026-06-01',
-                description: payload,
-            },
-        ]
-        sm.renderTopExpenses(records)
-        const listHtml = container.querySelector('#stats-top-expenses-list')
-            .innerHTML
-        expect(listHtml).not.toContain('<script>')
-        expect(listHtml).toContain('&lt;script&gt;')
-    })
-
-    it('排名數字依序為 1 到 5', () => {
-        categoryManager.getCategoryById.mockReturnValue({
-            name: '食物',
-            icon: 'fa-solid fa-utensils',
-            color: '#aaaaaa',
-        })
-        const records = Array.from({ length: 5 }, (_, i) => ({
-            type: 'expense',
-            amount: 1000 - i * 100,
-            category: 'food',
-            date: '2026-06-01',
-            description: null,
-        }))
-        sm.renderTopExpenses(records)
-        const ranks = [
-            ...container.querySelectorAll('#stats-top-expenses-list .size-8'),
-        ].map(el => el.textContent.trim())
-        expect(ranks).toEqual(['1', '2', '3', '4', '5'])
+    it('備註含 script 標籤時會跳脫', () => {
+        sm.renderTopRecords([record({ description: '<script>alert(1)</script>' })])
+        expect(list().innerHTML).not.toContain('<script>')
+        expect(list().innerHTML).toContain('&lt;script&gt;')
     })
 })
 
@@ -435,8 +163,8 @@ describe('StatisticsManager.renderTopExpenses', () => {
 describe('StatisticsManager.updateSummaryCards', () => {
     let sm, container
 
-    beforeEach(() => {
-        const h = createTestHarness()
+    beforeEach(async () => {
+        const h = await createTestHarness()
         sm = h.sm
         container = h.container
     })
@@ -474,144 +202,98 @@ describe('StatisticsManager.updateSummaryCards', () => {
     })
 })
 
-// ==================== 甜甜圈圖空狀態 ====================
+// ==================== 支出／收入切換 ====================
 
-describe('StatisticsManager 甜甜圈圖空狀態', () => {
-    let sm, container
+describe('StatisticsManager.renderDetails', () => {
+    const hidden = (container, id) =>
+        container.querySelector(id).classList.contains('hidden')
 
-    beforeEach(() => {
-        const h = createTestHarness()
-        sm = h.sm
-        container = h.container
+    it('切到收入時趨勢、分類、最高金額一起換；沒有紀錄時只顯示一句說明', async () => {
+        const { sm, container } = await createTestHarness()
+        show(sm, {
+            totalExpense: 1000,
+            expenseByCategory: { food: 800, traffic: 200 },
+            dailyTotals: { '2026-06-03': { income: 0, expense: 1000 } },
+            records: [],
+        })
+        expect(hidden(container, '#stats-empty')).toBe(true)
+        expect(container.querySelector('#stats-trend-title').textContent).toBe('每日支出')
+        expect(container.querySelector('#stats-categories').textContent).toContain('80%')
+        expect(container.querySelector('#stats-trend').textContent).toContain('6月3日')
+
+        container.querySelector('[data-stats-type="income"]').click()
+        expect(hidden(container, '#stats-details')).toBe(true)
+        expect(container.querySelector('#stats-empty').textContent).toBe('這段期間沒有收入紀錄')
     })
 
-    afterEach(() => sm.destroy())
-
-    it('expenseData 為空物件時顯示「此期間無支出紀錄」', () => {
-        sm.renderExpenseDonutChart({})
-        expect(
-            container.querySelector('#stats-expense-donut-container').textContent
-        ).toContain('此期間無支出紀錄')
-        expect(sm.charts.expenseDonut).toBeUndefined()
-    })
-
-    it('incomeData 為空物件時顯示「此期間無收入紀錄」', () => {
-        sm.renderIncomeDonutChart({})
-        expect(
-            container.querySelector('#stats-income-donut-container').textContent
-        ).toContain('此期間無收入紀錄')
-        expect(sm.charts.incomeDonut).toBeUndefined()
-    })
-
-    it('expenseData 有資料時建立圖表與圖例', () => {
-        sm.renderExpenseDonutChart({ food: 800, transport: 200 })
-        expect(sm.charts.expenseDonut).toBeTruthy()
-        const el = container.querySelector('#stats-expense-donut-container')
-        expect(el.textContent).toContain('總支出')
-        expect(el.textContent).toContain('1,000')
-        expect(el.textContent).toContain('80%')
-    })
-
-    it('incomeData 有資料時建立圖表與圖例', () => {
-        sm.renderIncomeDonutChart({ salary: 900, bonus: 100 })
-        expect(sm.charts.incomeDonut).toBeTruthy()
-        const el = container.querySelector('#stats-income-donut-container')
-        expect(el.textContent).toContain('總收入')
-        expect(el.textContent).toContain('1,000')
+    it('分類超過 6 個先收起，點「顯示全部」展開', async () => {
+        const { sm, container } = await createTestHarness()
+        const expenseByCategory = Object.fromEntries(
+            Array.from({ length: 8 }, (_, i) => [`c${i}`, 100 - i])
+        )
+        show(sm, { totalExpense: 772, expenseByCategory })
+        const rows = () => container.querySelectorAll('#stats-categories .ios-row-icon').length
+        expect(rows()).toBe(5)
+        container.querySelector('.stats-more').click()
+        expect(rows()).toBe(8)
+        expect(container.querySelector('.stats-more')).toBeNull()
     })
 })
 
-// ==================== renderAnnualHeatmap ====================
+// ==================== 期間切換 ====================
 
-describe('StatisticsManager.renderAnnualHeatmap', () => {
-    let sm, container, dataService
+describe('StatisticsManager 期間切換', () => {
+    afterEach(() => vi.useRealTimers())
 
-    beforeEach(() => {
-        const h = createTestHarness()
-        sm = h.sm
-        container = h.container
-        dataService = h.dataService
+    async function at(date) {
+        vi.useFakeTimers({ now: date, toFake: ['Date'] })
+        const views = []
+        const h = await createTestHarness(view => views.push(view))
+        h.dataService.getStatistics.mockImplementation(async start => ({
+            ...EMPTY_STATS,
+            totalExpense: { '2027-01-01': 300, '2026-12-01': 3100, '2026-11-01': 1000 }[start] || 0,
+        }))
+        await h.sm.loadStatisticsData()
+        return { ...h, views, text: id => h.container.querySelector(id).textContent }
+    }
+    const flush = () => new Promise(r => setTimeout(r, 0))
+
+    it('往前一個月會跨年，更新平均與比較，花費步調只在本月顯示', async () => {
+        const { container, views, text } = await at(new Date(2027, 0, 2))
+        expect(text('#stats-period-label')).toBe('2027 年 1 月')
+        expect(text('#stats-average')).toBe('平均每天 $150')
+        expect(text('#stats-compare')).toBe('')
+        expect(container.querySelector('#stats-next').disabled).toBe(true)
+        expect(views.at(-1)).toMatchObject({ showPace: true, calendarMonth: '2027-01' })
+
+        container.querySelector('#stats-prev').click()
+        await flush()
+        expect(text('#stats-period-label')).toBe('2026 年 12 月')
+        expect(text('#stats-average')).toBe('平均每天 $100')
+        expect(text('#stats-compare')).toBe('比前一個月多 $2,100')
+        expect(views.at(-1)).toMatchObject({ showPace: false, calendarMonth: '2026-12' })
+
+        // 換成「年」會回到本期，並改顯示年度熱力圖
+        container.querySelector('[data-period="year"]').click()
+        await flush()
+        expect(text('#stats-period-label')).toBe('2027 年')
+        expect(views.at(-1).calendarMonth).toBeNull()
+        expect(container.querySelectorAll('#stats-heatmap [data-date]')).toHaveLength(365)
     })
 
-    afterEach(() => sm.destroy())
-
-    it('無紀錄時產出 371 個 cell 且沒有任何 opacity-100 cell', async () => {
-        dataService.getRecords.mockResolvedValue([])
-        await sm.renderAnnualHeatmap({
-            startDate: '2026-01-01',
-            endDate: '2026-12-31',
-        })
-        const cells = [
-            ...container.querySelectorAll('#stats-heatmap-container > div'),
-        ]
-        // 非閏年：共 365 + (7 - 365%7) = 371 格（含補齊格寬的空白格）
-        expect(cells.length).toBe(371)
-        expect(
-            cells.filter(c => c.classList.contains('opacity-100'))
-        ).toHaveLength(0)
-        // 有效日期格（非空白）即一年 365 天
-        expect(
-            cells.filter(c => !c.classList.contains('bg-transparent'))
-        ).toHaveLength(365)
-    })
-
-    it('金額最大日為 opacity-100，金額介於 75% 與 100% 之間者為 opacity-75', async () => {
-        dataService.getRecords.mockResolvedValue([
-            {
-                type: 'expense',
-                amount: 2000,
-                date: '2026-06-15',
-                category: 'food',
-            },
-            {
-                // 1300 / 2000 = 0.65，0.5 < intensity <= 0.75 → opacity-75
-                type: 'expense',
-                amount: 1300,
-                date: '2026-06-16',
-                category: 'food',
-            },
-        ])
-        await sm.renderAnnualHeatmap({
-            startDate: '2026-01-01',
-            endDate: '2026-12-31',
-        })
-        const cells = [
-            ...container.querySelectorAll('#stats-heatmap-container > div'),
-        ]
-        const maxCell = cells.find(c => c.title === '2026-06-15: $2000')
-        const subCell = cells.find(c => c.title === '2026-06-16: $1300')
-        expect(maxCell).toBeTruthy()
-        expect(maxCell.classList.contains('opacity-100')).toBe(true)
-        expect(subCell.classList.contains('opacity-75')).toBe(true)
-    })
-
-    it('閏年（2028）產生 366 個有效日期格', async () => {
-        dataService.getRecords.mockResolvedValue([])
-        await sm.renderAnnualHeatmap({
-            startDate: '2028-01-01',
-            endDate: '2028-12-31',
-        })
-        const cells = [
-            ...container.querySelectorAll('#stats-heatmap-container > div'),
-        ]
-        // 閏年：366 + (7 - 366%7) = 371 格，有效日期格為 366 天
-        expect(cells.length).toBe(371)
-        expect(
-            cells.filter(c => !c.classList.contains('bg-transparent'))
-        ).toHaveLength(366)
-    })
-
-    it('以 startDate 的年份呼叫 getRecords 取得整年支出紀錄', async () => {
-        dataService.getRecords.mockResolvedValue([])
-        await sm.renderAnnualHeatmap({
-            startDate: '2026-01-01',
-            endDate: '2026-12-31',
-        })
-        expect(dataService.getRecords).toHaveBeenCalledWith({
-            startDate: '2026-01-01',
-            endDate: '2026-12-31',
-            type: 'expense',
-        })
+    it('快速連按時只畫最後一次選的期間', async () => {
+        const { sm, container, dataService, text } = await at(new Date(2027, 0, 2))
+        const waiting = []
+        dataService.getStatistics.mockImplementation(
+            start => new Promise(resolve => waiting.push(() => resolve({ ...EMPTY_STATS, totalExpense: start === '2026-12-01' ? 1 : 2 })))
+        )
+        container.querySelector('#stats-prev').click()
+        container.querySelector('#stats-prev').click()
+        waiting[1]()
+        waiting[0]()
+        await flush()
+        expect(sm.periodOffset).toBe(-2)
+        expect(text('#stats-total-expense')).toBe('$2')
     })
 })
 
@@ -620,8 +302,8 @@ describe('StatisticsManager.renderAnnualHeatmap', () => {
 describe('StatisticsManager.updatePeriodButtons', () => {
     let sm, container
 
-    beforeEach(() => {
-        const h = createTestHarness()
+    beforeEach(async () => {
+        const h = await createTestHarness()
         sm = h.sm
         container = h.container
     })
@@ -680,8 +362,8 @@ describe('StatisticsManager.loadStatisticsData', () => {
         records: [],
     }
 
-    beforeEach(() => {
-        const h = createTestHarness()
+    beforeEach(async () => {
+        const h = await createTestHarness()
         sm = h.sm
         container = h.container
         dataService = h.dataService
@@ -771,8 +453,8 @@ describe('StatisticsManager.loadStatisticsData', () => {
 describe('StatisticsManager.showDateRangeModal', () => {
     let sm, container
 
-    beforeEach(() => {
-        const h = createTestHarness()
+    beforeEach(async () => {
+        const h = await createTestHarness()
         sm = h.sm
         container = h.container
     })
@@ -977,7 +659,7 @@ describe('#BAL-DRY — computeNetCashflowBalance 與統計頁帳戶餘額一致�
     })
 
     it('StatisticsManager 優先委派 dataService.calculateAccountCurrentBalance（單一真相源）', async () => {
-        const { sm, container, dataService } = createTestHarness()
+        const { sm, container, dataService } = await createTestHarness()
         dataService.calculateAccountCurrentBalance = vi.fn().mockResolvedValue(4321)
         dataService.getStatistics.mockResolvedValue({
             totalIncome: 100,
@@ -999,7 +681,7 @@ describe('#BAL-DRY — computeNetCashflowBalance 與統計頁帳戶餘額一致�
     })
 
     it('StatisticsManager 在降級路徑（無 calculateAccountCurrentBalance）仍透過 computeNetCashflowBalance 排除 payable 欠款原始支出', async () => {
-        const { sm, container, dataService } = createTestHarness()
+        const { sm, container, dataService } = await createTestHarness()
         dataService.getStatistics.mockResolvedValue({
             totalIncome: 0,
             totalExpense: 0,

@@ -3054,6 +3054,268 @@ button.record-tag:active {
     border-top: 2px dashed rgb(var(--theme-text-secondary));
 }
 
+/* ---------- 收支分析 ---------- */
+.pace__headline {
+    font-size: 20px;
+    line-height: 25px;
+    font-weight: 600;
+    color: rgb(var(--theme-text-primary));
+}
+.stats-nav {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin: 8px 0;
+}
+.stats-nav button {
+    min-width: 44px;
+    min-height: 44px;
+    color: rgb(var(--theme-accent));
+}
+.stats-nav button:disabled {
+    opacity: 0.3;
+}
+.stats-nav #stats-period-label {
+    font-size: 17px;
+    font-weight: 600;
+    color: rgb(var(--theme-text-primary));
+}
+.stats-filters {
+    margin-bottom: 16px;
+}
+#stats-container .ios-section-header,
+#stats-calendar-section .ios-section-header {
+    margin-top: 28px;
+}
+.stats-summary {
+    padding: 16px 16px 4px;
+}
+.stats-summary__rows {
+    margin-top: 12px;
+}
+.stats-summary__rows > div:not(.hidden) {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 11px 0;
+    font-size: 17px;
+    line-height: 22px;
+    color: rgb(var(--theme-text-primary));
+    border-top: 0.5px solid rgb(var(--theme-text-primary) / 0.15);
+}
+.stats-type-track {
+    margin-top: 28px;
+}
+.stats-type-track ~ #stats-details > .ios-section-header:first-child {
+    margin-top: 20px;
+}
+.stats-empty {
+    margin-top: 16px;
+    padding: 32px 20px;
+    text-align: center;
+    font-size: 15px;
+    color: rgb(var(--theme-text-secondary));
+}
+.stats-empty.hidden {
+    display: none;
+}
+.stats-card {
+    padding: 16px;
+}
+.stats-card__note {
+    margin-top: 8px;
+    font-size: 13px;
+    line-height: 18px;
+    color: rgb(var(--theme-text-secondary));
+}
+.stats-readout {
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
+    min-height: 22px;
+    margin-bottom: 14px;
+    font-size: 15px;
+    line-height: 22px;
+    color: rgb(var(--theme-text-secondary));
+}
+.stats-readout strong {
+    font-size: 17px;
+    font-weight: 600;
+    color: rgb(var(--theme-text-primary));
+}
+.stats-bars {
+    --bar: var(--theme-expense);
+    position: relative;
+    height: 180px;
+}
+.stats-bars.is-income {
+    --bar: var(--theme-income);
+}
+.stats-bars__grid {
+    position: absolute;
+    inset: 0 0 20px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+.stats-bars__grid span {
+    height: 0;
+    font-size: 11px;
+    line-height: 14px;
+    text-align: right;
+    color: rgb(var(--theme-text-secondary));
+    border-top: 0.5px solid rgb(var(--theme-text-primary) / 0.15);
+}
+.stats-bars__plot {
+    position: absolute;
+    inset: 0 48px 0 0;
+    display: flex;
+    touch-action: pan-y;
+    cursor: pointer;
+}
+.stats-bar {
+    position: relative;
+    flex: 1;
+    min-width: 0;
+    height: 160px;
+    padding: 0 1px;
+    display: flex;
+    align-items: flex-end;
+    justify-content: center;
+}
+.stats-bar > i {
+    width: 100%;
+    max-width: 24px;
+    min-height: 2px;
+    border-radius: 4px 4px 0 0;
+    background-color: rgb(var(--bar) / 0.45);
+}
+.stats-bar.is-active > i {
+    background-color: rgb(var(--bar));
+}
+/* 超出圖高的長條：切一道斜縫，表示沒有畫完 */
+.stats-bar.is-clipped > i {
+    -webkit-mask: linear-gradient(165deg, #000 0 14%, transparent 14% 17%, #000 17%);
+    mask: linear-gradient(165deg, #000 0 14%, transparent 14% 17%, #000 17%);
+}
+.stats-bar > span {
+    position: absolute;
+    top: 100%;
+    left: 50%;
+    padding-top: 4px;
+    font-size: 11px;
+    line-height: 16px;
+    white-space: nowrap;
+    color: rgb(var(--theme-text-secondary));
+    transform: translateX(-50%);
+}
+.stats-share {
+    display: flex;
+    gap: 2px;
+    height: 20px;
+    margin: 16px 16px 8px;
+    border-radius: 7px;
+    overflow: hidden;
+}
+.stats-share > i {
+    flex-basis: 0;
+    min-width: 3px;
+}
+#stats-categories .ios-row,
+#stats-top-list .ios-row {
+    min-height: 52px;
+    font-size: 17px;
+    line-height: 22px;
+    color: rgb(var(--theme-text-primary));
+}
+.stats-row__name {
+    flex: 1;
+    min-width: 0;
+}
+.stats-row__sub,
+.stats-row__percent {
+    font-size: 15px;
+    line-height: 20px;
+    color: rgb(var(--theme-text-secondary));
+}
+.stats-row__sub {
+    font-size: 13px;
+    line-height: 18px;
+}
+.stats-row__amount {
+    min-width: 72px;
+    text-align: right;
+}
+#stats-categories .stats-more {
+    width: 100%;
+    color: rgb(var(--theme-accent));
+}
+.stats-heat {
+    display: grid;
+    grid-template-columns: auto 1fr;
+    align-items: center;
+    column-gap: 6px;
+    touch-action: pan-y;
+    cursor: pointer;
+}
+.stats-heat > span,
+.stats-heat__days,
+.stats-heat__legend {
+    font-size: 11px;
+    line-height: 14px;
+    color: rgb(var(--theme-text-secondary));
+}
+.stats-heat > span {
+    text-align: right;
+}
+.stats-heat__row {
+    display: grid;
+    grid-template-columns: repeat(31, 1fr);
+}
+.stats-heat__row > i {
+    height: 18px;
+    border: 1px solid rgb(var(--theme-surface));
+    border-radius: 4px;
+}
+.stats-heat__days b {
+    width: 0;
+    font-weight: 400;
+}
+.stats-heat i[data-level='0'] {
+    background-color: rgb(var(--theme-text-primary) / 0.06);
+}
+.stats-card i[data-level='1'] {
+    background-color: rgb(var(--theme-expense) / 0.22);
+}
+.stats-card i[data-level='2'] {
+    background-color: rgb(var(--theme-expense) / 0.45);
+}
+.stats-card i[data-level='3'] {
+    background-color: rgb(var(--theme-expense) / 0.7);
+}
+.stats-card i[data-level='4'] {
+    background-color: rgb(var(--theme-expense));
+}
+.stats-heat i.is-active {
+    border-color: rgb(var(--theme-text-primary));
+}
+.stats-heat__legend {
+    display: flex;
+    justify-content: flex-end;
+    align-items: center;
+    gap: 4px;
+    margin-top: 10px;
+}
+.stats-heat__legend i {
+    width: 12px;
+    height: 12px;
+    border-radius: 3px;
+}
+#stats-calendar-section.is-synced .cal-nav,
+#stats-calendar-section.is-synced .cal-summary {
+    display: none;
+}
+
 /* ---------- 群組篩選 ---------- */
 .stats-filters .ios-group,
 #group-filter-modal .ios-group {

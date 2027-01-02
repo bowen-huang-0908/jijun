@@ -4,15 +4,15 @@ export const statisticsTour = {
     id: 'statistics',
     steps: [
         {
-            target: '#stats-expense-donut-container',
-            title: '收支統計圖表',
-            body: '提供圓餅圖、長條圖與月度趨勢線，直觀呈現各大分類（飲食、交通、娛樂等）的開銷比重與變化。',
-            position: 'top',
+            target: '#stats-period-label',
+            title: '切換期間',
+            body: '用左右箭頭看前一週、前一個月或前一年，下面的金額、長條圖、分類占比與月曆都會一起換。',
+            position: 'bottom',
         },
         {
             target: '#stats-calendar-container',
             title: '行事曆金流檢視',
-            body: '以月曆網格呈現每天的收支熱點與 Top 3 支出項目，點擊任意日期即可展開當日的完整消費明細。',
+            body: '月曆每格是當天的收支總額，點日期可以看當天的完整明細。',
             position: 'top',
         },
     ],

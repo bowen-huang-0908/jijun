@@ -1,7 +1,11 @@
-import { Chart, registerables } from 'chart.js'
-import 'chartjs-adapter-date-fns'
-import { zhTW } from 'date-fns/locale'
-import { formatCurrency, getDateRange, escapeHTML, getSafeIconClass, isSafeHexColor } from './utils.js'
+import {
+    escapeHTML,
+    formatCurrency,
+    formatDateToString,
+    getSafeBgColorStyle,
+    getSafeIconClass,
+    roundMoney,
+} from './utils.js'
 import { createDateRangeModal } from './datePickerModal.js'
 import { computeNetCashflowBalance } from './dataService.js'
 import {
@@ -10,20 +14,35 @@ import {
     isAutoGroupPeriod,
     isSingleGroup,
     loadFilterGroups,
-    matchesGroup,
     switchGroup,
 } from './groupFilter.js'
-import { themedColor, categoryChartColor } from './chartTheme.js'
+import {
+    buildBuckets,
+    countDays,
+    getCompareRange,
+    getPeriodRange,
+    parseDate,
+    periodLabel,
+    renderBars,
+    renderCategories,
+    renderHeatmap,
+} from './statsCharts.js'
 
-Chart.register(...registerables)
+const TYPE_NAMES = { expense: '支出', income: '收入' }
+const UNIT_NAMES = { day: '每日', week: '每週', month: '每月' }
 
 export class StatisticsManager {
-    constructor(dataService, categoryManager) {
+    /** onViewChange：期間或篩選改變時通知頁面，同步花費步調與月曆 */
+    constructor(dataService, categoryManager, onViewChange = null) {
         this.dataService = dataService
         this.categoryManager = categoryManager
+        this.onViewChange = onViewChange
         this.container = null
         this.modalsContainer = null
-        this.charts = {}
+        this.periodOffset = 0 // 0 為本期，-1 為前一期
+        this.type = 'expense'
+        this.stats = null
+        this._loadId = 0
         this.accounts = []
         this.advancedModeEnabled = false
         this.contacts = []
@@ -142,97 +161,58 @@ export class StatisticsManager {
                 ),
         ].filter(Boolean)
         const filtersHTML = filterRows.length
-            ? `<div class="stats-filters mb-6">
+            ? `<div class="stats-filters">
                 <div class="ios-group app-sheet__fields">${filterRows.join('')}</div>
                 <p id="stats-filter-note" class="app-sheet__footnote hidden"></p>
             </div>`
             : ''
 
         this.container.innerHTML = `
+            <div class="flex h-10 w-full items-center justify-center rounded-full segment-track bg-gray-200/50 p-1 ">
+                <button type="button" data-period="week" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">週</button>
+                <button type="button" data-period="month" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">月</button>
+                <button type="button" data-period="year" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">年</button>
+                <button type="button" data-period="custom" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">自訂</button>
+            </div>
+            <div class="stats-nav">
+                <button type="button" id="stats-prev" aria-label="前一期"><i class="fa-solid fa-chevron-left"></i></button>
+                <button type="button" id="stats-period-label" class="ios-tabular"></button>
+                <button type="button" id="stats-next" aria-label="後一期"><i class="fa-solid fa-chevron-right"></i></button>
+            </div>
+
             ${filtersHTML}
 
-            <!-- Time Range Selector -->
-            <div class="flex h-10 w-full items-center justify-center rounded-full segment-track bg-gray-200/50 p-1 mb-6">
-                <button data-period="week" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">週</button>
-                <button data-period="month" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">月</button>
-                <button data-period="year" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">年</button>
-                <button data-period="custom" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">自訂</button>
+            <section class="ios-group stats-summary">
+                <p class="pace__title">總支出</p>
+                <p id="stats-total-expense" class="pace__amount ios-tabular">$0</p>
+                <p id="stats-average" class="pace__sub"></p>
+                <p id="stats-compare" class="pace__sub"></p>
+                <dl class="stats-summary__rows">
+                    <div><dt>總收入</dt><dd id="stats-total-income" class="ios-tabular">$0</dd></div>
+                    <div><dt>結餘</dt><dd id="stats-net-balance" class="ios-tabular">$0</dd></div>
+                    <div id="stats-account-balance-card" class="hidden"><dt>帳戶餘額</dt><dd id="stats-account-balance" class="ios-tabular">$0</dd></div>
+                </dl>
+            </section>
+
+            <div id="stats-pace-container"></div>
+
+            <div class="flex h-10 w-full items-center justify-center rounded-full segment-track bg-gray-200/50 p-1 stats-type-track">
+                    <button type="button" data-stats-type="expense" class="stats-type-btn flex-1 h-full rounded-full px-2 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">支出</button>
+                    <button type="button" data-stats-type="income" class="stats-type-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">收入</button>
+            </div>
+            <div id="stats-empty" class="ios-group stats-empty hidden"></div>
+            <div id="stats-details">
+                <p id="stats-trend-title" class="ios-section-header"></p>
+                <section id="stats-trend" class="ios-group stats-card"></section>
+                <p class="ios-section-header">分類占比</p>
+                <section id="stats-categories" class="ios-group"></section>
+                <p id="stats-top-title" class="ios-section-header"></p>
+                <section id="stats-top-list" class="ios-group"></section>
             </div>
 
-            <!-- Key Metric Cards -->
-            <div class="grid grid-cols-2 gap-4 mb-8">
-                <div class="flex flex-col gap-1 rounded-3xl bg-wabi-surface p-4 shadow-sm border border-wabi-border">
-                    <p class="text-sm font-medium text-wabi-text-secondary">總收入</p>
-                    <p id="stats-total-income" class="text-xl font-bold tracking-tight text-wabi-income">$0</p>
-                </div>
-                <div class="flex flex-col gap-1 rounded-3xl bg-wabi-surface p-4 shadow-sm border border-wabi-border">
-                    <p class="text-sm font-medium text-wabi-text-secondary">總支出</p>
-                    <p id="stats-total-expense" class="text-xl font-bold tracking-tight text-wabi-expense">$0</p>
-                </div>
-                <div class="col-span-2 flex flex-col gap-1 rounded-3xl bg-wabi-surface p-4 shadow-sm border border-wabi-border">
-                    <p class="text-sm font-medium text-wabi-text-secondary">結餘</p>
-                    <p id="stats-net-balance" class="text-2xl font-bold tracking-tight text-wabi-primary">$0</p>
-                </div>
-                <div id="stats-account-balance-card" class="col-span-2 flex flex-col gap-1 rounded-3xl bg-wabi-surface p-4 shadow-sm border border-wabi-border hidden">
-                    <p class="text-sm font-medium text-wabi-text-secondary">帳戶餘額</p>
-                    <p id="stats-account-balance" class="text-2xl font-bold tracking-tight text-wabi-primary">$0</p>
-                </div>
-            </div>
-
-            <!-- Donut Chart: Expense Distribution -->
-            <div class="rounded-3xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
-                <h2 class="text-base font-bold mb-4 text-wabi-primary">支出分佈</h2>
-                <div id="stats-expense-donut-container" class="flex flex-col items-center gap-6 sm:flex-row">
-                    <!-- Chart will be rendered here -->
-                </div>
-            </div>
-
-            <!-- Donut Chart: Income Distribution -->
-            <div class="mb-8 rounded-3xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border">
-                <h2 class="text-base font-bold mb-4 text-wabi-primary">收入分佈</h2>
-                <div id="stats-income-donut-container" class="flex flex-col items-center gap-6 sm:flex-row">
-                    <!-- Chart will be rendered here -->
-                </div>
-            </div>
-
-            <!-- Line Chart: Income/Expense Trend -->
-            <div class="rounded-3xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
-                <h2 class="text-base font-bold mb-4 text-wabi-primary">收支趨勢</h2>
-                <div class="relative h-48 w-full">
-                    <canvas id="stats-trend-chart"></canvas>
-                </div>
-            </div>
-
-            <!-- Heatmap: Annual Expense Activity -->
-            <div class="rounded-3xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
-                <h2 class="text-base font-bold mb-4 text-wabi-primary flex items-center gap-2">
-                    <i class="fa-solid fa-fire text-orange-500"></i> 年度消費熱力圖
-                </h2>
-                <div class="overflow-x-auto pb-2">
-                    <div id="stats-heatmap-container" class="min-w-[600px]">
-                        <!-- Grid will be injected here -->
-                    </div>
-                </div>
-                <div class="flex justify-end items-center gap-2 mt-2 text-xs text-wabi-text-secondary">
-                    <span>跟錢包過不去</span>
-                    <div class="flex gap-1">
-                        <div class="size-3 bg-wabi-expense opacity-25 rounded-sm"></div>
-                        <div class="size-3 bg-wabi-expense opacity-50 rounded-sm"></div>
-                        <div class="size-3 bg-wabi-expense opacity-75 rounded-sm"></div>
-                        <div class="size-3 bg-wabi-expense opacity-100 rounded-sm"></div>
-                    </div>
-                    <span>花錢如流水</span>
-                </div>
-            </div>
-
-            <!-- Top Expenses List (New) -->
-            <div class="rounded-3xl bg-wabi-surface p-4 sm:p-6 shadow-sm border border-wabi-border mb-8">
-                <h2 class="text-base font-bold mb-4 text-wabi-primary flex items-center gap-2">
-                    <i class="fa-solid fa-ranking-star text-yellow-500"></i> 鉅額消費排行 (Top 5)
-                </h2>
-                <div id="stats-top-expenses-list" class="space-y-3">
-                    <!-- List injected here -->
-                </div>
+            <div id="stats-heatmap-section" class="hidden">
+                <p id="stats-heatmap-title" class="ios-section-header"></p>
+                <section id="stats-heatmap" class="ios-group stats-card"></section>
             </div>
 
             <!-- Modals container -->
@@ -253,9 +233,29 @@ export class StatisticsManager {
                     this.showDateRangeModal()
                 } else {
                     this.filters.period = period
+                    this.periodOffset = 0
                     this.updatePeriodButtons()
                     this.loadStatisticsData()
                 }
+            })
+        })
+        const on = (id, handler) =>
+            this.container.querySelector(id).addEventListener('click', handler)
+        const move = step => {
+            this.periodOffset += step
+            this.loadStatisticsData()
+        }
+        on('#stats-prev', () => move(-1))
+        on('#stats-next', () => move(1))
+        // 點期間名稱：自訂時改日期，其餘回到本期
+        on('#stats-period-label', () => {
+            if (this.filters.period === 'custom') this.showDateRangeModal()
+            else if (this.periodOffset !== 0) move(-this.periodOffset)
+        })
+        this.container.querySelectorAll('.stats-type-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                this.type = btn.dataset.statsType
+                this.renderDetails()
             })
         })
 
@@ -334,44 +334,48 @@ export class StatisticsManager {
     }
 
     updatePeriodButtons() {
-        this.container.querySelectorAll('.period-btn').forEach(btn => {
-            if (btn.dataset.period === this.filters.period) {
-                btn.classList.add(
-                    'bg-wabi-surface',
-                    'text-wabi-primary',
-                    'shadow-sm'
-                )
-                btn.classList.remove('text-wabi-text-secondary')
-            } else {
-                btn.classList.remove(
-                    'bg-wabi-surface',
-                    'text-wabi-primary',
-                    'shadow-sm'
-                )
-                btn.classList.add('text-wabi-text-secondary')
-            }
+        this._updateSegment(
+            '.period-btn',
+            btn => btn.dataset.period === this.filters.period
+        )
+    }
+
+    _updateSegment(selector, isActive) {
+        this.container.querySelectorAll(selector).forEach(btn => {
+            const active = isActive(btn)
+            for (const name of ['bg-wabi-surface', 'text-wabi-primary', 'shadow-sm'])
+                btn.classList.toggle(name, active)
+            btn.classList.toggle('text-wabi-text-secondary', !active)
         })
     }
 
-    async loadStatisticsData() {
-        this._updateFilterNote()
-        const dateRange =
-            this.filters.period === 'custom' && this.filters.customStartDate
-                ? {
-                      startDate: this.filters.customStartDate,
-                      endDate: this.filters.customEndDate,
-                  }
-                : getDateRange(this.filters.period)
+    _currentRange() {
+        const { period, customStartDate, customEndDate } = this.filters
+        return period === 'custom' && customStartDate
+            ? { startDate: customStartDate, endDate: customEndDate }
+            : getPeriodRange(period, this.periodOffset)
+    }
 
-        const offsetTransfers = this.filters.selectedAccountId === null
-        const stats = await this.dataService.getStatistics(
-            dateRange.startDate,
-            dateRange.endDate,
-            this.filters.selectedAccountId,
-            offsetTransfers,
-            this.filters.selectedContactId ?? null,
-            this.filters.groupId ?? null
+    _fetchStats({ startDate, endDate }) {
+        const { selectedAccountId, selectedContactId, groupId } = this.filters
+        return this.dataService.getStatistics(
+            startDate,
+            endDate,
+            selectedAccountId,
+            selectedAccountId === null,
+            selectedContactId ?? null,
+            groupId ?? null
         )
+    }
+
+    async loadStatisticsData() {
+        const loadId = ++this._loadId
+        this._updateFilterNote()
+        const range = this._currentRange()
+        this._updateNav(range)
+        const stats = await this._fetchStats(range)
+        // 連續切換時，只畫最後一次選的期間
+        if (loadId !== this._loadId) return
 
         // Handle Account Balance display (#BAL-DRY：統一委派全站帳戶餘額單一真相源，與帳戶管理頁語意一致)
         const accountBalanceCard = this.container.querySelector(
@@ -420,357 +424,201 @@ export class StatisticsManager {
             accountBalanceCard.classList.add('hidden')
         }
 
+        if (loadId !== this._loadId) return
+
+        this.stats = stats
+        this.range = range
+        const view = this._describeView(range)
         this.updateSummaryCards(stats)
-        this.renderTrendChart(stats.dailyTotals, dateRange)
-        this.renderExpenseDonutChart(stats.expenseByCategory)
-        this.renderIncomeDonutChart(stats.incomeByCategory)
-        this.renderAnnualHeatmap(dateRange)
-        this.renderTopExpenses(stats.records) // Pass records
+        this.renderDetails()
+        this.onViewChange?.(view)
+        await Promise.all([
+            this._renderSummaryNotes(stats, range, view.showPace, loadId),
+            this._renderYear(stats, range, view.calendarMonth, loadId),
+        ])
     }
 
-    renderTopExpenses(records) {
-        const topList = records
-            .filter(r => r.type === 'expense')
+    _updateNav(range) {
+        const isCustom = this.filters.period === 'custom'
+        const prev = this.container.querySelector('#stats-prev')
+        const next = this.container.querySelector('#stats-next')
+        prev.style.visibility = next.style.visibility = isCustom
+            ? 'hidden'
+            : ''
+        next.disabled = this.periodOffset >= 0
+        this.container.querySelector('#stats-period-label').textContent =
+            periodLabel(this.filters.period, range)
+    }
+
+    /** 月曆只在看一個月左右時有意義，更長的期間改用年度熱力圖 */
+    _describeView(range) {
+        const { period, selectedAccountId, selectedContactId, groupId } =
+            this.filters
+        const isMonth = period === 'month'
+        const showCalendar =
+            isMonth || (period === 'custom' && countDays(range) <= 62)
+        return {
+            calendarMonth: showCalendar ? range.startDate.slice(0, 7) : null,
+            isCalendarSynced: isMonth,
+            filters: { selectedAccountId, selectedContactId, groupId },
+            // 花費步調固定是本月的全部支出，看別的期間或有篩選時不顯示
+            showPace:
+                isMonth &&
+                this.periodOffset === 0 &&
+                selectedAccountId === null &&
+                selectedContactId === null &&
+                !groupId,
+        }
+    }
+
+    /** 平均與前一期比較；花費步調已經寫了比較，就不重複 */
+    async _renderSummaryNotes(stats, range, showPace, loadId) {
+        const { period } = this.filters
+        const today = new Date()
+        const end = parseDate(range.endDate)
+        const elapsed = countDays({
+            startDate: range.startDate,
+            endDate:
+                today < end && today >= parseDate(range.startDate)
+                    ? formatDateToString(today)
+                    : range.endDate,
+        })
+        this.container.querySelector('#stats-average').textContent =
+            stats.totalExpense > 0 && elapsed > 1
+                ? `平均每天 ${formatCurrency(Math.round(stats.totalExpense / elapsed))}`
+                : ''
+        const compareEl = this.container.querySelector('#stats-compare')
+        compareEl.textContent = ''
+        if (showPace || period === 'custom') return
+
+        const previous = await this._fetchStats(
+            getCompareRange(period, this.periodOffset)
+        )
+        if (loadId !== this._loadId || !(previous.totalExpense > 0)) return
+        const name = {
+            week: ['上週同期', '前一週'],
+            month: ['上個月同期', '前一個月'],
+            year: ['去年同期', '前一年'],
+        }[period][this.periodOffset < 0 ? 1 : 0]
+        const diff = roundMoney(stats.totalExpense - previous.totalExpense)
+        compareEl.textContent =
+            diff === 0
+                ? `和${name}一樣`
+                : `比${name}${diff > 0 ? '多' : '少'} ${formatCurrency(Math.abs(diff))}`
+    }
+
+    async _renderYear(stats, range, calendarMonth, loadId) {
+        const section = this.container.querySelector('#stats-heatmap-section')
+        const show = !calendarMonth && this.filters.period !== 'week'
+        section.classList.toggle('hidden', !show)
+        if (!show) return
+        const year = Number(range.startDate.slice(0, 4))
+        const yearRange = {
+            startDate: `${year}-01-01`,
+            endDate: `${year}-12-31`,
+        }
+        const { dailyTotals } =
+            this.filters.period === 'year'
+                ? stats
+                : await this._fetchStats(yearRange)
+        if (loadId !== this._loadId) return
+        section.querySelector('#stats-heatmap-title').textContent =
+            `${year} 年每天的支出`
+        renderHeatmap(
+            section.querySelector('#stats-heatmap'),
+            dailyTotals,
+            year
+        )
+    }
+
+    /** 趨勢、分類與最大筆，依「支出／收入」切換 */
+    renderDetails(expanded = false) {
+        if (!this.stats) return
+        const { type, stats, range, container } = this
+        this._updateSegment(
+            '.stats-type-btn',
+            btn => btn.dataset.statsType === type
+        )
+        const name = TYPE_NAMES[type]
+        const total = type === 'income' ? stats.totalIncome : stats.totalExpense
+        const empty = container.querySelector('#stats-empty')
+        empty.textContent = `這段期間沒有${name}紀錄`
+        empty.classList.toggle('hidden', total > 0)
+        container
+            .querySelector('#stats-details')
+            .classList.toggle('hidden', !(total > 0))
+        if (!(total > 0)) return
+
+        const trend = buildBuckets(stats.dailyTotals, range, type)
+        container.querySelector('#stats-trend-title').textContent =
+            `${UNIT_NAMES[trend.unit]}${name}`
+        renderBars(container.querySelector('#stats-trend'), trend, type)
+
+        const categories = container.querySelector('#stats-categories')
+        renderCategories(
+            categories,
+            type === 'income' ? stats.incomeByCategory : stats.expenseByCategory,
+            id => this.categoryManager.getCategoryById(type, id),
+            expanded
+        )
+        categories
+            .querySelector('.stats-more')
+            ?.addEventListener('click', () => this.renderDetails(true))
+
+        this.renderTopRecords(stats.records, type)
+    }
+
+    renderTopRecords(records, type = 'expense') {
+        const top = records
+            .filter(r => r.type === type)
             .sort((a, b) => b.amount - a.amount)
             .slice(0, 5)
-
-        const container = this.container.querySelector(
-            '#stats-top-expenses-list'
-        )
-        if (!container) return
-
-        if (topList.length === 0) {
-            container.innerHTML =
-                '<p class="text-sm text-center text-wabi-text-secondary">無消費紀錄</p>'
-            return
-        }
-
-        container.innerHTML = topList
-            .map((r, index) => {
+        this.container.querySelector('#stats-top-title').textContent =
+            `金額最高的${TYPE_NAMES[type]}`
+        this.container.querySelector('#stats-top-list').innerHTML = top
+            .map(r => {
                 const category = this.categoryManager.getCategoryById(
-                    'expense',
+                    type,
                     r.category
                 )
-                const categoryName = category
-                    ? category.name
-                    : r.category === 'others'
-                      ? '其他'
-                      : r.category
-                const icon = getSafeIconClass(category ? category.icon : null, 'fa-solid fa-question')
-
-                return `
-                <div class="flex items-center justify-between p-3 rounded-2xl bg-wabi-bg border border-wabi-border">
-                    <div class="flex items-center gap-3">
-                        <div class="flex size-8 items-center justify-center rounded-full bg-wabi-expense/20 text-wabi-expense font-bold text-xs">
-                             ${index + 1}
-                        </div>
-                        <div>
-                             <p class="text-sm font-bold text-wabi-text-primary">${escapeHTML(r.description || categoryName)}</p>
-                             <div class="flex items-center gap-2 text-xs text-wabi-text-secondary">
-                                 <span><i class="${escapeHTML(icon)} mr-1"></i>${escapeHTML(categoryName)}</span>
-                                 <span>•</span>
-                                 <span>${escapeHTML(r.date)}</span>
-                             </div>
-                        </div>
-                    </div>
-                    <span class="font-bold text-wabi-expense">${formatCurrency(r.amount)}</span>
-                </div>
-            `
-            })
-            .join('')
-    }
-
-    updateSummaryCards(stats) {
-        const netBalance = stats.totalIncome - stats.totalExpense
-        this.container.querySelector('#stats-total-income').textContent =
-            formatCurrency(stats.totalIncome)
-        this.container.querySelector('#stats-total-expense').textContent =
-            formatCurrency(stats.totalExpense)
-        this.container.querySelector('#stats-net-balance').textContent =
-            formatCurrency(netBalance)
-        this.container.querySelector('#stats-net-balance').className =
-            `text-2xl font-bold tracking-tight ${netBalance >= 0 ? 'text-wabi-income' : 'text-wabi-expense'}`
-    }
-
-    renderTrendChart(dailyData, dateRange) {
-        const ctx = this.container
-            .querySelector('#stats-trend-chart')
-            .getContext('2d')
-        if (this.charts.trend) this.charts.trend.destroy()
-
-        const labels = Object.keys(dailyData).sort()
-        const incomeValues = labels.map(label => dailyData[label].income)
-        const expenseValues = labels.map(label => dailyData[label].expense)
-
-        this.charts.trend = new Chart(ctx, {
-            type: 'line',
-            data: {
-                labels: labels,
-                datasets: [
-                    {
-                        label: '收入',
-                        data: incomeValues,
-                        themeKey: 'income',
-                        themeFillAlpha: 0.12,
-                        borderColor: themedColor('income'),
-                        backgroundColor: themedColor('income', 0.12),
-                        fill: true,
-                    },
-                    {
-                        label: '支出',
-                        data: expenseValues,
-                        themeKey: 'expense',
-                        themeFillAlpha: 0.12,
-                        borderColor: themedColor('expense'),
-                        backgroundColor: themedColor('expense', 0.12),
-                        fill: true,
-                    },
-                ],
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                scales: {
-                    x: {
-                        type: 'time',
-                        time: {
-                            unit: this.getChartTimeUnit(dateRange),
-                            tooltipFormat: 'yyyy-MM-dd',
-                            displayFormats: {
-                                day: 'MM-dd',
-                                week: 'MM-dd',
-                                month: 'yyyy-MM',
-                            },
-                        },
-                        adapters: { date: { locale: zhTW } },
-                        grid: { display: false },
-                    },
-                    y: {
-                        border: { display: false },
-                        ticks: {
-                            maxTicksLimit: 5,
-                            callback: value => formatCurrency(value, 0),
-                        },
-                    },
-                },
-                plugins: {
-                    legend: { display: false },
-                    tooltip: {
-                        mode: 'index',
-                        intersect: false,
-                        callbacks: {
-                            label: context =>
-                                `${context.dataset.label}: ${formatCurrency(context.parsed.y)}`,
-                        },
-                    },
-                },
-            },
-        })
-    }
-
-    renderExpenseDonutChart(expenseData) {
-        const container = this.container.querySelector(
-            '#stats-expense-donut-container'
-        )
-        if (this.charts.expenseDonut) this.charts.expenseDonut.destroy()
-
-        const totalExpense = Object.values(expenseData).reduce(
-            (a, b) => a + b,
-            0
-        )
-        if (totalExpense === 0) {
-            container.innerHTML = `<p class="text-center text-wabi-text-secondary py-8">此期間無支出紀錄</p>`
-            return
-        }
-
-        container.innerHTML = `
-            <div class="relative flex size-40 items-center justify-center sm:size-48">
-                <canvas id="stats-expense-donut-chart"></canvas>
-                <div class="absolute text-center">
-                    <p class="text-xs text-wabi-text-secondary">總支出</p>
-                    <p class="text-lg font-bold text-wabi-primary">${formatCurrency(totalExpense)}</p>
-                </div>
-            </div>
-            <div id="stats-expense-legend" class="w-full flex-1 space-y-3"></div>
-        `
-
-        const categoryData = Object.keys(expenseData)
-            .map(id => {
-                const category = this.categoryManager.getCategoryById(
-                    'expense',
-                    id
+                const name =
+                    category?.name ||
+                    (r.category === 'others' ? '其他' : r.category)
+                const icon = getSafeIconClass(
+                    category?.icon,
+                    'fa-solid fa-question'
                 )
-                return {
-                    id: id,
-                    name: category?.name || '其他',
-                    value: expenseData[id],
-                    color: category?.color || 'bg-gray-400',
-                }
+                const color = getSafeBgColorStyle(category?.color)
+                const colorClass =
+                    color.className || (color.style ? '' : 'bg-gray-400')
+                // 轉帳與餘額調整不能在編輯頁打開
+                const isLink =
+                    r.id !== undefined &&
+                    !['transfer', 'balance_adjustment'].includes(r.category)
+                const tag = isLink ? 'a' : 'div'
+                return `<${tag} class="ios-row"${isLink ? ` href="#add?id=${encodeURIComponent(r.id)}"` : ''}>
+                <div class="ios-row-icon ${colorClass}" style="${color.style}" aria-hidden="true"><i class="${icon}"></i></div>
+                <div class="stats-row__name">
+                    <p class="truncate">${escapeHTML(r.description?.trim() || name)}</p>
+                    <p class="stats-row__sub">${escapeHTML(String(r.date).slice(5).replace('-', '/'))} · ${escapeHTML(name)}</p>
+                </div>
+                <span class="stats-row__amount ios-tabular">${formatCurrency(r.amount)}</span>
+            </${tag}>`
             })
-            .sort((a, b) => b.value - a.value)
-
-        const labels = categoryData.map(c => c.name)
-        const values = categoryData.map(c => c.value)
-        // The color is a tailwind class like `bg-red-500`. We need the hex code for Chart.js.
-        // This is a temporary solution. A better solution would be to have a mapping from tailwind classes to hex codes.
-        const colors = categoryData.map(c => {
-            // #SEC05：歷史髒 color 直接嵌入圖例 style/Chart.js 前過白名單，非法退回灰
-            if (isSafeHexColor(c.color)) {
-                return c.color // Already a hex code
-            }
-            // iOS 系統色對應；無法辨識（含不安全值）退回灰
-            return categoryChartColor(c.color) || '#9ca3af'
-        })
-
-        const ctx = this.container
-            .querySelector('#stats-expense-donut-chart')
-            .getContext('2d')
-        this.charts.expenseDonut = new Chart(ctx, {
-            type: 'doughnut',
-            data: {
-                labels: labels,
-                datasets: [
-                    {
-                        data: values,
-                        backgroundColor: colors,
-                    },
-                ],
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                cutout: '75%',
-                plugins: {
-                    legend: { display: false },
-                    tooltip: { enabled: false },
-                },
-            },
-        })
-
-        // Custom Legend
-        const legendContainer = this.container.querySelector(
-            '#stats-expense-legend'
-        )
-        legendContainer.innerHTML = categoryData
-            .map(
-                (cat, i) => `
-            <div class="flex items-center justify-between text-sm">
-                <div class="flex items-center gap-2">
-                    <span class="size-3 rounded-full" style="background-color: ${colors[i]};"></span>
-                    <span>${escapeHTML(cat.name)}</span>
-                </div>
-                <div class="font-medium">
-                    <span>${formatCurrency(cat.value)}</span>
-                    <span class="ml-2 text-xs text-wabi-text-secondary">${((cat.value / totalExpense) * 100).toFixed(0)}%</span>
-                </div>
-            </div>
-        `
-            )
             .join('')
     }
 
-    renderIncomeDonutChart(incomeData) {
-        const container = this.container.querySelector(
-            '#stats-income-donut-container'
-        )
-        if (this.charts.incomeDonut) this.charts.incomeDonut.destroy()
-
-        const totalIncome = Object.values(incomeData).reduce((a, b) => a + b, 0)
-        if (totalIncome === 0) {
-            container.innerHTML = `<p class="text-center text-wabi-text-secondary py-8">此期間無收入紀錄</p>`
-            return
+    updateSummaryCards({ totalIncome, totalExpense }) {
+        const net = roundMoney(totalIncome - totalExpense)
+        const set = (id, value) => {
+            const el = this.container.querySelector(id)
+            el.textContent = formatCurrency(value)
+            return el
         }
-
-        container.innerHTML = `
-            <div class="relative flex size-40 items-center justify-center sm:size-48">
-                <canvas id="stats-income-donut-chart"></canvas>
-                <div class="absolute text-center">
-                    <p class="text-xs text-wabi-text-secondary">總收入</p>
-                    <p class="text-lg font-bold text-wabi-primary">${formatCurrency(totalIncome)}</p>
-                </div>
-            </div>
-            <div id="stats-income-legend" class="w-full flex-1 space-y-3"></div>
-        `
-
-        const categoryData = Object.keys(incomeData)
-            .map(id => {
-                const category = this.categoryManager.getCategoryById(
-                    'income',
-                    id
-                )
-                return {
-                    id: id,
-                    name: category?.name || '其他',
-                    value: incomeData[id],
-                    color: category?.color || 'bg-gray-400',
-                }
-            })
-            .sort((a, b) => b.value - a.value)
-
-        const labels = categoryData.map(c => c.name)
-        const values = categoryData.map(c => c.value)
-        const colors = categoryData.map(c => {
-            // #SEC05：歷史髒 color 直接嵌入圖例 style/Chart.js 前過白名單，非法退回灰
-            if (isSafeHexColor(c.color)) {
-                return c.color // Already a hex code
-            }
-            // iOS 系統色對應；無法辨識（含不安全值）退回灰
-            return categoryChartColor(c.color) || '#9ca3af'
-        })
-
-        const ctx = this.container
-            .querySelector('#stats-income-donut-chart')
-            .getContext('2d')
-        this.charts.incomeDonut = new Chart(ctx, {
-            type: 'doughnut',
-            data: {
-                labels: labels,
-                datasets: [
-                    {
-                        data: values,
-                        backgroundColor: colors,
-                    },
-                ],
-            },
-            options: {
-                responsive: true,
-                maintainAspectRatio: false,
-                cutout: '75%',
-                plugins: {
-                    legend: { display: false },
-                    tooltip: { enabled: false },
-                },
-            },
-        })
-
-        const legendContainer = this.container.querySelector(
-            '#stats-income-legend'
-        )
-        legendContainer.innerHTML = categoryData
-            .map(
-                (cat, i) => `
-            <div class="flex items-center justify-between text-sm">
-                <div class="flex items-center gap-2">
-                    <span class="size-3 rounded-full" style="background-color: ${colors[i]};"></span>
-                    <span>${escapeHTML(cat.name)}</span>
-                </div>
-                <div class="font-medium">
-                    <span>${formatCurrency(cat.value)}</span>
-                    <span class="ml-2 text-xs text-wabi-text-secondary">${((cat.value / totalIncome) * 100).toFixed(0)}%</span>
-                </div>
-            </div>
-        `
-            )
-            .join('')
-    }
-
-    getChartTimeUnit(dateRange) {
-        const days =
-            (new Date(dateRange.endDate) - new Date(dateRange.startDate)) /
-            (1000 * 60 * 60 * 24)
-        if (days <= 14) return 'day'
-        if (days <= 90) return 'week'
-        return 'month'
+        set('#stats-total-income', totalIncome)
+        set('#stats-total-expense', totalExpense)
+        set('#stats-net-balance', net).className =
+            `ios-tabular ${net >= 0 ? 'text-wabi-income' : 'text-wabi-expense'}`
     }
 
     showDateRangeModal() {
@@ -788,103 +636,8 @@ export class StatisticsManager {
         this.modalsContainer.appendChild(modal)
     }
 
-    async renderAnnualHeatmap(dateRange) {
-        const container = this.container.querySelector(
-            '#stats-heatmap-container'
-        )
-        if (!container) return
-
-        // Clear previous content to prevent duplication
-        container.innerHTML = ''
-
-        // Determine target year from current filters
-        // Default to current year if no range provided (shouldn't happen via loadStatisticsData)
-        const targetDate = dateRange
-            ? new Date(dateRange.startDate)
-            : new Date()
-        const targetYear = targetDate.getFullYear()
-
-        // Fetch all expense records for the target year
-        const records = await this.dataService.getRecords({
-            startDate: `${targetYear}-01-01`,
-            endDate: `${targetYear}-12-31`,
-            type: 'expense',
-        })
-
-        // Group by date
-        const dailyCounts = {}
-        let maxAmount = 0
-        records.forEach(r => {
-            if (!matchesGroup(r, this.filters.groupId)) return
-            const date = r.date // YYYY-MM-DD
-            dailyCounts[date] = (dailyCounts[date] || 0) + r.amount
-            if (dailyCounts[date] > maxAmount) maxAmount = dailyCounts[date]
-        })
-
-        // Generate grid (53 weeks * 7 days)
-        const startDate = new Date(targetYear, 0, 1)
-
-        // CSS Grid
-        container.style.display = 'grid'
-        container.style.gridTemplateRows = 'repeat(7, 1fr)'
-        container.style.gridAutoFlow = 'column'
-        container.style.gap = '3px'
-
-        const dayMilliseconds = 24 * 60 * 60 * 1000
-
-        // We only show the target year
-        const isLeapYear =
-            (targetYear % 4 === 0 && targetYear % 100 !== 0) ||
-            targetYear % 400 === 0
-        const daysInYear = isLeapYear ? 366 : 365
-
-        for (let i = 0; i < daysInYear + (7 - (daysInYear % 7)); i++) {
-            // Fill up the grid columns
-            const currentDate = new Date(
-                startDate.getTime() + i * dayMilliseconds
-            )
-            if (currentDate.getFullYear() > targetYear) {
-                const cell = document.createElement('div')
-                cell.className = 'size-3 rounded-sm bg-transparent'
-                container.appendChild(cell)
-                continue
-            }
-
-                const year = currentDate.getFullYear()
-                const month = String(currentDate.getMonth() + 1).padStart(2, '0')
-                const day = String(currentDate.getDate()).padStart(2, '0')
-                const dateStr = `${year}-${month}-${day}`
-                const amount = dailyCounts[dateStr] || 0
-
-            const cell = document.createElement('div')
-            // Default color
-            cell.className =
-                'size-3 rounded-sm bg-wabi-border transition-all hover:ring-2 hover:ring-wabi-expense/50 cursor-pointer relative group'
-            // Tooltip using title for now
-            cell.title = `${dateStr}: $${amount}`
-
-            if (amount > 0) {
-                const intensity = amount / (maxAmount || 1)
-                if (intensity > 0.75)
-                    cell.className =
-                        'size-3 rounded-sm bg-wabi-expense opacity-100 transition-all hover:ring-2 hover:ring-wabi-expense/50 cursor-pointer'
-                else if (intensity > 0.5)
-                    cell.className =
-                        'size-3 rounded-sm bg-wabi-expense opacity-75 transition-all hover:ring-2 hover:ring-wabi-expense/50 cursor-pointer'
-                else if (intensity > 0.25)
-                    cell.className =
-                        'size-3 rounded-sm bg-wabi-expense opacity-50 transition-all hover:ring-2 hover:ring-wabi-expense/50 cursor-pointer'
-                else
-                    cell.className =
-                        'size-3 rounded-sm bg-wabi-expense opacity-25 transition-all hover:ring-2 hover:ring-wabi-expense/50 cursor-pointer'
-            }
-
-            container.appendChild(cell)
-        }
-    }
-
+    /** 離開頁面後，讀取中的資料不再畫上去 */
     destroy() {
-        Object.values(this.charts).forEach(chart => chart?.destroy())
-        this.charts = {}
+        this._loadId++
     }
 }

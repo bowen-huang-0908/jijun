@@ -9,6 +9,7 @@ import {
     findDebtForRecord,
     isDebtSettlementRecord,
 } from './utils.js'
+import { matchesGroup } from './groupFilter.js'
 
 export class CalendarCashFlow {
     constructor(dataService, categoryManager, container, debtManager) {
@@ -17,6 +18,7 @@ export class CalendarCashFlow {
         this.container = container
         this.debtManager = debtManager
         this.currentDate = new Date()
+        this.filters = {}
         this.records = []
         this.debtsMap = {}
         // 繳款/出帳日標記：{ 'YYYY-MM-DD': { due: [卡名...], statement: [卡名...] } }
@@ -43,13 +45,16 @@ export class CalendarCashFlow {
         const lastDay = this.getDaysInMonth(year, month)
         const endDate = `${year}-${String(month).padStart(2, '0')}-${String(lastDay).padStart(2, '0')}`
 
+        const { groupId, selectedAccountId, selectedContactId } = this.filters
         try {
             const rawRecords = await this.dataService.getRecords({ startDate, endDate })
             this.records = rawRecords.filter(
                 r =>
                     r.category !== 'debt_collection' &&
                     r.category !== 'debt_repayment' &&
-                    r.category !== 'balance_adjustment'
+                    r.category !== 'balance_adjustment' &&
+                    matchesGroup(r, groupId) &&
+                    (!selectedAccountId || r.accountId === selectedAccountId)
             )
         } catch (e) {
             console.error('Failed to fetch records for calendar:', e)
@@ -66,6 +71,15 @@ export class CalendarCashFlow {
             this.debtMaps = buildDebtLookupMaps([])
             this.debtsMap = {}
         }
+
+        if (selectedContactId)
+            this.records = this.records.filter(r => {
+                const debt = findDebtForRecord(r, this.debtMaps)
+                return (
+                    String(debt ? debt.contactId : r.contactId) ===
+                    String(selectedContactId)
+                )
+            })
 
         this._grouped = this.groupByDate(this.records)
         const grouped = this._grouped
@@ -119,9 +133,9 @@ export class CalendarCashFlow {
         }
 
         this.container.innerHTML = `
-            <div class="bg-wabi-surface rounded-3xl border border-wabi-border overflow-hidden">
+            <div class="ios-group">
                 <!-- Month Nav -->
-                <div class="flex items-center justify-between px-3 py-2 border-b border-wabi-border/50">
+                <div class="cal-nav flex items-center justify-between px-3 py-2 border-b border-wabi-border/50">
                     <button id="cal-prev-btn" class="size-8 flex items-center justify-center rounded-full hover:bg-wabi-accent/10 text-wabi-text-secondary transition-colors">
                         <i class="fa-solid fa-chevron-left text-sm"></i>
                     </button>
@@ -141,7 +155,7 @@ export class CalendarCashFlow {
                 ${legendHTML}
 
                 <!-- Month Summary Bar -->
-                <div class="flex items-center gap-3 px-3 py-2 border-t border-wabi-border text-xs text-wabi-text-secondary bg-wabi-bg/50">
+                <div class="cal-summary flex items-center gap-3 px-3 py-2 border-t border-wabi-border text-xs text-wabi-text-secondary bg-wabi-bg/50">
                     <span class="flex items-center gap-1">
                         <span class="size-2 rounded-full bg-wabi-income inline-block"></span>
                         收入 <strong class="text-wabi-text-primary">${escapeHTML(formatCurrency(totalIncome))}</strong>
@@ -189,6 +203,21 @@ export class CalendarCashFlow {
         const dateStr = cell.dataset.date
         const dayRecords = this._grouped?.[dateStr] || []
         this.showDayDetails(dateStr, dayRecords)
+    }
+
+    /** 切到指定月份（YYYY-MM）並套用統計頁的篩選；沒有變化就不重畫 */
+    async showMonth(month, filters = {}) {
+        const [y, m] = month.split('-').map(Number)
+        const isSame =
+            this.currentDate.getFullYear() === y &&
+            this.currentDate.getMonth() === m - 1 &&
+            ['groupId', 'selectedAccountId', 'selectedContactId'].every(
+                key => (this.filters[key] ?? null) === (filters[key] ?? null)
+            )
+        if (isSame) return
+        this.currentDate = new Date(y, m - 1, 1)
+        this.filters = { ...filters }
+        await this.render()
     }
 
     async changeMonth(delta) {
@@ -267,73 +296,22 @@ export class CalendarCashFlow {
         const dayStr = `${year}-${String(month).padStart(2, '0')}-${String(day).padStart(2, '0')}`
         const isToday = dayStr === todayStr
 
-        let incomeSum = 0
+        // 格子很窄，只放當日總額；細項點進去看
+        const sum = { income: 0, expense: 0 }
         for (const r of dayRecords) {
             if (r.category === 'transfer' || isDebtSettlementRecord(r)) continue
             const debt = findDebtForRecord(r, this.debtMaps)
             const isGroupSettled = r.groupStatus === 'settled'
             const effAmt = calculateEffectiveRecordAmount(r, debt, { isGroupSettled })
-            if (r.type === 'income') incomeSum += effAmt
+            if (r.type in sum) sum[r.type] += effAmt
         }
-
-        // Get top 3 expense records (by effective amount desc)
-        const expenseRecords = dayRecords
-            .filter(
-                r =>
-                    r.type === 'expense' &&
-                    r.category !== 'transfer' &&
-                    !isDebtSettlementRecord(r)
-            )
-            .map(r => {
-                const debt = findDebtForRecord(r, this.debtMaps)
-                const isGroupSettled = r.groupStatus === 'settled'
-                const effAmt = calculateEffectiveRecordAmount(r, debt, { isGroupSettled })
-                return { ...r, effAmt }
-            })
-            .filter(r => r.effAmt > 0)
-            .sort((a, b) => b.effAmt - a.effAmt)
-            .slice(0, 3)
-
-        // Get category info for display
-        const label = (catId) => {
-            const cat = this._getCategory('expense', catId)
-            return cat ? escapeHTML(cat.name || catId) : escapeHTML(catId)
-        }
-
-        let barsHTML = ''
-        if (expenseRecords.length > 0) {
-            for (const r of expenseRecords) {
-                const catLabel = label(r.category)
-                const shortAmount = this._formatShort(r.effAmt)
-
-                // Debt badge for debt-linked records
-                let debtBadge = ''
-                if (r.debtId && this.debtsMap[r.debtId]) {
-                    const debt = this.debtsMap[r.debtId]
-                    if (debt.settled) {
-                        debtBadge = `<span class="ml-0.5 inline-flex shrink-0 text-[8px] leading-none rounded px-0.5 bg-emerald-500/20 text-emerald-600" title="已清償欠款">✓</span>`
-                    } else {
-                        debtBadge = `<span class="ml-0.5 inline-flex shrink-0 text-[8px] leading-none rounded px-0.5 bg-amber-500/20 text-amber-600" title="未清償欠款">⏳</span>`
-                    }
-                }
-
-                // Fix: min-w-0 on label so truncate works in flex child; max-w-[60%] to prevent overflow
-                barsHTML += `<div class="flex items-center justify-between text-[10px] leading-tight overflow-hidden">
-                    <span class="truncate text-wabi-text-secondary font-medium min-w-0 max-w-[60%]">${catLabel}${debtBadge}</span>
-                    <span class="ml-1 text-wabi-expense shrink-0 font-semibold whitespace-nowrap">$${shortAmount}</span>
-                </div>`
-            }
-        }
-
-        // Income indicator (if only income, no expenses)
-        if (expenseRecords.length === 0 && incomeSum > 0) {
-            const incomeRecords = dayRecords.filter(r => r.type === 'income')
-            const incomeLabel = incomeRecords.length > 1 ? `${incomeRecords.length} 筆收入` : '收入'
-            barsHTML = `<div class="flex items-center justify-between text-[10px] leading-tight">
-                <span class="text-wabi-income font-medium">${incomeLabel}</span>
-                <span class="ml-1 text-wabi-income shrink-0 font-semibold">+$${this._formatShort(incomeSum)}</span>
-            </div>`
-        }
+        const amountHTML = (value, sign, color) =>
+            value > 0
+                ? `<span class="ios-tabular text-[11px] leading-[14px] font-medium text-right whitespace-nowrap ${color}">${sign}$${this._formatShort(value)}</span>`
+                : ''
+        const totalsHTML =
+            amountHTML(sum.income, '+', 'text-wabi-income') +
+            amountHTML(sum.expense, '', 'text-wabi-expense')
 
         const todayClass = isToday
             ? 'bg-wabi-accent/5 border-l-[3px] border-wabi-accent'
@@ -355,13 +333,13 @@ export class CalendarCashFlow {
         }
 
         return `
-            <div data-date="${dayStr}" class="calendar-cell relative min-h-[68px] sm:min-h-[80px] px-1.5 py-1 flex flex-col cursor-pointer transition-colors ${todayClass}">
+            <div data-date="${dayStr}" class="calendar-cell relative min-h-[56px] sm:min-h-[72px] px-1.5 py-1 flex flex-col cursor-pointer transition-colors ${todayClass}">
                 ${billDotsHTML}
                 <div class="flex justify-end">
                     <span class="text-[11px] font-medium ${isToday ? 'text-wabi-accent font-bold' : 'text-wabi-text-secondary'}">${day}</span>
                 </div>
                 <div class="flex flex-col gap-[2px] mt-auto pb-0.5">
-                    ${barsHTML || '<div class="h-[3px]"></div>'}
+                    ${totalsHTML}
                 </div>
             </div>
         `

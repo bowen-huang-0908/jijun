@@ -181,7 +181,7 @@ describe('CalendarCashFlow 單元測試', () => {
         expect(html).toContain('hover:bg-wabi-bg/60')
     })
 
-    it('14. renderCell — 有支出紀錄顯示 bars', () => {
+    it('14. renderCell — 顯示當日支出總額', () => {
         const container = document.createElement('div')
         const cal = new CalendarCashFlow(mockDataService, mockCategoryManager, container)
 
@@ -190,11 +190,10 @@ describe('CalendarCashFlow 單元測試', () => {
             { type: 'expense', amount: 5000, category: 'shopping' },
         ]
         const html = cal.renderCell(2026, 7, 15, records, '2026-07-30')
-        expect(html).toContain('$150')
-        expect(html).toContain('$5000')
+        expect(html).toContain('>$5150<')
     })
 
-    it('15. renderCell — 只有收入時顯示收入指示', () => {
+    it('15. renderCell — 收入以 + 顯示', () => {
         const container = document.createElement('div')
         const cal = new CalendarCashFlow(mockDataService, mockCategoryManager, container)
 
@@ -202,16 +201,15 @@ describe('CalendarCashFlow 單元測試', () => {
             { type: 'income', amount: 30000, category: 'salary' },
         ]
         const html = cal.renderCell(2026, 7, 1, records, '2026-07-30')
-        expect(html).toContain('>收入<')
         expect(html).toContain('+$30k')
     })
 
-    it('16. renderCell — 空日顯示占位', () => {
+    it('16. renderCell — 空日不顯示金額', () => {
         const container = document.createElement('div')
         const cal = new CalendarCashFlow(mockDataService, mockCategoryManager, container)
 
         const html = cal.renderCell(2026, 7, 20, [], '2026-07-30')
-        expect(html).toContain('h-[3px]')
+        expect(html).not.toContain('$')
     })
 
     it('17. _buildRecordHTML — 一般支出', () => {
@@ -405,6 +403,33 @@ describe('CalendarCashFlow 單元測試', () => {
 })
 
 // ==================== 信用卡繳款/出帳日圓點標記 ====================
+
+describe('CalendarCashFlow.showMonth', () => {
+    it('切換月份並套用群組、帳戶、對象篩選；沒有變化時不重畫', async () => {
+        const row = (date, extra) => ({ type: 'expense', amount: 10, category: 'food', date, ...extra })
+        const records = [
+            row('2026-11-01', { groupId: 'g1', accountId: 1, contactId: 5 }),
+            row('2026-11-02', { groupId: 'g1', accountId: 2, contactId: 5 }),
+            row('2026-11-03', { accountId: 1, contactId: 5 }),
+            row('2026-11-04', { groupId: 'g1', accountId: 1, contactId: 6 }),
+        ]
+        const ds = {
+            getRecords: vi.fn(async () => records),
+            getDebts: vi.fn(async () => []),
+            getSetting: vi.fn(async () => null),
+        }
+        const container = document.createElement('div')
+        const cal = new CalendarCashFlow(ds, { getCategoryById: () => null }, container)
+        const filters = { groupId: 'g1', selectedAccountId: 1, selectedContactId: 5 }
+        await cal.showMonth('2026-11', filters)
+        expect(ds.getRecords).toHaveBeenLastCalledWith({ startDate: '2026-11-01', endDate: '2026-11-30' })
+        expect(cal.records.map(r => r.date)).toEqual(['2026-11-01'])
+        await cal.showMonth('2026-11', { ...filters })
+        expect(ds.getRecords).toHaveBeenCalledTimes(1)
+        await cal.showMonth('2026-11', {})
+        expect(cal.records).toHaveLength(4)
+    })
+})
 
 describe('CalendarCashFlow 繳款圓點標記', () => {
     const catMgr = { getCategoryById: vi.fn(() => null) }
