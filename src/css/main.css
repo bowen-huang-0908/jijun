@@ -3080,3 +3080,6 @@ button.record-tag:active {
 #group-filter-modal .ios-section-header {
     margin-top: 24px;
 }
+.group-report-link > span {
+    flex: 1;
+}

@@ -89,6 +89,10 @@ describe('群組篩選', () => {
         // 自動帶入的日期不會被記成「上次的期間」
         await manager._saveLastPeriodState()
         expect((await ds.getSetting('lastRecordsPeriodState')).value.period).toBe(before.period)
+        const link = () => document.querySelector('#records-group-report a')
+        expect(link().getAttribute('href')).toBe('#group?id=g1&from=records')
+        await pick('none')
+        expect(link()).toBeNull()
         await pick('')
         expect(manager.filters.period).toBe(before.period)
         expect(manager.filters.customStartDate).toBe(before.customStartDate)
@@ -141,6 +145,12 @@ describe('群組篩選', () => {
         await wait()
         expect(host.querySelector('#stats-total-expense').textContent).toBe('$300')
         expect(host.querySelector('#stats-filter-note').textContent).toContain('2024/02/01–2024/03/02')
+        const link = () => host.querySelector('.group-report-link')
+        expect(link().getAttribute('href')).toBe('#group?id=g1&from=stats')
+        // 重新進入時保留群組選擇
+        await sm.renderStatisticsPage(host)
+        expect(host.querySelector('#stats-group-filter').value).toBe('g1')
+        expect(host.querySelectorAll('.group-report-link').length).toBe(1)
         await ds.deleteGroupMeta('g1')
         await sm.renderStatisticsPage(host)
         expect(host.querySelector('#stats-group-filter')).toBeNull()

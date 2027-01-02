@@ -9,6 +9,16 @@ export function matchesGroup(record, groupId) {
     return String(record.groupId) === String(groupId)
 }
 
+/** 是否篩選單一群組（不含「全部」與「不含群組」） */
+export const isSingleGroup = groupId => !!groupId && groupId !== NO_GROUP
+
+/** 「看群組報表」列；from 讓報表的返回鍵回到原本的頁面 */
+export const groupReportRowHtml = (groupId, from) => `
+    <a href="#group?id=${encodeURIComponent(groupId)}&from=${from}" class="ios-row ios-settings-link group-report-link">
+        <span>看群組報表</span>
+        <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
+    </a>`
+
 /** 目前帳本的群組，新的在前 */
 export async function loadFilterGroups(dataService) {
     if (typeof dataService.getAllGroupMeta !== 'function') return []
@@ -39,7 +49,7 @@ export function isAutoGroupPeriod({
  */
 export async function switchGroup(dataService, filters, groupId) {
     const dates =
-        groupId && groupId !== NO_GROUP
+        isSingleGroup(groupId)
             ? (await dataService.getGroupRecords(groupId))
                   .map(r => r.date)
                   .filter(Boolean)

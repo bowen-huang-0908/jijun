@@ -92,6 +92,8 @@ export class RecordsPage {
                     </div>
                 </div>
 
+                <div id="records-group-report" class="ios-group mb-4 hidden"></div>
+
                 <!-- Transaction List -->
                 <div id="records-list-container" class="flex flex-col space-y-1"></div>
 

@@ -20,7 +20,9 @@ import { deleteRecordWithConfirm } from './recordActions.js'
 import { openAppSheet } from './appSheet.js'
 import {
     NO_GROUP,
+    groupReportRowHtml,
     isAutoGroupPeriod,
+    isSingleGroup,
     loadFilterGroups,
     matchesGroup,
     switchGroup,
@@ -1595,6 +1597,12 @@ export class RecordsListManager {
                 : groupId === NO_GROUP
                   ? '不含群組'
                   : this.groups.find(g => g.id === groupId)?.name || '群組'
+        const report = this.container.querySelector('#records-group-report')
+        if (report) {
+            const show = isSingleGroup(groupId)
+            report.classList.toggle('hidden', !show)
+            report.innerHTML = show ? groupReportRowHtml(groupId, 'records') : ''
+        }
         this.container
             .querySelector('#records-fields-btn p')
             ?.classList.toggle('hidden', this.groups.length > 0)

@@ -1,6 +1,7 @@
 import { StatisticsManager } from '../statistics.js'
 import { CalendarCashFlow } from '../calendarCashFlow.js'
 import { extractCalendarWidgetData } from '../widgetHelper.js'
+import { switchGroup } from '../groupFilter.js'
 import { loadPace, renderPace } from '../spendingPace.js'
 
 export class StatsPage {
@@ -9,7 +10,8 @@ export class StatsPage {
         this.calendarInstance = null
     }
 
-    async render() {
+    /** params.groupId：從群組報表返回時，還原原本的群組篩選 */
+    async render(params = null) {
         this.destroy()
 
         this.app.appContainer.innerHTML = `
@@ -54,6 +56,13 @@ export class StatsPage {
             this.app.dataService,
             this.app.categoryManager
         )
+        const groupId = params?.get('groupId')
+        if (groupId)
+            await switchGroup(
+                this.app.dataService,
+                statisticsManager.filters,
+                groupId
+            )
         statisticsManager.renderStatisticsPage(
             document.getElementById('stats-container')
         )

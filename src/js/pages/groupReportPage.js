@@ -17,12 +17,16 @@ export class GroupReportPage {
     constructor(app) {
         this.app = app
         this.groupId = null
+        this.from = null // 從明細或收支分析的群組篩選進來
     }
 
     /** 沒帶 params 時重畫目前的群組（收付款後由 DebtManager 呼叫） */
     async render(params = null) {
         const { dataService, debtManager, appContainer } = this.app
-        if (params) this.groupId = params.get('id')
+        if (params) {
+            this.groupId = params.get('id')
+            this.from = params.get('from')
+        }
         const group = await dataService.getGroupMeta(this.groupId)
         if (!group) {
             navigateTo('#groups')
@@ -37,6 +41,14 @@ export class GroupReportPage {
         const net = roundMoney(report.receivable - report.payable)
         const names = new Map(contacts.map(c => [c.id, c.name]))
 
+        const back =
+            {
+                records: { href: '#records', label: '返回明細' },
+                stats: {
+                    href: `#stats?groupId=${encodeURIComponent(group.id)}`,
+                    label: '返回收支分析',
+                },
+            }[this.from] || { href: '#groups', label: '返回群組' }
         const range = report.dateFrom
             ? [
                   report.dateFrom === report.dateTo
@@ -56,7 +68,7 @@ export class GroupReportPage {
         appContainer.innerHTML = `
           <div class="page active ios-grouped-page group-page p-4 pb-24 md:pb-8 max-w-3xl mx-auto">
             <div class="flex items-center justify-between mb-4">
-              <a href="#groups" class="app-sheet__btn" aria-label="返回群組"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
+              <a href="${back.href}" class="app-sheet__btn" aria-label="${back.label}"><i class="fa-solid fa-chevron-left" aria-hidden="true"></i></a>
               <h1 class="app-sheet__title truncate">${escapeHTML(group.name)}</h1>
               <span class="app-sheet__btn-spacer"></span>
             </div>

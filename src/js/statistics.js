@@ -6,7 +6,9 @@ import { createDateRangeModal } from './datePickerModal.js'
 import { computeNetCashflowBalance } from './dataService.js'
 import {
     NO_GROUP,
+    groupReportRowHtml,
     isAutoGroupPeriod,
+    isSingleGroup,
     loadFilterGroups,
     matchesGroup,
     switchGroup,
@@ -94,6 +96,12 @@ export class StatisticsManager {
             console.warn('Failed to load groups for stats:', e)
             this.groups = []
         }
+        // 已選的群組被刪除時取消篩選
+        if (
+            isSingleGroup(this.filters.groupId) &&
+            !this.groups.some(g => g.id === this.filters.groupId)
+        )
+            await switchGroup(this.dataService, this.filters, null)
 
         const filterRow = (id, label, allLabel, options) => `
             <label class="ios-row">
@@ -266,9 +274,11 @@ export class StatisticsManager {
             }
         }
 
-        this.container
-            .querySelector('#stats-group-filter')
-            ?.addEventListener('change', async e => {
+        const groupFilter = this.container.querySelector('#stats-group-filter')
+        if (groupFilter) {
+            groupFilter.value = this.filters.groupId ?? 'all'
+            this.updatePeriodButtons()
+            groupFilter.addEventListener('change', async e => {
                 await switchGroup(
                     this.dataService,
                     this.filters,
@@ -277,6 +287,7 @@ export class StatisticsManager {
                 this.updatePeriodButtons()
                 await this.loadStatisticsData()
             })
+        }
 
         if (this.debtModeEnabled && this.contacts.length > 0) {
             const contactFilter = this.container.querySelector(
@@ -302,8 +313,15 @@ export class StatisticsManager {
     _updateFilterNote() {
         const note = this.container.querySelector('#stats-filter-note')
         if (!note) return
-        const { selectedContactId, customStartDate, customEndDate } =
+        const { selectedContactId, customStartDate, customEndDate, groupId } =
             this.filters
+        const rows = this.container.querySelector('.stats-filters .ios-group')
+        rows.querySelector('.group-report-link')?.remove()
+        if (isSingleGroup(groupId))
+            rows.insertAdjacentHTML(
+                'beforeend',
+                groupReportRowHtml(groupId, 'stats')
+            )
         const lines = []
         if (selectedContactId !== null)
             lines.push('只統計與該對象欠款相關的紀錄。')
