@@ -134,4 +134,58 @@ describe('分帳神器頁面', () => {
         expect($('#split-save').disabled).toBe(true)
         expect(ui.showToast).toHaveBeenCalledWith(expect.stringContaining('只存了一部分'), 'error')
     })
+
+    describe('群組', () => {
+        const groups = { getActiveGroups: vi.fn().mockResolvedValue([{ id: 'g1', name: '花蓮' }]) }
+        const fill = () => {
+            type($('#split-amount'), '200')
+            chip('#split-people', '小明').click()
+        }
+        const pick = value => {
+            $('#split-group').value = value
+            $('#split-group').dispatchEvent(new Event('change'))
+        }
+
+        it('沒開啟群組功能時不顯示', async () => {
+            await open({ getActiveGroups: vi.fn().mockResolvedValue(null) })
+            expect($('#split-group')).toBeNull()
+        })
+
+        it('選了群組，每一筆都歸入；不選則不帶群組', async () => {
+            await open(groups)
+            fill()
+            pick('g1')
+            $('#split-save').click()
+            await flush()
+            expect(data.addRecord.mock.calls.map(c => [c[0].groupId, c[0].groupStatus])).toEqual([
+                ['g1', 'active'],
+                ['g1', 'project'],
+            ])
+
+            await open(groups)
+            fill()
+            $('#split-save').click()
+            await flush()
+            expect(data.addRecord.mock.calls[0][0]).not.toHaveProperty('groupId')
+        })
+
+        it('新增群組：要有名稱，儲存失敗後重按不會重複建立', async () => {
+            const addRecord = vi.fn().mockRejectedValueOnce(new Error('x')).mockResolvedValue(9)
+            await open({ ...groups, addGroup: vi.fn().mockResolvedValue('g2'), addRecord })
+            fill()
+            pick('__new__')
+            $('#split-save').click()
+            await flush()
+            expect(data.addGroup).not.toHaveBeenCalled()
+
+            $('#split-group-name').value = '墾丁'
+            $('#split-save').click()
+            await flush()
+            $('#split-save').click()
+            await flush()
+            expect(data.addGroup).toHaveBeenCalledTimes(1)
+            expect(data.addGroup).toHaveBeenCalledWith('墾丁')
+            expect(addRecord.mock.calls.every(c => c[0].groupId === 'g2')).toBe(true)
+        })
+    })
 })

@@ -2,6 +2,7 @@ import { navigateTo } from './navigation.js'
 import { showToast, escapeHTML } from './utils.js'
 import Chart from 'chart.js/auto'
 import { PluginStorage } from './pluginStorage.js'
+import { loadFilterGroups } from './groupFilter.js'
 
 export class PluginManager {
     constructor(dataService, app) {
@@ -69,6 +70,17 @@ export class PluginManager {
                               'advancedAccountModeEnabled'
                           )
                       )?.value,
+                  /** 目前帳本可加入紀錄的群組；沒開啟群組功能時回傳 null */
+                  getActiveGroups: async () => {
+                      const enabled = await this.dataService.getSetting(
+                          'groupManagementEnabled'
+                      )
+                      if (!enabled?.value) return null
+                      const groups = await loadFilterGroups(this.dataService)
+                      return groups
+                          .filter(g => !g.settled)
+                          .map(({ id, name }) => ({ id, name }))
+                  },
                   getCategories: type =>
                       this.app.categoryManager.getAllCategories(type),
                   getCategory: (type, id) =>
@@ -81,6 +93,7 @@ export class PluginManager {
                   addRecord: record => this.dataService.addRecord(record),
                   addDebt: debt => this.dataService.addDebt(debt),
                   addContact: contact => this.dataService.addContact(contact),
+                  addGroup: name => this.app.groupManager.createGroup(name),
                   updateRecord: (id, updates) =>
                       this.dataService.updateRecord(id, updates),
                   updateDebt: (id, updates) =>
@@ -100,6 +113,7 @@ export class PluginManager {
             dataApi.addRecord = writeDenied.addRecord
             dataApi.addDebt = writeDenied.addDebt
             dataApi.addContact = writeDenied.addContact
+            dataApi.addGroup = writeDenied.addGroup
             dataApi.updateRecord = writeDenied.updateRecord
             dataApi.updateDebt = writeDenied.updateDebt
         }
@@ -110,6 +124,7 @@ export class PluginManager {
             dataApi.getContacts = readDenied.getContacts
             dataApi.getAccounts = readDenied.getAccounts
             dataApi.isMultiAccountEnabled = readDenied.isMultiAccountEnabled
+            dataApi.getActiveGroups = readDenied.getActiveGroups
             dataApi.getCategories = readDenied.getCategories
             dataApi.getCategory = readDenied.getCategory
         }

@@ -72,8 +72,8 @@
     {
         "id": "com.walkingfish.bill_splitter",
         "name": "分帳神器",
-        "description": "聚餐旅遊分帳：選人就平分，也能指定每個人的金額。",
-        "version": "2.0",
+        "description": "聚餐旅遊分帳：選人就平分，也能指定每個人的金額、加入群組。",
+        "version": "2.1",
         "author": "The walking fish 步行魚",
         "file": "plugins/bill_splitter.plugin.js",
         "icon": "fa-file-invoice-dollar",

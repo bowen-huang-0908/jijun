@@ -1,5 +1,6 @@
 const ME = 'me'
 const DEFAULT_NOTE = '聚餐分帳'
+const NEW_GROUP = '__new__'
 
 const esc = str =>
     String(str ?? '').replace(
@@ -55,8 +56,8 @@ export default {
     meta: {
         id: 'com.walkingfish.bill_splitter',
         name: '分帳神器',
-        version: '2.0',
-        description: '聚餐旅遊分帳：選人就平分，也能指定每個人的金額。',
+        version: '2.1',
+        description: '聚餐旅遊分帳：選人就平分，也能指定每個人的金額、加入群組。',
         author: 'The walking fish 步行魚',
         icon: 'fa-file-invoice-dollar',
         permissions: ['data:read', 'data:write', 'ui'],
@@ -97,10 +98,11 @@ export default {
 
         const { data, ui } = this.ctx
         const multiAccount = (await data.isMultiAccountEnabled?.()) || false
-        const [contacts, categories, accounts] = await Promise.all([
+        const [contacts, categories, accounts, groups] = await Promise.all([
             data.getContacts(),
             data.getCategories('expense'),
             multiAccount ? data.getAccounts() : [],
+            data.getActiveGroups?.() ?? null, // null：沒開啟群組功能
         ])
         if (!page.isConnected) return // 讀取期間已離開此頁
 
@@ -171,6 +173,22 @@ export default {
                     <select id="split-account" class="split-field">
                         ${accounts.map(a => `<option value="${esc(a.id)}">${esc(a.name)}</option>`).join('')}
                     </select>
+                </label>`
+                        : ''
+                }
+                ${
+                    groups
+                        ? `<label class="ios-row">
+                    <span>群組</span>
+                    <select id="split-group" class="split-field">
+                        <option value="">不加入</option>
+                        ${groups.map(g => `<option value="${esc(g.id)}">${esc(g.name)}</option>`).join('')}
+                        <option value="${NEW_GROUP}">新增群組…</option>
+                    </select>
+                </label>
+                <label class="ios-row hidden" id="split-group-name-row">
+                    <span>群組名稱</span>
+                    <input type="text" id="split-group-name" class="split-field" maxlength="50" placeholder="例如：花蓮旅行" autocomplete="off">
                 </label>`
                         : ''
                 }
@@ -336,12 +354,38 @@ export default {
             }
         })
 
+        const groupSelect = $('#split-group')
+        groupSelect?.addEventListener('change', () => {
+            const isNew = groupSelect.value === NEW_GROUP
+            $('#split-group-name-row').classList.toggle('hidden', !isNew)
+            if (isNew) $('#split-group-name').focus()
+        })
+        /** 選到的群組 id；「新增群組」會在這時建立，並改選它，重按儲存不會重複建立 */
+        const resolveGroupId = async () => {
+            if (groupSelect?.value !== NEW_GROUP)
+                return groupSelect?.value || null
+            const name = $('#split-group-name').value.trim()
+            const id = await data.addGroup(name)
+            groupSelect.add(new Option(name, id), groupSelect.options.length - 1)
+            groupSelect.value = id
+            $('#split-group-name-row').classList.add('hidden')
+            return id
+        }
+
         saveBtn.addEventListener('click', async () => {
             const result = evaluate()
             if (result.error || saveBtn.disabled) return
             const date = $('#split-date').value
             if (!date) {
                 ui.showToast('請選擇日期', 'error')
+                return
+            }
+            if (
+                groupSelect?.value === NEW_GROUP &&
+                !$('#split-group-name').value.trim()
+            ) {
+                ui.showToast('請輸入群組名稱', 'error')
+                $('#split-group-name').focus()
                 return
             }
             saveBtn.disabled = true
@@ -361,6 +405,7 @@ export default {
                             accounts.find(
                                 a => String(a.id) === $('#split-account')?.value
                             )?.id ?? null,
+                        groupId: await resolveGroupId(),
                     },
                     progress
                 )
@@ -386,12 +431,27 @@ export default {
      * 朋友付錢：只記我的份＋應付欠款。
      */
     async save(
-        { iPaid, debts, myShare, payer, note, category, date, accountId },
+        {
+            iPaid,
+            debts,
+            myShare,
+            payer,
+            note,
+            category,
+            date,
+            accountId,
+            groupId = null,
+        },
         progress = { saved: 0 }
     ) {
         const { data } = this.ctx
         const ledgerId = this.ctx.activeLedgerId()
-        const addRecord = async (amount, description) => {
+        // groupStatus 與記帳頁一致：有欠款為 active，自己的消費為 project
+        const addRecord = async (
+            amount,
+            description,
+            groupStatus = 'project'
+        ) => {
             const id = await data.addRecord({
                 ledgerId,
                 type: 'expense',
@@ -400,13 +460,14 @@ export default {
                 description,
                 date,
                 accountId,
+                ...(groupId ? { groupId, groupStatus } : {}),
             })
             if (!id) throw new Error('紀錄未建立')
             progress.saved++
             return id
         }
         const addWithDebt = async (type, contactId, amount, description) => {
-            const recordId = await addRecord(amount, description)
+            const recordId = await addRecord(amount, description, 'active')
             const debtId = await data.addDebt({
                 ledgerId,
                 type,
