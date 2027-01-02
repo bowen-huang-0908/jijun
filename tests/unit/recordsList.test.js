@@ -1,6 +1,8 @@
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import {
     RecordsListManager,
+    dayTitle,
+    detectPeriod,
     resetAppFirstLoaded,
     buildDebtBadgeInfo,
 } from '../../src/js/recordsList.js'
@@ -462,7 +464,9 @@ describe('RecordsListManager - 搜尋與類型過濾', () => {
         await manager.init()
         manager.filters.type = 'expense'
         manager.applyFiltersAndRender()
-        expect(container.querySelector('#record-count').textContent).toBe('1')
+        expect(container.querySelectorAll('.record-item')).toHaveLength(1)
+        // 「全部」鈕上的筆數不隨收支切換改變
+        expect(container.querySelector('#record-count').textContent).toBe('2')
     })
 })
 
@@ -500,6 +504,22 @@ describe('RecordsListManager - 日期區間推移', () => {
         manager.filters.customEndDate = '2026-06-30'
         manager.shiftDateRange(1)
         expect(manager.filters.customStartDate).toBe('2026-07-01')
+    })
+
+    it('連按箭頭會維持原本的單位，並保持高亮', async () => {
+        await manager.init()
+        const active = () =>
+            container.querySelector('.period-btn.bg-wabi-surface').dataset.period
+        manager.shiftDateRange(-1)
+        expect(active()).toBe('month')
+
+        container.querySelector('.period-btn[data-period="year"]').click()
+        const year = Number(manager.filters.customStartDate.slice(0, 4))
+        manager.shiftDateRange(-1)
+        manager.shiftDateRange(-1)
+        expect(manager.filters.customStartDate).toBe(`${year - 2}-01-01`)
+        expect(manager.filters.customEndDate).toBe(`${year - 2}-12-31`)
+        expect(active()).toBe('year')
     })
 
     it('年期間推移時以年為單位', async () => {
@@ -1113,7 +1133,7 @@ describe('RecordsListManager - 欠款顯示邏輯', () => {
 
         // 開啟類別篩選彈窗
         manager.showCategoryFilterModal()
-        const modal = container.querySelector('#category-filter-modal')
+        const modal = document.querySelector('#category-filter-modal')
         expect(modal).not.toBeNull()
         // 彈窗中交通類別應顯示 -$15，而非包含代墊的 -$1,475
         expect(modal.textContent).toContain('$15')
@@ -1320,12 +1340,11 @@ describe('RecordsListManager - 群組標頭排版與折疊展開', () => {
         const header = groupBlock.querySelector('.group-header')
         expect(header).not.toBeNull()
         expect(header.textContent).toContain('花蓮三天兩夜')
-        expect(header.textContent).toContain('(2筆)')
-        expect(header.textContent).toContain('支出 $2,000')
+        expect(header.textContent).toContain('2 筆')
+        expect(header.textContent).toContain('-$2,000')
 
-        // 驗證群組內兩組 chevron（手機版與桌面版）
         const chevrons = header.querySelectorAll('.group-chevron')
-        expect(chevrons.length).toBe(2)
+        expect(chevrons.length).toBe(1)
     })
 
     it('點擊群組標頭可正常收合與展開，並同步更新所有箭頭旋轉樣式', async () => {
@@ -1395,7 +1414,7 @@ describe('RecordsListManager - 類別與帳戶篩選彈窗滑入動畫', () => {
 
     it('點擊類別篩選按鈕時，彈窗與內容應具備 animate-fade-in 與 animate-slide-up 動畫', () => {
         container.querySelector('#records-category-filter-btn').click()
-        const modal = container.querySelector('#category-filter-modal')
+        const modal = document.querySelector('#category-filter-modal')
         expect(modal).not.toBeNull()
         expect(modal.classList.contains('animate-fade-in')).toBe(true)
 
@@ -1404,12 +1423,12 @@ describe('RecordsListManager - 類別與帳戶篩選彈窗滑入動畫', () => {
 
         // 點擊關閉按鈕，彈窗應被清除
         modal.querySelector('#close-cat-modal').click()
-        expect(container.querySelector('#category-filter-modal')).toBeNull()
+        expect(document.querySelector('#category-filter-modal')).toBeNull()
     })
 
     it('點擊帳戶篩選按鈕時，彈窗與內容應具備 animate-fade-in 與 animate-slide-up 動畫', () => {
         manager.showAccountFilterModal()
-        const modal = container.querySelector('#account-filter-modal')
+        const modal = document.querySelector('#account-filter-modal')
         expect(modal).not.toBeNull()
         expect(modal.classList.contains('animate-fade-in')).toBe(true)
 
@@ -1418,7 +1437,7 @@ describe('RecordsListManager - 類別與帳戶篩選彈窗滑入動畫', () => {
 
         // 點擊關閉按鈕，彈窗應被清除
         modal.querySelector('#close-acc-modal').click()
-        expect(container.querySelector('#account-filter-modal')).toBeNull()
+        expect(document.querySelector('#account-filter-modal')).toBeNull()
     })
 
     it('類別篩選彈窗：在「全部」檢視下分開呈現支出類別與收入類別，其他收入與其他支出金額不互抵', async () => {
@@ -1449,7 +1468,7 @@ describe('RecordsListManager - 類別與帳戶篩選彈窗滑入動畫', () => {
 
         // 點擊開啟類別篩選彈窗
         manager.showCategoryFilterModal()
-        const modal = container.querySelector('#category-filter-modal')
+        const modal = document.querySelector('#category-filter-modal')
         expect(modal).not.toBeNull()
 
         // 應有支出類別與收入類別分組標籤
@@ -1495,7 +1514,7 @@ describe('RecordsListManager - 類別與帳戶篩選彈窗滑入動畫', () => {
         await manager.init()
 
         manager.showCategoryFilterModal()
-        const modal = container.querySelector('#category-filter-modal')
+        const modal = document.querySelector('#category-filter-modal')
         const expenseCheckbox = modal.querySelector('input[data-cat-key="expense:another"]')
         const incomeCheckbox = modal.querySelector('input[data-cat-key="income:another"]')
 
@@ -1529,7 +1548,7 @@ describe('RecordsListManager - 類別與帳戶篩選彈窗滑入動畫', () => {
         await manager.init()
 
         manager.showCategoryFilterModal()
-        const modal = container.querySelector('#category-filter-modal')
+        const modal = document.querySelector('#category-filter-modal')
         const toggleBtn = modal.querySelector('#toggle-all-cat-btn')
         expect(toggleBtn).not.toBeNull()
 
@@ -1544,3 +1563,66 @@ describe('RecordsListManager - 類別與帳戶篩選彈窗滑入動畫', () => {
     })
 })
 
+describe('明細：期間判斷與每日標題', () => {
+    it('detectPeriod 只認完整的週、月、年', () => {
+        expect(detectPeriod('2026-01-01', '2026-12-31')).toBe('year')
+        expect(detectPeriod('2028-02-01', '2028-02-29')).toBe('month')
+        expect(detectPeriod('2026-12-27', '2027-01-02')).toBe('week')
+        expect(detectPeriod('2026-12-28', '2027-01-03')).toBe('custom')
+        expect(detectPeriod('2026-12-01', '2026-12-30')).toBe('custom')
+        expect(detectPeriod(null, null)).toBe('custom')
+    })
+
+    it('dayTitle 顯示今天、昨天，需要時才加年份', () => {
+        const today = new Date(2027, 0, 1)
+        expect(dayTitle('2027-01-01', { today })).toBe('今天 週五')
+        expect(dayTitle('2026-12-31', { today })).toBe('昨天 週四')
+        expect(dayTitle('2026-12-30', { today, showYear: true })).toBe('2026年12月30日 週三')
+        expect(dayTitle('2027-01-05', { today })).toBe('1月5日 週二')
+    })
+})
+
+describe('明細：篩選狀態', () => {
+    it('類別膠囊顯示選取內容，清除後恢復', async () => {
+        sessionStorage.clear()
+        const container = createDOMContainer()
+        container.querySelector('#records-category-filter-btn').innerHTML = '<p>類別</p>'
+        container.insertAdjacentHTML(
+            'beforeend',
+            '<button id="records-clear-filters" class="hidden"></button>'
+        )
+        const dataService = createMockDataService()
+        dataService.getRecords.mockResolvedValue([
+            { id: 1, type: 'expense', category: 'food', amount: 100, date: '2026-06-15' },
+        ])
+        const manager = new RecordsListManager(
+            dataService,
+            { getCategoryById: (type, id) => ({ id, name: `分類_${id}` }) },
+            container
+        )
+        await manager.init()
+        const btn = container.querySelector('#records-category-filter-btn')
+        const clear = container.querySelector('#records-clear-filters')
+        expect(clear.classList.contains('hidden')).toBe(true)
+
+        manager.filters.categories = new Set(['expense:food'])
+        manager.applyFiltersAndRender()
+        expect(btn.textContent).toBe('分類_food')
+        expect(btn.classList.contains('is-filtering')).toBe(true)
+        expect(clear.classList.contains('hidden')).toBe(false)
+
+        manager.filters.categories = new Set(['expense:a', 'income:b'])
+        manager.applyFiltersAndRender()
+        expect(btn.textContent).toBe('類別 2')
+        expect(container.querySelector('#records-list-container').textContent).toContain(
+            '沒有符合條件的紀錄'
+        )
+
+        container.querySelector('.records-empty__clear').click()
+        await vi.waitFor(() =>
+            expect(container.querySelectorAll('.record-item')).toHaveLength(1)
+        )
+        expect(btn.textContent).toBe('類別')
+        manager.destroy()
+    })
+})

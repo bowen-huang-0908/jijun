@@ -48,7 +48,7 @@ export const newFeaturesTour = {
             target: '#records-fields-btn',
             goto: '#records',
             title: '明細欄位顯示/隱藏',
-            body: '明細頁右上角新增「欄位」按鈕，可依帳本自訂要顯示哪些欄位（備註、欠款狀態、帳戶、日期），讓明細清單只保留你關心的資訊。',
+            body: '點搜尋列右邊的按鈕，可依帳本自訂要顯示哪些欄位（備註、欠款狀態、帳戶），讓明細清單只保留你關心的資訊。',
             position: 'bottom',
         },
         {

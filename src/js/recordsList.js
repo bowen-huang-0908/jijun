@@ -8,7 +8,6 @@ import {
     escapeHTML,
     getSafeIconClass,
     getSafeBgColorStyle,
-    closeModalWithAnimation,
     calculateEffectiveRecordAmount,
     buildDebtLookupMaps,
     findDebtForRecord,
@@ -35,14 +34,13 @@ export function resetAppFirstLoaded(val = true) {
 }
 
 /** 明細頁可顯示/隱藏的欄位 id 清單（分類與金額為核心欄位，永遠顯示、不在此列） */
-export const RECORD_FIELD_IDS = ['description', 'debtStatus', 'account', 'date']
+export const RECORD_FIELD_IDS = ['description', 'debtStatus', 'account']
 
 /** 欄位管理器 UI 定義（標籤 + 提示文字） */
 export const RECORD_FIELD_DEFS = [
     { id: 'description', label: '備註', hint: '顯示紀錄的備註文字' },
     { id: 'debtStatus', label: '欠款狀態', hint: '顯示欠款紀錄的待收/待還/已結清方向與對象' },
     { id: 'account', label: '帳戶', hint: '僅多帳戶模式下可用' },
-    { id: 'date', label: '日期', hint: '多帳戶模式下顯示帳戶，此欄位自動停用' },
 ]
 
 /**
@@ -145,10 +143,33 @@ export function buildDebtBadgeInfo({
     }
 }
 
+/** 依起訖日判斷是否為完整的一週／月／年；都不是則為 'custom' */
+export function detectPeriod(startDate, endDate) {
+    if (!startDate || !endDate) return 'custom'
+    const [y, m, d] = startDate.split('-').map(Number)
+    const sameAs = date => formatDateToString(date) === endDate
+    if (m === 1 && d === 1 && sameAs(new Date(y, 11, 31))) return 'year'
+    if (d === 1 && sameAs(new Date(y, m, 0))) return 'month'
+    if (new Date(y, m - 1, d).getDay() === 0 && sameAs(new Date(y, m - 1, d + 6)))
+        return 'week'
+    return 'custom'
+}
+
+/** 每日標題：今天／昨天／12月31日 週四（期間跨年時才加年份） */
+export function dayTitle(date, { showYear = false, today = new Date() } = {}) {
+    const [y, m, d] = String(date).split('-').map(Number)
+    if (!y || !m || !d) return formatDate(date, 'long')
+    const weekday = formatDate(date, 'weekday')
+    const yesterday = new Date(today.getFullYear(), today.getMonth(), today.getDate() - 1)
+    if (date === formatDateToString(today)) return `今天 ${weekday}`
+    if (date === formatDateToString(yesterday)) return `昨天 ${weekday}`
+    return `${showYear ? `${y}年` : ''}${m}月${d}日 ${weekday}`
+}
+
 /**
  * 計算實際可見的明細欄位（純函數，可獨立測試）
  * @param {Array<string>} savedFields 使用者保存的欄位陣列（null/非陣列時回預設全顯示）
- * @param {boolean} advancedModeEnabled 多帳戶模式開關（true 時停用 date、false 時停用 account）
+ * @param {boolean} advancedModeEnabled 多帳戶模式開關（false 時停用 account）
  * @returns {Array<string>} 過濾後的可見欄位 id 陣列
  */
 export function getEffectiveVisibleFields(
@@ -164,7 +185,6 @@ export function getEffectiveVisibleFields(
         base = [...RECORD_FIELD_IDS]
     }
     return base.filter(id => {
-        if (id === 'date' && advancedModeEnabled) return false
         if (id === 'account' && !advancedModeEnabled) return false
         return true
     })
@@ -413,13 +433,12 @@ export class RecordsListManager {
 
     /**
      * 判斷欄位在目前模式下是否「可用」（可被使用者顯示/隱藏）
-     * account 僅多帳戶模式可用、date 僅非多帳戶模式可用，其餘恆可用
+     * account 僅多帳戶模式可用，其餘恆可用
      * @param {string} fieldId RECORD_FIELD_IDS 之一的欄位 id
      * @returns {boolean}
      */
     _isFieldAvailable(fieldId) {
         if (fieldId === 'account') return this.advancedModeEnabled
-        if (fieldId === 'date') return !this.advancedModeEnabled
         return true
     }
 
@@ -474,8 +493,9 @@ export class RecordsListManager {
         this.container
             .querySelector('#records-type-filter')
             .addEventListener('click', e => {
-                if (e.target.tagName === 'BUTTON') {
-                    this.filters.type = e.target.dataset.type
+                const btn = e.target.closest('.type-btn')
+                if (btn) {
+                    this.filters.type = btn.dataset.type
                     this.updateTypeButtons()
                     this._saveSessionFilters()
                     this.applyFiltersAndRender() // Re-apply filters on existing data
@@ -499,6 +519,10 @@ export class RecordsListManager {
         this.container
             .querySelector('#records-group-filter-btn')
             ?.addEventListener('click', () => this.showGroupFilterSheet())
+
+        this.container
+            .querySelector('#records-clear-filters')
+            ?.addEventListener('click', () => this.clearFilters())
 
         const fieldsBtn = this.container.querySelector('#records-fields-btn')
         if (fieldsBtn)
@@ -542,12 +566,18 @@ export class RecordsListManager {
         }
     }
 
+    /** 目前期間的單位：用箭頭切換後 period 是 'custom'，改由起訖日判斷 */
+    _periodUnit() {
+        const { period, customStartDate, customEndDate } = this.filters
+        if (['week', 'month', 'year'].includes(period)) return period
+        if (period !== 'custom') return 'custom'
+        return detectPeriod(customStartDate, customEndDate)
+    }
+
     updatePeriodButtons() {
+        const unit = this._periodUnit()
         this.container.querySelectorAll('.period-btn').forEach(btn => {
-            const isMatch =
-                btn.dataset.period === this.filters.period ||
-                (btn.dataset.period === 'custom' &&
-                    !['week', 'month', 'year'].includes(this.filters.period))
+            const isMatch = btn.dataset.period === unit
             if (isMatch) {
                 btn.classList.add(
                     'bg-wabi-surface',
@@ -568,21 +598,9 @@ export class RecordsListManager {
 
     updateTypeButtons() {
         this.container.querySelectorAll('.type-btn').forEach(btn => {
-            if (btn.dataset.type === this.filters.type) {
-                btn.classList.add(
-                    'bg-wabi-surface',
-                    'text-wabi-primary',
-                    'shadow-sm'
-                )
-                btn.classList.remove('text-wabi-text-secondary')
-            } else {
-                btn.classList.remove(
-                    'bg-wabi-surface',
-                    'text-wabi-primary',
-                    'shadow-sm'
-                )
-                btn.classList.add('text-wabi-text-secondary')
-            }
+            const selected = btn.dataset.type === this.filters.type
+            btn.classList.toggle('bg-wabi-surface', selected)
+            btn.setAttribute('aria-pressed', String(selected))
         })
     }
 
@@ -594,13 +612,17 @@ export class RecordsListManager {
             this.filters.customEndDate = range.endDate
         }
 
-        const currentStart = new Date(this.filters.customStartDate)
+        const unit = this._periodUnit()
+        const [year, month, day] = this.filters.customStartDate
+            .split('-')
+            .map(Number)
+        const currentStart = new Date(year, month - 1, day)
 
         let newStart, newEnd
-        if (this.filters.period === 'year') {
+        if (unit === 'year') {
             newStart = new Date(currentStart.getFullYear() + direction, 0, 1)
             newEnd = new Date(currentStart.getFullYear() + direction, 11, 31)
-        } else if (this.filters.period === 'week') {
+        } else if (unit === 'week') {
             newStart = new Date(currentStart)
             newStart.setDate(newStart.getDate() + direction * 7)
             newEnd = new Date(newStart)
@@ -622,14 +644,11 @@ export class RecordsListManager {
         this.filters.customStartDate = formatDateToString(newStart)
         this.filters.customEndDate = formatDateToString(newEnd)
 
-        // When using arrows, if we are in custom mode, we stay in custom mode.
-        // If we were in month/year/week, we stay in that mode but the dates are shifted.
-        // However, standard getDateRange() is absolute (current month/week).
-        // So shifting implies we switch to "custom" conceptually, but visually we can keep the current period highlighted
-        // or switch to custom. Let's switch to custom to be accurate.
+        // 儲存為固定日期（custom）；畫面上的週／月／年由 _periodUnit() 判斷
         this.filters.period = 'custom'
         this._saveLastPeriodState()
         this.updatePeriodButtons()
+        this._saveSessionFilters()
 
         this.loadAndRenderRecords()
     }
@@ -907,10 +926,11 @@ export class RecordsListManager {
             )
         }
 
-        // 5. Render the final list of records for display and update the count
+        // 5. 列表依收支類型顯示；筆數在「全部」鈕上，固定為全部筆數
         this.renderRecords(displayRecords)
         this.container.querySelector('#record-count').textContent =
-            displayRecords.length
+            recordsForSummary.length
+        this._updateFilterButtons()
     }
 
     renderRecords(records) {
@@ -921,12 +941,23 @@ export class RecordsListManager {
             listContainer.innerHTML = `
                 <div class="flex flex-col items-center justify-center pt-16 text-center">
                     <i class="fa-regular fa-folder-open text-wabi-text-secondary text-5xl"></i>
-                    <p class="mt-4 text-base font-medium text-wabi-text-primary">此期間沒有紀錄</p>
-                    <p class="mt-1 text-sm text-wabi-text-secondary">試試看選擇其他篩選條件吧！</p>
+                    <p class="mt-4 text-base font-medium text-wabi-text-primary">${this._hasActiveFilters() ? '沒有符合條件的紀錄' : '此期間沒有紀錄'}</p>
+                    ${
+                        this._hasActiveFilters()
+                            ? '<button type="button" class="records-empty__clear">清除篩選與搜尋</button>'
+                            : ''
+                    }
                 </div>
             `
+            listContainer
+                .querySelector('.records-empty__clear')
+                ?.addEventListener('click', () => this.clearFilters())
             return
         }
+
+        const showYear =
+            this.filters.customStartDate?.slice(0, 4) !==
+            this.filters.customEndDate?.slice(0, 4)
 
         // Load groupMeta cache for display
         const groupMetaCache = this.groupMetaCache || {}
@@ -959,7 +990,7 @@ export class RecordsListManager {
 
                 // iOS inset grouped：日期為分組標題，當天紀錄放在同一張圓角卡片內
                 const dayExpense = this.dailyExpense?.[date] || 0
-                const dateHeader = `<h3 class="ios-section-header pt-5 flex items-baseline justify-between gap-3"><span>${formatDate(date, 'long')}</span>${dayExpense > 0 ? `<span class="day-expense-total ios-tabular shrink-0">${formatCurrency(dayExpense)}</span>` : ''}</h3>`
+                const dateHeader = `<h3 class="ios-section-header records-day flex items-baseline justify-between gap-3"><span>${escapeHTML(dayTitle(date, { showYear }))}</span>${dayExpense > 0 ? `<span class="day-expense-total ios-tabular shrink-0">${formatCurrency(dayExpense)}</span>` : ''}</h3>`
 
                 // Render group blocks
                 let groupsHtml = ''
@@ -972,27 +1003,17 @@ export class RecordsListManager {
                     const netAmount = totalIncome - totalExpense
                     const isSettled = meta.settled === true
 
-                    const netLabel = netAmount >= 0 ? '+' : ''
+                    const netLabel = netAmount > 0 ? '+' : ''
 
                     groupsHtml += `
                     <div class="group-block" data-group-id="${groupId}">
-                        <div class="group-header flex flex-col md:flex-row md:items-center justify-between bg-wabi-primary/5 px-4 py-2.5 cursor-pointer active:bg-wabi-primary/10 transition-colors gap-1.5 md:gap-2">
-                            <div class="flex items-center justify-between min-w-0 w-full md:w-auto">
-                                <div class="flex items-center gap-1.5 min-w-0">
-                                    <i class="fa-solid fa-layer-group text-wabi-primary text-sm shrink-0"></i>
-                                    <span class="font-medium text-wabi-text-primary text-sm truncate">${escapeHTML(groupName)}</span>
-                                    <span class="text-[11px] text-wabi-text-secondary shrink-0">(${groupRecs.length}筆)</span>
-                                    ${isSettled ? '<span class="text-[10px] bg-wabi-income/20 text-wabi-income px-1.5 py-0.5 rounded shrink-0 font-medium">已結清</span>' : ''}
-                                </div>
-                                <i class="fa-solid fa-chevron-down text-wabi-text-secondary text-xs group-chevron transition-transform ml-2 shrink-0 md:hidden" style="transform: rotate(180deg)"></i>
-                            </div>
-                            <div class="flex items-center justify-between md:justify-end gap-2 text-xs shrink-0 text-wabi-text-secondary pl-5 md:pl-0 w-full md:w-auto">
-                                <span>支出 ${formatCurrency(totalExpense)}</span>
-                                <span class="text-wabi-border hidden md:inline">·</span>
-                                <span class="font-medium ${netAmount >= 0 ? 'text-wabi-income' : 'text-wabi-expense'}">淨額 ${netLabel}${formatCurrency(netAmount)}</span>
-                                <i class="fa-solid fa-chevron-down text-wabi-text-secondary text-xs group-chevron transition-transform ml-2 shrink-0 hidden md:block" style="transform: rotate(180deg)"></i>
-                            </div>
-                        </div>
+                        <button type="button" class="group-header records-group" aria-expanded="true">
+                            <i class="fa-solid fa-layer-group records-group__icon" aria-hidden="true"></i>
+                            <span class="records-group__name truncate">${escapeHTML(groupName)}</span>
+                            <span class="records-group__count">${groupRecs.length} 筆${isSettled ? ' · 已結清' : ''}</span>
+                            <span class="records-group__net ios-tabular">${netLabel}${formatCurrency(netAmount)}</span>
+                            <i class="fa-solid fa-chevron-down group-chevron records-group__chevron" style="transform: rotate(180deg)" aria-hidden="true"></i>
+                        </button>
                         <div class="group-body border-l-2 border-wabi-primary/30 ml-4">
                     `
                     // Render each record within the group with inGroupContext = true
@@ -1017,6 +1038,7 @@ export class RecordsListManager {
                 const chevrons = header.querySelectorAll('.group-chevron')
                 body.classList.toggle('hidden')
                 const isHidden = body.classList.contains('hidden')
+                header.setAttribute('aria-expanded', String(!isHidden))
                 chevrons.forEach(c => {
                     c.style.transform = isHidden ? '' : 'rotate(180deg)'
                 })
@@ -1074,7 +1096,6 @@ export class RecordsListManager {
         const showDescription = visibleFields.includes('description')
         const showDebtStatus = visibleFields.includes('debtStatus')
         const showAccount = visibleFields.includes('account')
-        const showDate = visibleFields.includes('date')
         const category = this.categoryManager.getCategoryById(
             record.type,
             record.category
@@ -1283,9 +1304,7 @@ export class RecordsListManager {
                             `
                     }
                     ${formatOriginalLine(record) ? `<p class="record-fx-line ios-tabular text-[12px] leading-[16px] text-wabi-text-secondary">${escapeHTML(formatOriginalLine(record))}</p>` : ''}
-                    ${this.advancedModeEnabled
-                        ? (showAccount ? `<p class="text-[13px] leading-[18px] text-wabi-text-secondary">${escapeHTML(accountName)}</p>` : '')
-                        : (showDate ? `<p class="text-[13px] leading-[18px] text-wabi-text-secondary">${formatDate(record.date, 'short')}</p>` : '')}
+                    ${showAccount ? `<p class="text-[13px] leading-[18px] text-wabi-text-secondary">${escapeHTML(accountName)}</p>` : ''}
                 </div>
             </a>
             </div>
@@ -1355,17 +1374,8 @@ export class RecordsListManager {
                 ? (expenseCategoryTotals[catId] || 0)
                 : (incomeCategoryTotals[catId] || 0)
 
-            const isZero = total === 0
             const isIncome = type === 'income'
-            const amountClass = isZero
-                ? 'text-wabi-text-secondary'
-                : isIncome
-                  ? 'text-wabi-income'
-                  : 'text-wabi-expense'
-            const sign = isZero ? '' : (isIncome ? '+' : '-')
-            const formattedAmount = isZero
-                ? formatCurrency(0)
-                : `${sign} ${formatCurrency(Math.abs(total))}`
+            const safeBg = getSafeBgColorStyle(category.color || 'bg-gray-400')
 
             // 在「全部」檢視下，若分類為 other/another，特別標示區分
             let displayName = category.name
@@ -1374,217 +1384,166 @@ export class RecordsListManager {
             }
 
             return `
-                <label class="flex items-center justify-between p-3 bg-wabi-surface rounded-2xl border border-wabi-border hover:border-wabi-primary/40 cursor-pointer transition-colors">
-                    <div class="flex items-center min-w-0">
-                        <input type="checkbox" data-cat-key="${catKey}" data-cat-id="${catId}" data-cat-type="${type}" class="h-5 w-5 rounded text-wabi-primary focus:ring-wabi-primary/50 shrink-0" ${isChecked ? 'checked' : ''}>
-                        <span class="ml-3 text-wabi-text-primary text-sm font-medium truncate">${escapeHTML(displayName)}</span>
-                    </div>
-                    <span class="text-sm font-semibold shrink-0 ml-2 ${amountClass}">${formattedAmount}</span>
+                <label class="ios-row app-sheet__option">
+                    <span class="ios-row-icon ${safeBg.className}" ${safeBg.style ? `style="${safeBg.style}"` : ''}><i class="${getSafeIconClass(category.icon, 'fa-solid fa-question')}" aria-hidden="true"></i></span>
+                    <span class="app-sheet__label truncate">${escapeHTML(displayName)}</span>
+                    <span class="records-sheet__amount ios-tabular">${formatCurrency(total)}</span>
+                    <input type="checkbox" data-cat-key="${escapeHTML(catKey)}" data-cat-id="${escapeHTML(catId)}" data-cat-type="${type}" ${isChecked ? 'checked' : ''}>
+                    <i class="fa-solid fa-check app-sheet__check" aria-hidden="true"></i>
                 </label>
             `
         }
 
-        let bodyHtml = ''
-        let modalTitle = '篩選類別'
+        const showTypes =
+            this.filters.type === 'all'
+                ? ['expense', 'income']
+                : [this.filters.type]
+        const sections = showTypes
+            .map(type => {
+                const totals = type === 'expense' ? expenseCategoryTotals : incomeCategoryTotals
+                const ids = [...(type === 'expense' ? expenseCatIds : incomeCatIds)]
+                    .sort((a, b) => (totals[b] || 0) - (totals[a] || 0))
+                if (!ids.length) return ''
+                return `
+                    <section>
+                        <h4 class="ios-section-header">${type === 'expense' ? '支出類別' : '收入類別'}</h4>
+                        <div class="ios-group">${ids.map(id => renderCategoryItem(type, id)).join('')}</div>
+                    </section>`
+            })
+            .join('')
 
-        if (this.filters.type === 'expense') {
-            modalTitle = '篩選支出類別'
-            const itemsHtml = Array.from(expenseCatIds).map(id => renderCategoryItem('expense', id)).join('')
-            bodyHtml = itemsHtml
-                ? `<div class="space-y-2">${itemsHtml}</div>`
-                : `<div class="py-8 text-center text-sm text-wabi-text-secondary">此期間沒有任何支出紀錄</div>`
-        } else if (this.filters.type === 'income') {
-            modalTitle = '篩選收入類別'
-            const itemsHtml = Array.from(incomeCatIds).map(id => renderCategoryItem('income', id)).join('')
-            bodyHtml = itemsHtml
-                ? `<div class="space-y-2">${itemsHtml}</div>`
-                : `<div class="py-8 text-center text-sm text-wabi-text-secondary">此期間沒有任何收入紀錄</div>`
-        } else {
-            modalTitle = '篩選類別'
-            const expenseItemsHtml = Array.from(expenseCatIds).map(id => renderCategoryItem('expense', id)).join('')
-            const incomeItemsHtml = Array.from(incomeCatIds).map(id => renderCategoryItem('income', id)).join('')
+        const { modal, close } = openAppSheet({
+            id: 'category-filter-modal',
+            title: '篩選類別',
+            cancelId: 'close-cat-modal',
+            confirmId: 'apply-cat-filter',
+            confirmLabel: '套用',
+            body: sections
+                ? `${sections}<button type="button" id="toggle-all-cat-btn" class="records-sheet__toggle">全選</button>`
+                : '<p class="app-sheet__empty">此期間沒有任何類別紀錄</p>',
+        })
 
-            bodyHtml = `
-                ${expenseItemsHtml ? `
-                    <div class="mb-4">
-                        <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-wabi-border text-xs font-semibold text-wabi-text-secondary uppercase tracking-wider">
-                            <span><i class="fa-solid fa-arrow-trend-down text-wabi-expense mr-1.5"></i>支出類別</span>
-                        </div>
-                        <div class="space-y-2">
-                            ${expenseItemsHtml}
-                        </div>
-                    </div>
-                ` : ''}
-
-                ${incomeItemsHtml ? `
-                    <div class="mb-4">
-                        <div class="flex items-center justify-between pb-1.5 mb-2 border-b border-wabi-border text-xs font-semibold text-wabi-text-secondary uppercase tracking-wider">
-                            <span><i class="fa-solid fa-arrow-trend-up text-wabi-income mr-1.5"></i>收入類別</span>
-                        </div>
-                        <div class="space-y-2">
-                            ${incomeItemsHtml}
-                        </div>
-                    </div>
-                ` : ''}
-
-                ${!expenseItemsHtml && !incomeItemsHtml ? `
-                    <div class="py-8 text-center text-sm text-wabi-text-secondary">此期間沒有任何類別紀錄</div>
-                ` : ''}
-            `
+        const checkboxes = [...modal.querySelectorAll('input[type="checkbox"]')]
+        const toggleBtn = modal.querySelector('#toggle-all-cat-btn')
+        const syncToggle = () => {
+            if (toggleBtn)
+                toggleBtn.textContent = checkboxes.every(cb => cb.checked)
+                    ? '取消全選'
+                    : '全選'
         }
+        syncToggle()
+        modal.addEventListener('change', syncToggle)
+        toggleBtn?.addEventListener('click', () => {
+            const anyUnchecked = checkboxes.some(cb => !cb.checked)
+            checkboxes.forEach(cb => {
+                cb.checked = anyUnchecked
+            })
+            syncToggle()
+        })
 
-        const modalHtml = `
-            <div id="category-filter-modal" class="fixed inset-0 bg-black/50 z-50 flex justify-center items-end animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="cat-filter-title">
-                <div class="bg-wabi-bg w-full max-w-lg rounded-t-[38px] p-5 flex flex-col max-h-[80vh] animate-slide-up">
-                    <div class="flex items-center justify-between mb-4">
-                        <button id="toggle-all-cat-btn" class="text-xs font-medium text-wabi-primary hover:underline">全選 / 取消全選</button>
-                        <h3 id="cat-filter-title" class="text-lg font-bold text-wabi-primary text-center">${escapeHTML(modalTitle)}</h3>
-                        <div class="w-16"></div>
-                    </div>
-                    <div class="overflow-y-auto space-y-2 mb-4 pr-1">
-                        ${bodyHtml}
-                    </div>
-                    <div class="flex gap-2 mt-auto pt-2 border-t border-wabi-border">
-                        <button id="apply-cat-filter" class="flex-1 py-3 bg-wabi-accent text-wabi-primary font-bold rounded-full hover:bg-wabi-accent/90 transition-colors">套用</button>
-                        <button id="close-cat-modal" class="flex-1 py-3 bg-wabi-border text-wabi-text-primary rounded-full hover:bg-wabi-border/80 transition-colors">關閉</button>
-                    </div>
-                </div>
-            </div>
-        `
-        this.modalsContainer.innerHTML = modalHtml
-
-        const catModal = this.modalsContainer.querySelector('#category-filter-modal')
-        const closeCatModal = onClosed => {
-            if (!catModal) {
-                this.modalsContainer.innerHTML = ''
-                if (typeof onClosed === 'function') onClosed()
-                return
-            }
-            closeModalWithAnimation(
-                catModal,
-                catModal.querySelector('.animate-slide-up'),
-                () => {
-                    this.modalsContainer.innerHTML = ''
-                    if (typeof onClosed === 'function') onClosed()
-                }
+        modal.querySelector('#apply-cat-filter').addEventListener('click', () => {
+            this.filters.categories = new Set(
+                checkboxes.filter(cb => cb.checked).map(cb => cb.dataset.catKey)
             )
-        }
-
-        const toggleBtn = this.modalsContainer.querySelector('#toggle-all-cat-btn')
-        if (toggleBtn) {
-            toggleBtn.addEventListener('click', () => {
-                const checkboxes = this.modalsContainer.querySelectorAll('input[type="checkbox"]')
-                const anyUnchecked = Array.from(checkboxes).some(cb => !cb.checked)
-                checkboxes.forEach(cb => {
-                    cb.checked = anyUnchecked
-                })
-            })
-        }
-
-        this.modalsContainer
-            .querySelector('#apply-cat-filter')
-            .addEventListener('click', () => {
-                const selected = new Set()
-                this.modalsContainer
-                    .querySelectorAll('input[type="checkbox"]:checked')
-                    .forEach(el => {
-                        const key = el.dataset.catKey || el.dataset.catId
-                        if (key) selected.add(key)
-                    })
-                this.filters.categories = selected
-                this._saveSessionFilters()
-                this.applyFiltersAndRender()
-                closeCatModal()
-            })
-        this.modalsContainer
-            .querySelector('#close-cat-modal')
-            .addEventListener('click', () => closeCatModal())
-
-        // Close modal when clicking the overlay background
-        if (catModal) {
-            catModal.addEventListener('click', e => {
-                if (e.target.id === 'category-filter-modal') {
-                    closeCatModal()
-                }
-            })
-        }
+            this._saveSessionFilters()
+            this.applyFiltersAndRender()
+            close()
+        })
     }
 
     showAccountFilterModal() {
-        const modalHtml = `
-            <div id="account-filter-modal" class="fixed inset-0 bg-black/50 z-50 flex justify-center items-end animate-fade-in" role="dialog" aria-modal="true" aria-labelledby="acc-filter-title">
-                <div class="bg-wabi-bg w-full max-w-lg rounded-t-[38px] p-5 flex flex-col max-h-[80vh] animate-slide-up">
-                    <h3 id="acc-filter-title" class="text-lg font-bold text-wabi-primary text-center mb-4">篩選帳戶</h3>
-                    <div class="overflow-y-auto space-y-2 mb-4">
-                        ${this.accounts
-                            .map(account => {
-                                const isChecked = this.filters.accounts.has(
-                                    String(account.id)
-                                )
-                                return `
-                                <label class="flex items-center justify-between p-3 bg-wabi-surface rounded-2xl border border-wabi-border">
-                                    <div class="flex items-center">
-                                        <input type="checkbox" data-acc-id="${account.id}" class="h-5 w-5 rounded text-wabi-primary focus:ring-wabi-primary/50" ${isChecked ? 'checked' : ''}>
-                                        <span class="ml-3 text-wabi-text-primary">${escapeHTML(account.name)}</span>
-                                    </div>
-                                </label>
-                            `
-                            })
-                            .join('')}
-                    </div>
-                    <div class="flex gap-2 mt-auto pt-2 border-t border-wabi-border">
-                        <button id="apply-acc-filter" class="flex-1 py-3 bg-wabi-accent text-wabi-primary font-bold rounded-full">套用</button>
-                        <button id="close-acc-modal" class="flex-1 py-3 bg-wabi-border text-wabi-text-primary rounded-full">關閉</button>
-                    </div>
-                </div>
-            </div>
-        `
-        this.modalsContainer.innerHTML = modalHtml
-
-        const accModal = this.modalsContainer.querySelector('#account-filter-modal')
-        const closeAccModal = onClosed => {
-            if (!accModal) {
-                this.modalsContainer.innerHTML = ''
-                if (typeof onClosed === 'function') onClosed()
-                return
-            }
-            closeModalWithAnimation(
-                accModal,
-                accModal.querySelector('.animate-slide-up'),
-                () => {
-                    this.modalsContainer.innerHTML = ''
-                    if (typeof onClosed === 'function') onClosed()
-                }
+        const { modal, close } = openAppSheet({
+            id: 'account-filter-modal',
+            title: '篩選帳戶',
+            cancelId: 'close-acc-modal',
+            confirmId: 'apply-acc-filter',
+            confirmLabel: '套用',
+            body: `<div class="ios-group records-sheet__plain">${this.accounts
+                .map(
+                    account => `
+                <label class="ios-row app-sheet__option">
+                    <span class="app-sheet__label truncate">${escapeHTML(account.name)}</span>
+                    <input type="checkbox" data-acc-id="${escapeHTML(String(account.id))}" ${this.filters.accounts.has(String(account.id)) ? 'checked' : ''}>
+                    <i class="fa-solid fa-check app-sheet__check" aria-hidden="true"></i>
+                </label>`
+                )
+                .join('')}</div>`,
+        })
+        modal.querySelector('#apply-acc-filter').addEventListener('click', () => {
+            this.filters.accounts = new Set(
+                [...modal.querySelectorAll('input[type="checkbox"]:checked')].map(
+                    el => el.dataset.accId
+                )
             )
-        }
-
-        this.modalsContainer
-            .querySelector('#apply-acc-filter')
-            .addEventListener('click', () => {
-                const selected = new Set()
-                this.modalsContainer
-                    .querySelectorAll('input[type="checkbox"]:checked')
-                    .forEach(el => selected.add(el.dataset.accId))
-                this.filters.accounts = selected
-                this._saveSessionFilters()
-                this.applyFiltersAndRender()
-                closeAccModal()
-            })
-        this.modalsContainer
-            .querySelector('#close-acc-modal')
-            .addEventListener('click', () => closeAccModal())
-
-        // Close modal when clicking the overlay background
-        if (accModal) {
-            accModal.addEventListener('click', e => {
-                if (e.target.id === 'account-filter-modal') {
-                    closeAccModal()
-                }
-            })
-        }
+            this._saveSessionFilters()
+            this.applyFiltersAndRender()
+            close()
+        })
     }
 
-    /** 群組膠囊：沒有群組時隱藏，篩選中顯示群組名稱；「欄位」改為只留圖示以騰出空間 */
+    /** 是否有類別／帳戶／群組／收支／搜尋條件（期間不算） */
+    _hasActiveFilters() {
+        const { type, categories, accounts, groupId, searchQuery } = this.filters
+        return (
+            type !== 'all' ||
+            categories.size > 0 ||
+            (this.advancedModeEnabled && accounts.size > 0) ||
+            groupId !== null ||
+            !!searchQuery
+        )
+    }
+
+    /** 類別與帳戶膠囊：篩選中變藍，選一個顯示名稱、多個顯示數量 */
+    _updateFilterButtons() {
+        const { categories, accounts, groupId } = this.filters
+        const update = (selector, label, selected, nameOf) => {
+            const btn = this.container.querySelector(selector)
+            if (!btn) return
+            btn.classList.toggle('is-filtering', selected.size > 0)
+            const text = btn.querySelector('p')
+            if (!text) return
+            text.textContent =
+                selected.size === 0
+                    ? label
+                    : selected.size === 1
+                      ? nameOf([...selected][0]) || `${label} 1`
+                      : `${label} ${selected.size}`
+        }
+        update('#records-category-filter-btn', '類別', categories, key => {
+            const [type, id] = key.includes(':')
+                ? [key.slice(0, key.indexOf(':')), key.slice(key.indexOf(':') + 1)]
+                : ['expense', key]
+            return this.categoryManager.getCategoryById(type, id)?.name
+        })
+        update('#records-account-filter-btn', '帳戶', accounts, id =>
+            this.accounts.find(a => String(a.id) === id)?.name
+        )
+        this.container
+            .querySelector('#records-clear-filters')
+            ?.classList.toggle(
+                'hidden',
+                !categories.size && !accounts.size && groupId === null
+            )
+    }
+
+    /** 清除所有篩選與搜尋；期間保留（群組自動帶入的日期會還原） */
+    async clearFilters() {
+        if (this.filters.groupId !== null)
+            await switchGroup(this.dataService, this.filters, null)
+        Object.assign(this.filters, {
+            type: 'all',
+            categories: new Set(),
+            accounts: new Set(),
+            searchQuery: '',
+        })
+        const searchInput = this.container.querySelector('#records-search-input')
+        if (searchInput) searchInput.value = ''
+        this._saveSessionFilters()
+        this._restoreFilterUI()
+        await this.loadAndRenderRecords()
+    }
+
+    /** 群組膠囊：沒有群組時隱藏，篩選中顯示群組名稱 */
     _updateGroupButton() {
         const btn = this.container.querySelector('#records-group-filter-btn')
         if (!btn) return
@@ -1603,9 +1562,6 @@ export class RecordsListManager {
             report.classList.toggle('hidden', !show)
             report.innerHTML = show ? groupReportRowHtml(groupId, 'records') : ''
         }
-        this.container
-            .querySelector('#records-fields-btn p')
-            ?.classList.toggle('hidden', this.groups.length > 0)
     }
 
     showGroupFilterSheet() {
@@ -1654,45 +1610,32 @@ export class RecordsListManager {
             // unavailable 欄位（disabled）保留原設定，避免「套用」時
             // 把使用者看不見的欄位偏好清掉（切回該模式時才生效）
             const checked = this.visibleFields.includes(def.id)
-            // 可用性：advanced 模式下 date 停用、非 advanced 模式下 account 停用
+            // 可用性：非多帳戶模式下 account 停用
             const fieldAvailable = this._isFieldAvailable(def.id)
-            const disabled = !fieldAvailable
-            const hint = disabled
-                ? def.id === 'account'
-                    ? '需開啟多帳戶模式'
-                    : '多帳戶模式下顯示帳戶'
-                : def.hint
+            const hint = fieldAvailable ? def.hint : '需開啟多帳戶模式'
             return `
-            <label class="flex items-start justify-between gap-3 p-3 bg-wabi-surface rounded-2xl border border-wabi-border ${disabled ? 'opacity-50' : ''}">
-                <div class="flex items-start gap-3">
-                    <input type="checkbox" data-field-id="${def.id}" class="h-5 w-5 mt-0.5 rounded text-wabi-primary focus:ring-wabi-primary/50" ${checked ? 'checked' : ''} ${disabled ? 'disabled' : ''}>
-                    <div>
-                        <span class="text-wabi-text-primary text-sm font-medium">${escapeHTML(def.label)}</span>
-                        <p class="text-xs text-wabi-text-secondary mt-0.5">${escapeHTML(hint)}</p>
-                    </div>
-                </div>
+            <label class="ios-row app-sheet__option ${fieldAvailable ? '' : 'opacity-50'}">
+                <span class="app-sheet__label">
+                    <span class="block">${escapeHTML(def.label)}</span>
+                    <span class="records-sheet__hint">${escapeHTML(hint)}</span>
+                </span>
+                <input type="checkbox" data-field-id="${def.id}" ${checked ? 'checked' : ''} ${fieldAvailable ? '' : 'disabled'}>
+                <i class="fa-solid fa-check app-sheet__check" aria-hidden="true"></i>
             </label>
         `
         }).join('')
 
-        const modalHtml = `
-            <div id="fields-modal" class="fixed inset-0 bg-black/50 z-50 flex justify-center items-end" role="dialog" aria-modal="true" aria-labelledby="fields-modal-title">
-                <div class="bg-wabi-bg w-full max-w-lg rounded-t-[38px] p-5 flex flex-col max-h-[80vh]">
-                    <h3 id="fields-modal-title" class="text-lg font-bold text-wabi-primary text-center">顯示欄位</h3>
-                    <p class="text-xs text-wabi-text-secondary text-center mb-4">選擇明細頁每筆紀錄要顯示的資訊（分類與金額永遠顯示）</p>
-                    <div class="overflow-y-auto space-y-2 mb-4">
-                        ${rowsHtml}
-                    </div>
-                    <div class="flex gap-2 mt-auto pt-2 border-t border-wabi-border">
-                        <button id="apply-fields-btn" class="flex-1 py-3 bg-wabi-accent text-wabi-primary font-bold rounded-full">套用</button>
-                        <button id="close-fields-modal" class="flex-1 py-3 bg-wabi-border text-wabi-text-primary rounded-full">關閉</button>
-                    </div>
-                </div>
-            </div>
-        `
-        this.modalsContainer.innerHTML = modalHtml
+        const { modal, close } = openAppSheet({
+            id: 'fields-modal',
+            title: '顯示欄位',
+            cancelId: 'close-fields-modal',
+            confirmId: 'apply-fields-btn',
+            confirmLabel: '套用',
+            body: `<div class="ios-group records-sheet__plain">${rowsHtml}</div>
+                <p class="app-sheet__footnote">圖示與金額永遠顯示。</p>`,
+        })
 
-        this.modalsContainer
+        modal
             .querySelector('#apply-fields-btn')
             .addEventListener('click', async () => {
                 // 只改動「可用」（非 disabled）欄位：available 欄位依勾選狀態，
@@ -1703,7 +1646,7 @@ export class RecordsListManager {
                     this._isFieldAvailable(id)
                 )
                 const checkedAvailable = new Set()
-                this.modalsContainer
+                modal
                     .querySelectorAll('input[data-field-id]:checked')
                     .forEach(el => {
                         if (availableIds.includes(el.dataset.fieldId))
@@ -1728,22 +1671,7 @@ export class RecordsListManager {
                 } catch (error) {
                     console.error('Failed to save record display fields:', error)
                 } finally {
-                    this.modalsContainer.innerHTML = ''
-                }
-            })
-        this.modalsContainer
-            .querySelector('#close-fields-modal')
-            .addEventListener(
-                'click',
-                () => (this.modalsContainer.innerHTML = '')
-            )
-
-        // Close modal when clicking the overlay background
-        this.modalsContainer
-            .querySelector('#fields-modal')
-            .addEventListener('click', e => {
-                if (e.target.id === 'fields-modal') {
-                    this.modalsContainer.innerHTML = ''
+                    close()
                 }
             })
     }

@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
+import { describe, it, expect, vi, afterEach } from 'vitest'
 import {
     RecordsListManager,
     getEffectiveVisibleFields,
@@ -108,13 +108,16 @@ async function setupManager(settings = {}, opts = {}) {
     return { container, dataService, manager }
 }
 
+afterEach(() => {
+    document.body.innerHTML = ''
+})
+
 describe('getEffectiveVisibleFields — 純函數', () => {
     it('null/undefined/非陣列時回預設全部欄位（未保存的 account/date 依模式過濾）', () => {
-        // 非陣列 → 預設全 4 欄 → advanced=false 時 account 被可用性過濾
+        // 非陣列 → 預設全 3 欄 → advanced=false 時 account 被可用性過濾
         expect(getEffectiveVisibleFields(null)).toEqual([
             'description',
             'debtStatus',
-            'date',
         ])
         expect(getEffectiveVisibleFields(undefined, true)).toEqual([
             'description',
@@ -124,7 +127,6 @@ describe('getEffectiveVisibleFields — 純函數', () => {
         expect(getEffectiveVisibleFields('bad')).toEqual([
             'description',
             'debtStatus',
-            'date',
         ])
         expect(getEffectiveVisibleFields(42, true)).toEqual([
             'description',
@@ -139,7 +141,7 @@ describe('getEffectiveVisibleFields — 純函數', () => {
         ).toEqual(['description'])
     })
 
-    it('多帳戶模式=true 時排除 date（account 可用）', () => {
+    it('多帳戶模式=true 時 account 可用；舊設定留下的 date 會被忽略', () => {
         expect(getEffectiveVisibleFields(null, true)).toEqual([
             'description',
             'debtStatus',
@@ -148,18 +150,17 @@ describe('getEffectiveVisibleFields — 純函數', () => {
         expect(getEffectiveVisibleFields(['date'], true)).toEqual([])
     })
 
-    it('多帳戶模式=false 時排除 account（date 可用）', () => {
+    it('多帳戶模式=false 時排除 account', () => {
         expect(getEffectiveVisibleFields(null, false)).toEqual([
             'description',
             'debtStatus',
-            'date',
         ])
         expect(getEffectiveVisibleFields(['account'], false)).toEqual([])
     })
 })
 
 describe('RecordsListManager — 欄位管理器設定載入', () => {
-    it('無設定時 visibleFields 預設為全部 4 個已知 id', async () => {
+    it('無設定時 visibleFields 預設為全部 3 個已知 id', async () => {
         const { manager } = await setupManager()
         expect(manager.visibleFields).toEqual(RECORD_FIELD_IDS)
         manager.destroy()
@@ -215,21 +216,21 @@ describe('RecordsListManager — 欄位管理器設定載入', () => {
 })
 
 describe('RecordsListManager — 欄位管理器 modal', () => {
-    it('渲染 4 個 checkbox 且 data-field-id 與定義一致', async () => {
-        const { container, manager } = await setupManager()
+    it('渲染 3 個 checkbox 且 data-field-id 與定義一致', async () => {
+        const { manager } = await setupManager()
         manager.showFieldsModal()
-        const checkboxes = container.querySelectorAll('input[data-field-id]')
-        expect(checkboxes).toHaveLength(4)
+        const checkboxes = document.querySelectorAll('input[data-field-id]')
+        expect(checkboxes).toHaveLength(3)
         const ids = [...checkboxes].map(el => el.dataset.fieldId)
         expect(ids).toEqual(RECORD_FIELD_DEFS.map(def => def.id))
         manager.destroy()
     })
 
-    it('預設（無設定、非 advanced）：description/debtStatus/date 勾選、account disabled', async () => {
-        const { container, manager } = await setupManager()
+    it('預設（無設定、非 advanced）：description/debtStatus 勾選、account disabled', async () => {
+        const { manager } = await setupManager()
         manager.showFieldsModal()
-        const checkboxes = container.querySelectorAll('input[data-field-id]')
-        expect(checkboxes).toHaveLength(4)
+        const checkboxes = document.querySelectorAll('input[data-field-id]')
+        expect(checkboxes).toHaveLength(3)
         const states = Object.fromEntries(
             [...checkboxes].map(el => [
                 el.dataset.fieldId,
@@ -238,51 +239,45 @@ describe('RecordsListManager — 欄位管理器 modal', () => {
         )
         expect(states.description).toEqual({ checked: true, disabled: false })
         expect(states.debtStatus).toEqual({ checked: true, disabled: false })
-        expect(states.date).toEqual({ checked: true, disabled: false })
         // 非 advanced 模式：account 停用
         expect(states.account).toEqual({ checked: true, disabled: true })
         manager.destroy()
     })
 
-    it('多帳戶模式=true 時 date checkbox disabled、account 可用', async () => {
-        const { container, manager } = await setupManager(
+    it('多帳戶模式=true 時 account 可用', async () => {
+        const { manager } = await setupManager(
             {},
             { advancedMode: true }
         )
         manager.showFieldsModal()
-        const dateCb = container.querySelector('input[data-field-id="date"]')
-        const accountCb = container.querySelector(
+        const accountCb = document.querySelector(
             'input[data-field-id="account"]'
         )
-        expect(dateCb.disabled).toBe(true)
         expect(accountCb.disabled).toBe(false)
         manager.destroy()
     })
 
-    it('多帳戶模式=false 時 account checkbox disabled、date 可用', async () => {
-        const { container, manager } = await setupManager()
+    it('多帳戶模式=false 時 account checkbox disabled', async () => {
+        const { manager } = await setupManager()
         manager.showFieldsModal()
-        const dateCb = container.querySelector('input[data-field-id="date"]')
-        const accountCb = container.querySelector(
+        const accountCb = document.querySelector(
             'input[data-field-id="account"]'
         )
-        expect(dateCb.disabled).toBe(false)
         expect(accountCb.disabled).toBe(true)
         manager.destroy()
     })
 
     it('disabled 欄位勾選狀態保留已保存設定', async () => {
-        const { container, manager } = await setupManager({
+        const { manager } = await setupManager({
             recordDisplayFields_1: [
                 'description',
                 'debtStatus',
                 'account',
-                'date',
             ],
         })
         manager.showFieldsModal()
         // account 在非 advanced 模式 disabled，但其已保存的勾選狀態應保留
-        const accountCb = container.querySelector(
+        const accountCb = document.querySelector(
             'input[data-field-id="account"]'
         )
         expect(accountCb.disabled).toBe(true)
@@ -319,24 +314,22 @@ describe('RecordsListManager — 欄位管理器 modal', () => {
         expect(listText()).toContain('午餐')
 
         manager.showFieldsModal()
-        const descCb = container.querySelector(
+        const descCb = document.querySelector(
             'input[data-field-id="description"]'
         )
         descCb.checked = false
-        container.querySelector('#apply-fields-btn').click()
+        document.querySelector('#apply-fields-btn').click()
         // 等 apply 的 async handler（saveSetting await）完成
         await new Promise(resolve => setTimeout(resolve, 0))
 
         expect(dataService.saveSetting).toHaveBeenCalledWith({
             key: 'recordDisplayFields_1',
-            value: ['debtStatus', 'account', 'date'],
+            value: ['debtStatus', 'account'],
         })
         // 備註不再渲染（改顯示分類名稱）
         expect(listText()).not.toContain('午餐')
         // modal 已關閉
-        expect(
-            container.querySelector('#records-modals-container').innerHTML
-        ).toBe('')
+        expect(document.querySelector('#fields-modal')).toBeNull()
         manager.destroy()
     })
 
@@ -368,25 +361,25 @@ describe('RecordsListManager — 欄位管理器 modal', () => {
 
         // 第一次：取消勾選 description 並套用 → 隱藏
         manager.showFieldsModal()
-        container.querySelector('input[data-field-id="description"]').checked = false
-        container.querySelector('#apply-fields-btn').click()
+        document.querySelector('input[data-field-id="description"]').checked = false
+        document.querySelector('#apply-fields-btn').click()
         await new Promise(resolve => setTimeout(resolve, 0))
         expect(dataService.saveSetting).toHaveBeenLastCalledWith({
             key: 'recordDisplayFields_1',
-            value: ['debtStatus', 'account', 'date'],
+            value: ['debtStatus', 'account'],
         })
 
         // 第二次：重新開啟 modal，description checkbox 依保存狀態為未勾選，
         // 重新打勾並套用 → 必須能加回 description（舊 filter 實作無法做到）
         manager.showFieldsModal()
-        const descCb = container.querySelector('input[data-field-id="description"]')
+        const descCb = document.querySelector('input[data-field-id="description"]')
         expect(descCb.checked).toBe(false)
         descCb.checked = true
-        container.querySelector('#apply-fields-btn').click()
+        document.querySelector('#apply-fields-btn').click()
         await new Promise(resolve => setTimeout(resolve, 0))
         expect(dataService.saveSetting).toHaveBeenLastCalledWith({
             key: 'recordDisplayFields_1',
-            value: ['description', 'debtStatus', 'account', 'date'],
+            value: ['description', 'debtStatus', 'account'],
         })
         manager.destroy()
     })
@@ -426,7 +419,7 @@ describe('RecordsListManager — 欄位管理器 modal', () => {
             container.querySelector('#records-list-container .debt-link-btn')
         ).not.toBeNull()
 
-        manager.visibleFields = ['description', 'account', 'date']
+        manager.visibleFields = ['description', 'account']
         manager.applyFiltersAndRender()
         expect(
             container.querySelector('#records-list-container .debt-link-btn')
@@ -441,33 +434,33 @@ describe('RecordsListManager — 欄位管理器 modal', () => {
     })
 
     it('套用時保留 unavailable 欄位的原設定（disabled 欄位不被清空）', async () => {
-        // 非 advanced 模式、預設設定（4 欄全在）：account 為 disabled，
+        // 非 advanced 模式、預設設定（3 欄全在）：account 為 disabled，
         // 不做任何勾選改動直接套用 → 保存值仍含 account
-        const { container, dataService, manager } = await setupManager()
+        const { dataService, manager } = await setupManager()
         manager.showFieldsModal()
-        container.querySelector('#apply-fields-btn').click()
+        document.querySelector('#apply-fields-btn').click()
         await new Promise(resolve => setTimeout(resolve, 0))
 
         expect(dataService.saveSetting).toHaveBeenCalledWith({
             key: 'recordDisplayFields_1',
-            value: ['description', 'debtStatus', 'account', 'date'],
+            value: ['description', 'debtStatus', 'account'],
         })
         manager.destroy()
     })
 
     it('關閉按鈕與背景點擊皆可關閉 modal', async () => {
-        const { container, manager } = await setupManager()
+        const { manager } = await setupManager()
         manager.showFieldsModal()
-        expect(container.querySelector('#fields-modal')).not.toBeNull()
+        expect(document.querySelector('#fields-modal')).not.toBeNull()
 
-        container.querySelector('#close-fields-modal').click()
-        expect(container.querySelector('#fields-modal')).toBeNull()
+        document.querySelector('#close-fields-modal').click()
+        expect(document.querySelector('#fields-modal')).toBeNull()
 
         manager.showFieldsModal()
-        container.querySelector('#fields-modal').dispatchEvent(
+        document.querySelector('#fields-modal').dispatchEvent(
             new MouseEvent('click', { bubbles: true })
         )
-        expect(container.querySelector('#fields-modal')).toBeNull()
+        expect(document.querySelector('#fields-modal')).toBeNull()
         manager.destroy()
     })
 })
