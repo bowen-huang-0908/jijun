@@ -349,6 +349,16 @@ export class StatisticsManager {
         })
     }
 
+    /** 改看指定月份（YYYY-MM） */
+    setMonth(month) {
+        if (!/^\d{4}-(0[1-9]|1[0-2])$/.test(month)) return
+        const [y, m] = month.split('-').map(Number)
+        const now = new Date()
+        this.filters.period = 'month'
+        this.periodOffset =
+            (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth())
+    }
+
     _currentRange() {
         const { period, customStartDate, customEndDate } = this.filters
         return period === 'custom' && customStartDate

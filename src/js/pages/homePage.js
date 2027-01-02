@@ -1,17 +1,19 @@
 import {
     formatCurrency,
-    formatDate,
     formatDateToString,
     getMonthRange,
     escapeHTML,
     getSafeIconClass,
     getSafeBgColorStyle,
     getSafeHexColor,
+    roundMoney,
     showToast,
     customConfirm,
 } from '../utils.js'
 import Sortable from 'sortablejs'
 import { setupLargeTitle } from '../iosNavBar.js'
+import { openAppSheet } from '../appSheet.js'
+import { getCompareRange } from '../statsCharts.js'
 import {
     backupWithUI,
     getLastBackupAt,
@@ -20,6 +22,12 @@ import {
     daysSince,
     snoozeBackupReminder,
 } from '../backupService.js'
+
+/** 距離本月幾個月，過去為負數 */
+function monthsFromNow(month, now = new Date()) {
+    const [y, m] = month.split('-').map(Number)
+    return (y - now.getFullYear()) * 12 + (m - 1 - now.getMonth())
+}
 
 export class HomePage {
     constructor(app) {
@@ -56,34 +64,38 @@ export class HomePage {
                         </button>`
                                 : ''
                         }
-                        <a href="#settings" class="flex items-center justify-center size-9 rounded-full bg-wabi-surface text-wabi-primary" aria-label="設定">
-                            <i class="fa-solid fa-gear text-base"></i>
-                        </a>
+                        <div class="home-month-nav">
+                            <button type="button" id="home-prev-month" aria-label="上個月"><i class="fa-solid fa-chevron-left"></i></button>
+                            <button type="button" id="home-next-month" aria-label="下個月"><i class="fa-solid fa-chevron-right"></i></button>
+                        </div>
                     </div>
                 </div>
 
                 <!-- 備份提醒（超過 7 天未備份才顯示） -->
                 <div id="home-backup-reminder" class="hidden"></div>
 
-                <!-- Balance Card -->
-                <div class="ios-group p-5 mb-8">
-                    <p class="text-center text-wabi-text-secondary text-[15px]">本月結餘</p>
-                    <p id="home-balance" class="ios-tabular text-center text-wabi-text-primary text-4xl font-bold tracking-tight mt-1">$0</p>
-                    <div class="flex pt-4 mt-4 border-t-[0.5px] border-wabi-text-primary/15">
-                        <div class="flex-1 text-center">
-                            <p class="text-[13px] text-wabi-text-secondary">總收入</p>
-                            <p id="home-income" class="ios-tabular text-[17px] font-semibold text-wabi-income">$0</p>
-                        </div>
-                        <div class="w-px bg-wabi-text-primary/10"></div>
-                        <div class="flex-1 text-center">
-                            <p class="text-[13px] text-wabi-text-secondary">總支出</p>
-                            <p id="home-expense" class="ios-tabular text-[17px] font-semibold text-wabi-expense">$0</p>
-                        </div>
-                    </div>
-                </div>
+                <!-- 本月總覽：點一下看該月的收支分析 -->
+                <a id="home-summary" href="#stats" class="ios-group stats-summary home-summary">
+                    <span class="home-summary__head"><span id="home-summary-title" class="pace__title">本月支出</span><i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i></span>
+                    <span id="home-expense" class="pace__amount ios-tabular">$0</span>
+                    <span id="home-compare" class="pace__sub"></span>
+                    <span class="home-summary__cells">
+                        <span><span class="home-debt__label">收入</span><span id="home-income" class="home-summary__value ios-tabular text-wabi-income">$0</span></span>
+                        <span><span class="home-debt__label">結餘</span><span id="home-balance" class="home-summary__value ios-tabular">$0</span></span>
+                    </span>
+                </a>
 
                 <!-- Budget Widget -->
                 <div id="budget-widget-container"></div>
+
+                <!-- Recent Transactions -->
+                <div class="mb-6">
+                    <div class="flex justify-between items-end">
+                        <h3 class="home-section-title">今日紀錄</h3>
+                        <span id="home-today-total" class="ios-tabular text-[17px] text-wabi-text-secondary px-4 pb-1.5"></span>
+                    </div>
+                    <div id="recent-records-container" class="ios-group"></div>
+                </div>
 
                 <!-- Debt Summary Widget -->
                 <div id="debt-summary-container"></div>
@@ -91,18 +103,9 @@ export class HomePage {
                 <!-- Group Balance Widget -->
                 <div id="group-balance-container"></div>
 
-                <!-- Recent Transactions -->
-                <div class="mb-6">
-                    <div class="flex justify-between items-end">
-                        <h3 class="ios-section-header !text-[20px] !leading-[25px] !font-bold !text-wabi-text-primary">今日紀錄</h3>
-                        <span id="home-today-total" class="ios-tabular text-[17px] text-wabi-text-secondary px-4 pb-1.5"></span>
-                    </div>
-                    <div id="recent-records-container" class="ios-group"></div>
-                </div>
-
                 <!-- Plugin Widgets -->
                 <div class="flex items-end justify-between mt-6">
-                     <h3 class="ios-section-header">小工具</h3>
+                     <h3 class="home-section-title">小工具</h3>
                      <button id="manage-widgets-btn" class="text-[15px] text-wabi-primary px-4 pb-1.5">
                         調整順序
                      </button>
@@ -151,22 +154,18 @@ export class HomePage {
         const monthSelectorBtn = document.getElementById(
             'home-month-selector-btn'
         )
-        if (monthSelectorBtn) {
-            monthSelectorBtn.addEventListener('click', () => {
-                const currentMonthDisplay =
-                    document.getElementById('home-month-display').textContent
-                const [year, month] = currentMonthDisplay
-                    .split(' / ')
-                    .map(Number)
-                this.showMonthYearPickerModal(
-                    year,
-                    month - 1,
-                    newMonthString => {
-                        this.loadHomePageData(newMonthString)
-                    }
+        monthSelectorBtn?.addEventListener('click', () =>
+            this.showMonthPicker()
+        )
+        const step = (id, delta) =>
+            document.getElementById(id)?.addEventListener('click', () => {
+                const [y, m] = this._month().split('-').map(Number)
+                this._showMonth(
+                    formatDateToString(new Date(y, m - 1 + delta, 1)).slice(0, 7)
                 )
             })
-        }
+        step('home-prev-month', -1)
+        step('home-next-month', 1)
         const homeLedgerBtn = document.getElementById('home-ledger-btn')
         if (homeLedgerBtn) {
             homeLedgerBtn.addEventListener('click', () =>
@@ -175,16 +174,21 @@ export class HomePage {
         }
     }
 
-    async populateHomeMonthFilter() {
-        const allRecords = await this.app.dataService.getRecords()
-        const months = [...new Set(allRecords.map(r => r.date.slice(0, 7)))]
-            .sort()
-            .reverse()
+    /** 目前選的月份（YYYY-MM） */
+    _month() {
+        return document
+            .getElementById('home-month-display')
+            .textContent.replace(' / ', '-')
+    }
 
+    _showMonth(month) {
+        document.getElementById('home-month-display').textContent =
+            month.replace('-', ' / ')
+        return this.loadHomePageData(month)
+    }
+
+    async populateHomeMonthFilter() {
         const currentMonth = formatDateToString(new Date()).slice(0, 7)
-        if (!months.includes(currentMonth)) {
-            months.unshift(currentMonth)
-        }
 
         // Update the display for the new button
         const monthDisplay = document.getElementById('home-month-display')
@@ -195,19 +199,24 @@ export class HomePage {
 
     async loadHomePageData(selectedMonthString = null) {
         const token = ++this._loadToken
-        const selectedMonth =
-            selectedMonthString ||
-            document
-                .getElementById('home-month-display')
-                .textContent.replace(' / ', '-')
-
+        const selectedMonth = selectedMonthString || this._month()
         const year = parseInt(selectedMonth.split('-')[0], 10)
         const month = parseInt(selectedMonth.split('-')[1], 10) - 1
         const { startDate, endDate } = getMonthRange(year, month)
 
-        const [stats, allRecords] = await Promise.all([
+        const offset = monthsFromNow(selectedMonth)
+        const compareRange =
+            offset <= 0 ? getCompareRange('month', offset) : null
+        const [stats, allRecords, previous] = await Promise.all([
             this.app.dataService.getStatistics(startDate, endDate, null, true), // Exclude transfers from totals
             this.app.dataService.getRecords(),
+            compareRange &&
+                this.app.dataService.getStatistics(
+                    compareRange.startDate,
+                    compareRange.endDate,
+                    null,
+                    true
+                ),
         ])
         if (token !== this._loadToken) return
         this.renderBackupReminder(allRecords.length > 0)
@@ -230,25 +239,19 @@ export class HomePage {
             )
             .reduce((sum, r) => sum + (Number(r.amount) || 0), 0)
 
-        const balanceCardTitle = document.querySelector(
-            '.page.active .bg-wabi-surface p:first-child'
-        )
-        if (balanceCardTitle) {
-            balanceCardTitle.textContent = `${selectedMonth.replace('-', ' / ')} 結餘`
-        }
-
         const balanceEl = document.getElementById('home-balance')
         if (!balanceEl) return
 
-        balanceEl.textContent = formatCurrency(
-            stats.totalIncome - stats.totalExpense
-        )
+        const balance = roundMoney(stats.totalIncome - stats.totalExpense)
+        balanceEl.textContent = formatCurrency(balance)
+        balanceEl.classList.toggle('text-wabi-expense', balance < 0)
         document.getElementById('home-income').textContent = formatCurrency(
             stats.totalIncome
         )
         document.getElementById('home-expense').textContent = formatCurrency(
             stats.totalExpense
         )
+        this._renderSummaryNotes(selectedMonth, offset, stats, previous)
 
         const todayTotalEl = document.getElementById('home-today-total')
         if (todayTotalEl) todayTotalEl.textContent = formatCurrency(todayExpense)
@@ -300,19 +303,21 @@ export class HomePage {
                           : 'text-wabi-expense'
                     const amountPrefix = isTransfer ? '' : isIncome ? '+' : '-'
 
+                    // 轉帳與餘額調整不能在編輯頁打開
+                    const isLink =
+                        !isTransfer && record.category !== 'balance_adjustment'
+                    const tag = isLink ? 'a' : 'div'
+
                     return `
-                    <div class="ios-row">
+                    <${tag} class="ios-row"${isLink ? ` href="#add?id=${encodeURIComponent(record.id)}"` : ''}>
                         <div class="ios-row-icon ios-row-icon--lg ${colorClass}" ${colorStyle} role="img" aria-label="${escapeHTML(name)}" title="${escapeHTML(name)}">
                             <i class="${icon}"></i>
                         </div>
                         <div class="flex-1 min-w-0">
                             <p class="text-[17px] leading-[22px] text-wabi-text-primary line-clamp-2 break-all">${escapeHTML(record.description?.trim() || name)}</p>
                         </div>
-                        <div class="text-right shrink-0">
-                            <p class="ios-tabular text-[17px] leading-[22px] ${amountColor}">${amountPrefix}${formatCurrency(record.amount)}</p>
-                            <p class="text-[13px] leading-[18px] text-wabi-text-secondary">${formatDate(record.date, 'short')}</p>
-                        </div>
-                    </div>
+                        <p class="shrink-0 ios-tabular text-[17px] leading-[22px] ${amountColor}">${amountPrefix}${formatCurrency(record.amount)}</p>
+                    </${tag}>
                 `
                 })
                 .join('')
@@ -329,6 +334,27 @@ export class HomePage {
                 console.warn('Failed to load group balance:', e)
             ),
         ])
+    }
+
+    /** 標題、與上個月的比較、連到該月的收支分析，以及「下個月」能不能按 */
+    _renderSummaryNotes(month, offset, stats, previous) {
+        const title = document.getElementById('home-summary-title')
+        if (!title) return
+        const [y, m] = month.split('-').map(Number)
+        title.textContent = offset === 0 ? '本月支出' : `${y} 年 ${m} 月支出`
+        document.getElementById('home-summary').href = `#stats?month=${month}`
+        document.getElementById('home-next-month').disabled = offset >= 0
+
+        let text = ''
+        if (previous?.totalExpense > 0) {
+            const diff = roundMoney(stats.totalExpense - previous.totalExpense)
+            const name = offset === 0 ? '上個月同期' : '前一個月'
+            text =
+                diff === 0
+                    ? `和${name}一樣`
+                    : `比${name}${diff > 0 ? '多' : '少'} ${formatCurrency(Math.abs(diff))}`
+        }
+        document.getElementById('home-compare').textContent = text
     }
 
     async loadGroupBalance() {
@@ -359,55 +385,38 @@ export class HomePage {
             }
 
             const grandTotal = unsettled.reduce((s, g) => s + g.netAmount, 0)
-            const sign = grandTotal >= 0 ? '+' : '-'
-            const absTotal = Math.abs(grandTotal)
-
-            let html = `
-                <a href="#debts" class="bg-wabi-surface rounded-3xl shadow-sm border border-wabi-border p-4 mb-6 flex items-center justify-between hover:border-emerald-500/30 transition-colors block">
-                    <div class="flex items-center gap-3">
-                        <div class="flex items-center justify-center rounded-lg bg-emerald-100 text-emerald-600 shrink-0 size-10">
-                            <i class="fa-solid fa-layer-group text-lg"></i>
-                        </div>
-                        <div>
-                            <p class="text-sm font-medium text-wabi-text-secondary">未結清群組</p>
-                            <p class="text-xs text-wabi-text-secondary">${unsettled.length} 筆 · 點擊管理</p>
-                        </div>
+            const money = (amount, extra = '') =>
+                `<span class="ios-tabular shrink-0 ${extra} ${amount >= 0 ? 'text-wabi-income' : 'text-wabi-expense'}">${amount >= 0 ? '+' : '-'}${formatCurrency(Math.abs(amount))}</span>`
+            // 最多顯示 5 個，其餘到群組頁看
+            const html = `
+                <div class="mb-6 home-groups">
+                    <div class="flex justify-between items-end">
+                        <h3 class="home-section-title">未結清群組</h3>
+                        <span class="px-4 pb-1.5 text-[17px]">${money(grandTotal)}</span>
                     </div>
-                    <div class="flex items-center gap-4 text-right">
-                        <div>
-                            <p class="text-xs text-wabi-text-secondary">群組淨額總計</p>
-                            <p class="text-sm font-bold ${grandTotal >= 0 ? 'text-wabi-income' : 'text-wabi-expense'}">${sign}${formatCurrency(absTotal)}</p>
-                        </div>
-                    </div>
-                </a>
-            `
-
-            // 顯示最多前 5 筆未結清群組列表
-            const displayGroups = unsettled.slice(0, 5)
-            if (displayGroups.length > 0) {
-                html += `
-                    <div class="bg-wabi-surface rounded-3xl shadow-sm border border-wabi-border p-4 mb-6">
-                        <div class="space-y-2">
-                            ${displayGroups.map(g => {
-                                const netSign = g.netAmount >= 0 ? '+' : '-'
-                                const netClass = g.netAmount >= 0 ? 'text-wabi-income' : 'text-wabi-expense'
-                                const dateInfo = g.dateFrom && g.dateTo ? `${g.dateFrom} ~ ${g.dateTo}` : (g.dateFrom || '尚無紀錄')
+                    <div class="ios-group">
+                        ${unsettled
+                            .slice(0, 5)
+                            .map(g => {
+                                const dates =
+                                    g.dateFrom && g.dateTo
+                                        ? `${g.dateFrom} ~ ${g.dateTo}`
+                                        : g.dateFrom || '尚無紀錄'
                                 return `
-                                    <a href="#group?id=${encodeURIComponent(g.id)}" class="flex items-center justify-between py-2 border-b border-wabi-border last:border-0 hover:bg-wabi-bg rounded px-2 transition-colors">
-                                        <div class="flex-1 min-w-0">
-                                            <p class="text-sm font-medium text-wabi-text-primary truncate">${escapeHTML(g.name)}</p>
-                                            <p class="text-xs text-wabi-text-secondary">${g.recordCount}筆 · ${dateInfo}</p>
-                                        </div>
-                                        <div class="text-right shrink-0 ml-3">
-                                            <p class="text-sm font-bold ${netClass}">${netSign}${formatCurrency(Math.abs(g.netAmount))}</p>
-                                        </div>
-                                    </a>
-                                `
-                            }).join('')}
-                        </div>
+                        <a href="#group?id=${encodeURIComponent(g.id)}" class="ios-row">
+                            <span class="stats-row__name">
+                                <span class="block truncate">${escapeHTML(g.name)}</span>
+                                <span class="block stats-row__sub">${g.recordCount}筆 · ${dates}</span>
+                            </span>
+                            ${money(g.netAmount)}
+                            <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
+                        </a>`
+                            })
+                            .join('')}
+                        ${unsettled.length > 5 ? `<a href="#groups" class="ios-row text-wabi-primary">查看全部 ${unsettled.length} 個群組</a>` : ''}
                     </div>
-                `
-            }
+                </div>
+            `
 
             container.innerHTML = html
         } catch (e) {
@@ -540,91 +549,46 @@ export class HomePage {
         }
     }
 
-    showMonthYearPickerModal(initialYear, initialMonthIndex, onApply) {
-        const modal = document.createElement('div')
-        modal.id = 'month-year-picker-modal'
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-50 flex items-center justify-center p-4'
-
-        let selectedYear = initialYear
-        let selectedMonth = initialMonthIndex + 1 // 1-indexed month
-
-        const renderModalContent = () => {
-            modal.innerHTML = `
-                <div class="bg-wabi-bg rounded-[32px] max-w-xs w-full p-6">
-                    <h3 class="text-lg font-semibold mb-4 text-wabi-primary text-center">選擇月份</h3>
-                    <!-- Year Navigation -->
-                    <div class="flex items-center justify-between mb-6">
-                        <button id="prev-year" class="p-2 rounded-full hover:bg-wabi-bg/50 text-wabi-primary">
-                            <i class="fa-solid fa-chevron-left"></i>
-                        </button>
-                        <span id="current-year" class="text-xl font-bold text-wabi-primary">${selectedYear}年</span>
-                        <button id="next-year" class="p-2 rounded-full hover:bg-wabi-bg/50 text-wabi-primary">
-                            <i class="fa-solid fa-chevron-right"></i>
-                        </button>
-                    </div>
-                    <!-- Month Grid -->
-                    <div id="month-grid" class="grid grid-cols-3 gap-3 mb-6">
-                        ${Array.from({ length: 12 }, (_, i) => {
-                            const monthNum = i + 1
-                            const isActive =
-                                monthNum === selectedMonth
-                                    ? 'bg-wabi-accent text-wabi-primary'
-                                    : 'bg-wabi-surface text-wabi-text-primary'
-                            return `<button data-month="${monthNum}" class="month-btn p-3 rounded-full font-medium ${isActive}">${monthNum}月</button>`
-                        }).join('')}
-                    </div>
-                    <div class="flex justify-end">
-                        <button id="cancel-month-year" class="px-6 bg-wabi-border hover:bg-wabi-border text-wabi-text-primary py-3 rounded-full transition-colors">取消</button>
-                    </div>
+    showMonthPicker() {
+        const current = this._month()
+        const thisMonth = formatDateToString(new Date()).slice(0, 7)
+        let year = Number(current.slice(0, 4))
+        const { modal, close } = openAppSheet({
+            id: 'month-picker-modal',
+            title: '選擇月份',
+            cancelId: 'close-month-picker',
+            body: '<div id="month-picker-body"></div>',
+        })
+        const body = modal.querySelector('#month-picker-body')
+        const draw = () => {
+            body.innerHTML = `
+                <div class="stats-nav">
+                    <button type="button" data-year="-1" aria-label="前一年"><i class="fa-solid fa-chevron-left"></i></button>
+                    <strong class="ios-tabular">${year} 年</strong>
+                    <button type="button" data-year="1" aria-label="後一年"><i class="fa-solid fa-chevron-right"></i></button>
                 </div>
-            `
-
-            // Attach event listeners after rendering content
-            modal.querySelector('#prev-year').addEventListener('click', () => {
-                selectedYear--
-                renderModalContent()
-            })
-            modal.querySelector('#next-year').addEventListener('click', () => {
-                selectedYear++
-                renderModalContent()
-            })
-            modal.querySelectorAll('.month-btn').forEach(button => {
-                button.addEventListener('click', e => {
-                    selectedMonth = parseInt(e.target.dataset.month)
-                    const newMonthString = `${selectedYear}-${String(selectedMonth).padStart(2, '0')}`
-
-                    // Update the display and call the callback
-                    document.getElementById('home-month-display').textContent =
-                        newMonthString.replace('-', ' / ')
-                    if (onApply) {
-                        onApply(newMonthString)
-                    }
-                    modal.remove()
-                })
-            })
-            modal
-                .querySelector('#cancel-month-year')
-                .addEventListener('click', () => {
-                    modal.remove()
-                })
+                <div class="date-range-chips">
+                    ${Array.from({ length: 12 }, (_, i) => {
+                        const month = `${year}-${String(i + 1).padStart(2, '0')}`
+                        return `<button type="button" data-month="${month}" class="debt-chip${month === current ? ' is-selected' : ''}" aria-pressed="${month === current}">${i + 1}月</button>`
+                    }).join('')}
+                </div>
+                ${current === thisMonth ? '' : `<button type="button" data-month="${thisMonth}" class="month-picker__today">回到本月</button>`}`
         }
-
-        renderModalContent() // Initial render
-        document.body.appendChild(modal)
-
-        modal.addEventListener('click', e => {
-            if (e.target === modal) {
-                modal.remove()
+        draw()
+        body.addEventListener('click', e => {
+            const button = e.target.closest('button')
+            if (button?.dataset.year) {
+                year += Number(button.dataset.year)
+                draw()
+            } else if (button?.dataset.month) {
+                close()
+                this._showMonth(button.dataset.month)
             }
         })
     }
 
     showWidgetOrderModal() {
-        const modal = document.createElement('div')
-        modal.className =
-            'fixed inset-0 bg-black bg-opacity-50 z-[60] flex items-center justify-center p-4 animation-fade-in'
-
         const renderList = () => {
             const order = this.app.pluginManager.widgetOrder
             const activeWidgets = order.filter(id =>
@@ -633,7 +597,7 @@ export class HomePage {
             const hiddenWidgets = this.app.pluginManager.hiddenWidgets
 
             if (activeWidgets.length === 0)
-                return '<p class="text-center text-wabi-text-secondary py-4">無可用的小工具</p>'
+                return '<p class="app-sheet__empty">沒有可用的小工具</p>'
 
             return activeWidgets
                 .map((id, _index) => {
@@ -650,14 +614,10 @@ export class HomePage {
                     const safeName = escapeHTML(String(name))
 
                     return `
-                   <div class="sortable-item flex items-center justify-between p-3 bg-wabi-bg rounded-2xl border border-wabi-border mb-2 transition-all ${opacityClass}" data-id="${safeId}">
-                       <div class="flex items-center gap-2">
-                           <div class="drag-handle cursor-grab text-wabi-text-secondary px-1 touch-none shrink-0">
-                                <i class="fa-solid fa-grip-vertical"></i>
-                           </div>
-                           <span class="font-medium text-wabi-text-primary">${safeName}</span>
-                       </div>
-                       <button class="toggle-hide-btn p-2 hover:bg-wabi-surface rounded-md transition-colors ${eyeColor}" data-id="${safeId}">
+                   <div class="sortable-item ios-row ${opacityClass}" data-id="${safeId}">
+                       <span class="drag-handle cursor-grab text-wabi-text-secondary px-1 touch-none shrink-0"><i class="fa-solid fa-grip-vertical" aria-hidden="true"></i></span>
+                       <span class="stats-row__name truncate">${safeName}</span>
+                       <button type="button" class="toggle-hide-btn size-11 shrink-0 ${eyeColor}" data-id="${safeId}" aria-label="顯示或隱藏">
                            <i class="fa-solid ${eyeIcon}"></i>
                        </button>
                    </div>
@@ -666,23 +626,19 @@ export class HomePage {
                 .join('')
         }
 
-        modal.innerHTML = `
-            <div class="bg-wabi-surface rounded-[32px] max-w-sm w-full p-6 shadow-xl transform transition-all scale-100 flex flex-col max-h-[80vh]">
-                <div class="flex items-center justify-between mb-4">
-                    <h3 class="text-xl font-bold text-wabi-text-primary">調整顯示與順序</h3>
-                    <button id="close-widget-modal" class="text-wabi-text-secondary hover:text-wabi-text-primary">
-                        <i class="fa-solid fa-times text-xl"></i>
-                    </button>
-                </div>
-                <div id="widget-order-list" class="overflow-y-auto flex-1 mb-4 space-y-2">
-                    ${renderList()}
-                </div>
-                <div class="mt-auto pt-2 border-t border-wabi-border">
-                     <p class="text-xs text-center text-wabi-text-secondary">拖曳調整順序，點擊眼睛圖示切換顯示</p>
-                </div>
-            </div>
-        `
-        document.body.appendChild(modal)
+        const { modal } = openAppSheet({
+            id: 'widget-order-modal',
+            title: '調整小工具',
+            cancelId: 'close-widget-modal',
+            zClass: 'z-[60]',
+            body: `<div id="widget-order-list" class="ios-group">${renderList()}</div>
+                <p class="app-sheet__footnote">拖曳調整順序，點眼睛切換顯示。</p>`,
+            // 關閉後立刻反映在首頁
+            onClose: () =>
+                this.app.pluginManager.renderHomeWidgets(
+                    document.getElementById('plugin-home-widgets')
+                ),
+        })
 
         const listEl = modal.querySelector('#widget-order-list')
 
@@ -734,17 +690,5 @@ export class HomePage {
             })
         }
         bindEvents()
-
-        const close = () => {
-            modal.remove()
-            // Re-render home widgets to reflect changes immediately
-            this.app.pluginManager.renderHomeWidgets(
-                document.getElementById('plugin-home-widgets')
-            )
-        }
-
-        modal
-            .querySelector('#close-widget-modal')
-            .addEventListener('click', close)
     }
 }

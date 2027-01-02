@@ -10,7 +10,7 @@ export class StatsPage {
         this.calendarInstance = null
     }
 
-    /** params.groupId：從群組報表返回時，還原原本的群組篩選 */
+    /** params.groupId：從群組報表返回時還原群組篩選；params.month：從首頁點某個月進來 */
     async render(params = null) {
         this.destroy()
 
@@ -55,6 +55,8 @@ export class StatsPage {
             view => this._syncView(view)
         )
         this.statisticsManager = statisticsManager
+        const month = params?.get('month')
+        if (month) statisticsManager.setMonth(month)
         const groupId = params?.get('groupId')
         if (groupId)
             await switchGroup(

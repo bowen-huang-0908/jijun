@@ -462,23 +462,27 @@ export class BudgetManager {
                 ? '<div class="text-xs text-wabi-text-secondary mt-1">尚未來臨的月份，實際支出將隨時間累積</div>'
                 : ''
 
+            // 還沒設預算時只佔一列
+            if (!(status.budget > 0))
+                return `
+        <button type="button" id="set-budget-btn" class="ios-group ios-row ios-settings-link home-budget-empty">
+          <span class="ios-row-icon bg-blue-500"><i class="fa-solid fa-wallet" aria-hidden="true"></i></span>
+          <span class="stats-row__name">設定每月預算</span>
+          <i class="fa-solid fa-chevron-right ios-chevron" aria-hidden="true"></i>
+        </button>`
+
             const widgetHtml = `
-        <div class="bg-wabi-surface p-4 rounded-lg shadow-sm border border-wabi-border mb-6">
+        <div class="ios-group p-4 mb-6">
           <div class="flex items-center justify-between mb-3">
-            <h3 class="text-lg font-semibold text-wabi-primary">預算</h3>
-            <button id="edit-budget-btn" class="text-wabi-accent hover:underline text-sm">
-              ${status.budget > 0 ? '編輯' : '設定'}
-            </button>
+            <h3 class="home-budget__title">預算</h3>
+            <button type="button" id="edit-budget-btn" class="text-wabi-primary text-[15px]">編輯</button>
           </div>
           
-          ${
-              status.budget > 0
-                  ? `
             <div class="budget-wave-container${isOverBudget ? ' is-over' : ''}">
               <div class="budget-wave" style="top: ${waterLevel}%;"></div>
               <div class="budget-info">
                   <div class="text-wabi-text-secondary text-sm">${isOverBudget ? '超出預算' : '剩餘預算'}</div>
-                  <div class="font-bold text-3xl ${isOverBudget ? 'text-wabi-expense' : 'text-wabi-primary'}">
+                  <div class="ios-tabular font-bold text-3xl ${isOverBudget ? 'text-wabi-expense' : 'text-wabi-text-primary'}">
                     ${formatCurrency(isOverBudget ? status.spent - status.budget : status.remaining)}
                   </div>
                   <div class="text-xs text-wabi mt-1">${formatCurrency(status.spent)} / ${formatCurrency(status.budget)}</div>
@@ -518,17 +522,6 @@ export class BudgetManager {
             `
                     : ''
             }
-          `
-                  : `
-            <div class="text-center py-8">
-              <div class="text-4xl mb-3 text-wabi-accent"><i class="fa-solid fa-wallet" aria-hidden="true"></i></div>
-              <p class="text-wabi-text-secondary mb-4">設定每月預算來追蹤支出</p>
-              <button id="set-budget-btn" class="bg-wabi-accent hover:bg-wabi-accent/90 text-wabi-primary font-bold px-6 py-2 rounded-full transition-colors">
-                設定預算
-              </button>
-            </div>
-          `
-          }
         </div>
       `
             return widgetHtml

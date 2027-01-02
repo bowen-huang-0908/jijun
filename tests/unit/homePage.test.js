@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest'
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest'
 import { HomePage } from '../../src/js/pages/homePage.js'
 
 describe('HomePage - loadGroupBalance Widget', () => {
@@ -49,7 +49,7 @@ describe('HomePage - loadGroupBalance Widget', () => {
         expect(groupBalanceContainer.innerHTML).toBe('')
     })
 
-    it('只有 1 個未結清群組時，正常顯示總覽橫幅與該群組明細卡片', async () => {
+    it('只有 1 個未結清群組時，顯示淨額總計與該群組，點了進群組報表', async () => {
         app.dataService.getSetting.mockResolvedValue({ value: true })
         app.dataService.getGroups.mockResolvedValue([
             {
@@ -69,7 +69,7 @@ describe('HomePage - loadGroupBalance Widget', () => {
         expect(groupBalanceContainer.textContent).toContain('3筆')
         expect(groupBalanceContainer.textContent).toContain('2026-08-10 ~ 2026-08-12')
         expect(groupBalanceContainer.textContent).toContain('$2,500')
-        expect(groupBalanceContainer.textContent).toContain('1 筆 · 點擊管理')
+        expect(groupBalanceContainer.querySelector('a').getAttribute('href')).toBe('#group?id=g-one')
     })
 
     it('超過 5 個未結清群組時，最多切片展示前 5 筆', async () => {
@@ -86,7 +86,7 @@ describe('HomePage - loadGroupBalance Widget', () => {
         app.dataService.getGroups.mockResolvedValue(mockGroups)
 
         await homePage.loadGroupBalance()
-        expect(groupBalanceContainer.textContent).toContain('8 筆 · 點擊管理')
+        expect(groupBalanceContainer.textContent).toContain('查看全部 8 個群組')
         // 前 5 筆有出現
         expect(groupBalanceContainer.textContent).toContain('測試群組 1')
         expect(groupBalanceContainer.textContent).toContain('測試群組 5')
@@ -189,5 +189,79 @@ describe('HomePage - loadBudgetWidget 與首頁月份切換連動', () => {
         await homePage.loadHomePageData('2026-05')
 
         expect(spy).toHaveBeenCalledWith('2026-05')
+    })
+})
+
+describe('HomePage - 本月總覽與切換月份', () => {
+    let app
+    const el = id => document.getElementById(id)
+    const flush = () => new Promise(r => setTimeout(r, 0))
+
+    beforeEach(async () => {
+        vi.useFakeTimers({ now: new Date(2027, 0, 2), toFake: ['Date'] })
+        document.body.innerHTML = '<div id="host"></div>'
+        const totals = {
+            '2027-01-01/2027-01-31': [5000, 1500],
+            '2026-12-01/2026-12-02': [0, 1000],
+            '2026-12-01/2026-12-31': [2000, 9000],
+        }
+        app = {
+            appContainer: el('host'),
+            dataService: {
+                getSetting: vi.fn(async () => ({ value: false })),
+                getGroups: vi.fn(async () => []),
+                getStatistics: vi.fn(async (start, end) => {
+                    const [totalIncome, totalExpense] = totals[`${start}/${end}`] || [0, 0]
+                    return { totalIncome, totalExpense, expenseByCategory: {} }
+                }),
+                getRecords: vi.fn(async () => [
+                    { id: 7, type: 'expense', amount: 160, category: 'food', date: '2027-01-02' },
+                    { id: 8, type: 'expense', amount: 90, category: 'transfer', date: '2027-01-02' },
+                ]),
+            },
+            ledgerManager: { getActiveLedger: () => ({ id: 1 }), getAllLedgers: () => [{ id: 1 }] },
+            categoryManager: { getCategoryById: () => ({ name: '飲食', icon: 'fas fa-utensils', color: 'bg-red-500' }) },
+            pluginManager: { renderHomeWidgets: vi.fn() },
+            budgetManager: {
+                // 預算卡有自己的標題，切月份時不可以被改掉
+                renderBudgetWidget: vi.fn(async () => '<div class="bg-wabi-surface"><p>預算標題</p></div>'),
+            },
+        }
+        await new HomePage(app).render()
+    })
+
+    afterEach(() => vi.useRealTimers())
+
+    it('支出是主要數字，並和上個月同期比較', () => {
+        expect(el('home-summary-title').textContent).toBe('本月支出')
+        expect(el('home-expense').textContent).toBe('$1,500')
+        expect(el('home-balance').textContent).toBe('$3,500')
+        expect(el('home-compare').textContent).toBe('比上個月同期多 $500')
+        expect(el('home-next-month').disabled).toBe(true)
+    })
+
+    it('按上個月會跨年，連到該月的收支分析，且不動到預算卡標題', async () => {
+        el('home-prev-month').click()
+        await flush()
+        expect(el('home-month-display').textContent).toBe('2026 / 12')
+        expect(el('home-summary-title').textContent).toBe('2026 年 12 月支出')
+        expect(el('home-balance').classList.contains('text-wabi-expense')).toBe(true)
+        expect(el('home-summary').getAttribute('href')).toBe('#stats?month=2026-12')
+        expect(el('home-next-month').disabled).toBe(false)
+        expect(el('budget-widget-container').textContent).toBe('預算標題')
+    })
+
+    it('月份選單可換年，選了月份就套用', async () => {
+        el('home-month-selector-btn').click()
+        document.querySelector('[data-year="-1"]').click()
+        document.querySelector('[data-month="2026-12"]').click()
+        await flush()
+        expect(el('home-expense').textContent).toBe('$9,000')
+    })
+
+    it('今日紀錄點了可以編輯，轉帳不行', () => {
+        const rows = [...el('recent-records-container').children]
+        expect(rows[0].getAttribute('href')).toBe('#add?id=7')
+        expect(rows[1].tagName).toBe('DIV')
     })
 })

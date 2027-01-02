@@ -281,6 +281,15 @@ describe('StatisticsManager 期間切換', () => {
         expect(container.querySelectorAll('#stats-heatmap [data-date]')).toHaveLength(365)
     })
 
+    it('可直接指定月份，格式不對就忽略', async () => {
+        const { sm, text } = await at(new Date(2027, 0, 2))
+        sm.setMonth('2026-13')
+        expect(sm.periodOffset).toBe(0)
+        sm.setMonth('2026-11')
+        await sm.loadStatisticsData()
+        expect(text('#stats-period-label')).toBe('2026 年 11 月')
+    })
+
     it('快速連按時只畫最後一次選的期間', async () => {
         const { sm, container, dataService, text } = await at(new Date(2027, 0, 2))
         const waiting = []

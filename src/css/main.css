@@ -2648,6 +2648,93 @@ body.is-typing-item #bottom-nav {
     white-space: nowrap;
 }
 
+/* ---------- 首頁 ---------- */
+.home-section-title {
+    padding: 0 16px 6px;
+    font-size: 20px;
+    line-height: 25px;
+    font-weight: 700;
+    color: rgb(var(--theme-text-primary));
+}
+.home-month-nav {
+    display: flex;
+}
+.home-month-nav button {
+    width: 44px;
+    height: 44px;
+    font-size: 17px;
+    color: rgb(var(--theme-accent));
+}
+.home-month-nav button:disabled {
+    opacity: 0.3;
+}
+.home-summary.stats-summary {
+    display: block;
+    margin-bottom: 24px;
+    padding-bottom: 16px;
+}
+.home-summary > span {
+    display: block;
+}
+.home-summary:active {
+    opacity: 0.7;
+}
+.home-summary > .home-summary__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+}
+.home-summary > .home-summary__cells {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 12px;
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 0.5px solid rgb(var(--theme-text-primary) / 0.15);
+}
+.home-summary__cells span {
+    display: block;
+}
+.home-summary__value {
+    font-size: 17px;
+    line-height: 22px;
+    font-weight: 600;
+}
+.home-budget-empty {
+    width: 100%;
+    min-height: 56px;
+    margin-bottom: 24px;
+    font-size: 17px;
+    text-align: left;
+    color: rgb(var(--theme-text-primary));
+}
+.home-budget__title {
+    font-size: 17px;
+    line-height: 22px;
+    font-weight: 600;
+    color: rgb(var(--theme-text-primary));
+}
+.home-groups {
+    --ios-separator-inset: 16px;
+}
+.home-groups .ios-row {
+    font-size: 17px;
+    line-height: 22px;
+}
+.stats-nav strong {
+    font-size: 17px;
+    font-weight: 600;
+    color: rgb(var(--theme-text-primary));
+}
+.month-picker__today {
+    display: block;
+    min-height: 44px;
+    margin: 12px auto 0;
+    padding: 0 20px;
+    font-size: 17px;
+    color: rgb(var(--theme-accent));
+}
+
 /* ---------- 首頁：欠款卡片 ---------- */
 .home-debt {
     display: flex;
