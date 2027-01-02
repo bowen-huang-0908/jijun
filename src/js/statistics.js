@@ -144,7 +144,7 @@ export class StatisticsManager {
             ${filtersHTML}
 
             <!-- Time Range Selector -->
-            <div class="flex h-10 w-full items-center justify-center rounded-full bg-gray-200/50 p-1 mb-6">
+            <div class="flex h-10 w-full items-center justify-center rounded-full segment-track bg-gray-200/50 p-1 mb-6">
                 <button data-period="week" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">週</button>
                 <button data-period="month" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">月</button>
                 <button data-period="year" class="period-btn flex-1 h-full rounded-full px-2 text-sm font-medium text-wabi-text-secondary">年</button>

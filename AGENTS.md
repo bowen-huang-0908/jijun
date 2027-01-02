@@ -26,7 +26,7 @@ src/js/
 ├── spendingPace.js      # 花費步調圖 (本月累計 vs 上月 vs 預算)
 ├── debtManager.js       # 欠款與群組管理 (欠款/借貸、聯絡人篩選與關聯群組過濾、群組分帳 AA 帳)
 ├── changelog.js         # 更新日誌
-├── datePickerModal.js   # 日期選擇器彈窗
+├── datePickerModal.js   # 自訂日期範圍面板
 ├── pluginManager.js     # 擴充功能系統
 ├── pluginStorage.js     # 插件沙箱化儲存
 ├── syncService.js       # 雲端備份&同步 (Google Drive + Docker 自架伺服器雙通道、Per-Device 獨立日誌共用帳本同步與 Manifest 架構)

@@ -42,7 +42,7 @@ export class RecordsPage {
                 </div>
 
                 <!-- Period Filter (Date Filter) - New Row -->
-                <div id="records-period-filter" class="flex h-10 w-full items-center justify-center rounded-full bg-gray-200/50 p-1 mb-4">
+                <div id="records-period-filter" class="flex h-10 w-full items-center justify-center rounded-full segment-track bg-gray-200/50 p-1 mb-4">
                     <button data-period="week" class="period-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium text-wabi-text-secondary">週</button>
                     <button data-period="month" class="period-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">月</button>
                     <button data-period="year" class="period-btn flex-1 h-full rounded-full px-3 py-1 text-sm font-medium text-wabi-text-secondary">年</button>
@@ -51,7 +51,7 @@ export class RecordsPage {
 
                 <!-- Type & Category Filters：第一列收支分段控制，第二列篩選膠囊 -->
                 <div class="py-2 space-y-2.5">
-                    <div id="records-type-filter" class="flex w-full items-center rounded-full bg-gray-200/50 p-1">
+                    <div id="records-type-filter" class="flex w-full items-center rounded-full segment-track bg-gray-200/50 p-1">
                         <button data-type="all" class="type-btn flex-1 rounded-full py-1.5 text-[15px] font-medium whitespace-nowrap bg-wabi-surface text-wabi-primary shadow-sm">全部</button>
                         <button data-type="expense" class="type-btn flex-1 rounded-full py-1.5 text-[15px] font-medium whitespace-nowrap text-wabi-text-secondary">支出</button>
                         <button data-type="income" class="type-btn flex-1 rounded-full py-1.5 text-[15px] font-medium whitespace-nowrap text-wabi-text-secondary">收入</button>

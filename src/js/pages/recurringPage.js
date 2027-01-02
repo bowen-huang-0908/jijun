@@ -227,7 +227,7 @@ export class RecurringPage {
 
                 <div>
                     <label class="text-sm">類型</label>
-                    <div class="flex h-10 w-full items-center justify-center rounded-lg bg-gray-200/50 p-1 mt-1">
+                    <div class="flex h-10 w-full items-center justify-center rounded-lg segment-track bg-gray-200/50 p-1 mt-1">
                         <button data-type="expense" class="recurring-type-btn flex-1 h-full rounded-md text-sm font-medium">支出</button>
                         <button data-type="income" class="recurring-type-btn flex-1 h-full rounded-md text-sm font-medium">收入</button>
                     </div>

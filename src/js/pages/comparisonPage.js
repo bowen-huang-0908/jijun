@@ -96,7 +96,7 @@ export class ComparisonPage {
             </div>
 
             <!-- Period type selector -->
-            <div class="flex h-10 w-full items-center justify-center rounded-lg bg-gray-200/50 p-1 mb-4">
+            <div class="flex h-10 w-full items-center justify-center rounded-lg segment-track bg-gray-200/50 p-1 mb-4">
                 <button id="comp-period-month" class="period-type-btn flex-1 h-full rounded-md px-2 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">按月</button>
                 <button id="comp-period-year" class="period-type-btn flex-1 h-full rounded-md px-2 text-sm font-medium text-wabi-text-secondary">按年</button>
             </div>
@@ -114,7 +114,7 @@ export class ComparisonPage {
             </button>
 
             <!-- Type filter toggle -->
-            <div class="flex h-10 w-full items-center justify-center rounded-lg bg-gray-200/50 p-1 mb-4">
+            <div class="flex h-10 w-full items-center justify-center rounded-lg segment-track bg-gray-200/50 p-1 mb-4">
                 <button id="comp-filter-all" class="type-filter-btn flex-1 h-full rounded-md px-2 text-sm font-medium bg-wabi-surface text-wabi-primary shadow-sm">全部</button>
                 <button id="comp-filter-income" class="type-filter-btn flex-1 h-full rounded-md px-2 text-sm font-medium text-wabi-text-secondary">僅收入</button>
                 <button id="comp-filter-expense" class="type-filter-btn flex-1 h-full rounded-md px-2 text-sm font-medium text-wabi-text-secondary">僅支出</button>

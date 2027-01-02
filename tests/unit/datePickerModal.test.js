@@ -42,8 +42,9 @@ describe('createDateRangeModal', () => {
                 onApply: applyCallback,
             })
 
-            expect(modal.getAttribute('role')).toBe('dialog')
-            expect(modal.getAttribute('aria-modal')).toBe('true')
+            const panel = modal.querySelector('.app-sheet__panel')
+            expect(panel.getAttribute('role')).toBe('dialog')
+            expect(panel.getAttribute('aria-modal')).toBe('true')
         })
 
         it('包含開始和結束日期 input', () => {
@@ -353,6 +354,33 @@ describe('createDateRangeModal', () => {
         })
     })
 
+    it('開始晚於結束時自動對調', () => {
+        const modal = createDateRangeModal({
+            initialStartDate: '2026-12-31',
+            initialEndDate: '2026-12-01',
+            onApply: applyCallback,
+        })
+        modal.querySelector('#apply-custom-date').click()
+        expect(applyCallback).toHaveBeenCalledWith('2026-12-01', '2026-12-31')
+    })
+
+    it('只標示剛點的範圍；清空日期後 ✓ 停用', () => {
+        const modal = createDateRangeModal({ onApply: applyCallback })
+        const selected = () =>
+            [...modal.querySelectorAll('.is-selected')].map(
+                b => b.dataset.range
+            )
+        expect(selected()).toEqual(['today'])
+        modal.querySelector('[data-range="lastmonth"]').click()
+        expect(selected()).toEqual(['lastmonth'])
+
+        const end = modal.querySelector('#custom-end-date')
+        end.value = ''
+        end.dispatchEvent(new Event('input'))
+        expect(selected()).toEqual([])
+        expect(modal.querySelector('#apply-custom-date').disabled).toBe(true)
+    })
+
     describe('取消按鈕', () => {
         it('點擊取消時移除 modal', () => {
             document.body.innerHTML = '<div id="app"></div>'
@@ -450,7 +478,7 @@ describe('createDateRangeModal', () => {
             })
 
             const applyBtn = modal.querySelector('#apply-custom-date')
-            expect(applyBtn.className).toContain('bg-wabi-accent')
+            expect(applyBtn.className).toContain('app-sheet__btn--primary')
         })
 
         it('取消按鈕包含正確的 class', () => {
@@ -461,7 +489,7 @@ describe('createDateRangeModal', () => {
             })
 
             const closeBtn = modal.querySelector('#close-date-modal')
-            expect(closeBtn.className).toContain('bg-wabi-surface')
+            expect(closeBtn.className).toContain('app-sheet__btn')
         })
     })
 })

@@ -1223,6 +1223,18 @@ body.has-offline-banner #toast {
     background-color: rgb(var(--theme-text-secondary) / 0.45);
 }
 
+/* 其他頁以 utility class 組成的切換列：深色模式對齊 .ios-segmented */
+.dark .segment-track {
+    background-color: rgb(var(--theme-text-secondary) / 0.14);
+}
+.dark .segment-track > button.text-wabi-text-secondary,
+.dark .segment-track > button.bg-wabi-surface {
+    color: rgb(var(--theme-text-primary));
+}
+.dark .segment-track > button.bg-wabi-surface {
+    background-color: rgb(var(--theme-text-secondary) / 0.45);
+}
+
 /* ---------- 新增帳目：sheet 式輸入面板與數字鍵盤 ---------- */
 #keypad-container {
     transition-duration: 0.45s;
@@ -1893,6 +1905,15 @@ body.is-typing-item #bottom-nav {
 }
 .dark .app-sheet__field {
     color-scheme: dark;
+}
+
+#date-range-modal .ios-section-header {
+    margin-top: 24px;
+}
+.date-range-chips {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
 }
 
 /* ---------- 欠款頁 ---------- */
